@@ -6,10 +6,18 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  # One-click release: Actions -> build -> Run workflow -> enter a version.
+  # CI builds, boot-tests, then creates the tag and the GitHub release itself.
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Publish a release with this version, e.g. 0.1.0 (leave empty for a normal build)"
+        required: false
+        default: ""
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Manual (release) runs get their own group so pushes never cancel them.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -96,7 +104,9 @@ jobs:
       - name: Version
         id: v
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ -n "${{ inputs.release_version }}" ]]; then
+            echo "version=${{ inputs.release_version }}" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
             echo "version=0.1.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
@@ -181,7 +191,7 @@ jobs:
 
   release:
     name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_version != ''
     needs: [image, boot-test]
     runs-on: ubuntu-24.04
     permissions:
@@ -195,12 +205,22 @@ jobs:
         with:
           name: fathom-deb
           path: out
+      - name: Tag name
+        id: tag
+        run: |
+          if [[ -n "${{ inputs.release_version }}" ]]; then
+            echo "name=v${{ inputs.release_version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          target_commitish: ${{ github.sha }}
           # 0.x releases are pre-releases until v1.0.
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          prerelease: ${{ startsWith(steps.tag.outputs.name, 'v0.') }}
           body: |
-            **Download `fathom-${{ github.ref_name }}.img.xz`** (strip the `v` from the name shown above if needed) and write it to a USB stick of 1 GB or larger. Everything on the stick is erased.
+            **Download the `.img.xz` file below** and write it to a USB stick of 1 GB or larger. Everything on the stick is erased.
             - **Rufus:** select the `.img.xz`; if asked, choose **DD image** mode.
             - **balenaEtcher:** select the `.img.xz` and the stick, then Flash.
 
