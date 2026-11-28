@@ -4,13 +4,15 @@
 
 import type { Snapshot } from "../types/generated/Snapshot";
 import type { PageId } from "./pages";
-import { bytes, ghz, installedGuess, duration } from "./format";
+import { bytes, ghz, installedGuess, duration, memSize } from "./format";
 
 export interface Field {
   label: string;
   value: string | null;
   hint?: string;
   pro?: boolean;
+  /** Hide the row entirely when there is no value (field does not apply). */
+  optional?: boolean;
 }
 
 const yesNo = (b: boolean | null | undefined, yes = "Yes", no = "No") =>
@@ -79,8 +81,11 @@ export function boardFields(s: Snapshot): Field[] {
 
 export function memoryFields(s: Snapshot): Field[] {
   const m = s.memory;
+  const fromModules = m.modules.reduce((sum, d) => sum + (d.size_bytes ?? 0), 0);
   return [
-    { label: "Installed (estimated)", value: installedGuess(m.total_bytes), hint: "Rounded to the size you would have bought. Exact module sizes arrive in Phase 1." },
+    fromModules > 0
+      ? { label: "Installed", value: memSize(fromModules) }
+      : { label: "Installed (estimated)", value: installedGuess(m.total_bytes), hint: "Rounded from what the system can use, since the modules themselves were not readable." },
     { label: "Usable by the system", value: bytes(m.total_bytes), hint: "A little is reserved by firmware and built-in graphics." },
     { label: "Available now", value: bytes(m.available_bytes) },
     { label: "Swap", value: bytes(m.swap_total_bytes), pro: true },
@@ -99,10 +104,19 @@ export function envFields(s: Snapshot): Field[] {
 /** Everything searchable, keyed to the page it lives on. */
 export function searchIndex(s: Snapshot): { page: PageId; field: Field }[] {
   const add = (page: PageId, fs: Field[]) => fs.map((field) => ({ page, field }));
+  const named = (page: PageId, label: string, values: (string | null | undefined)[]) =>
+    values.filter((v): v is string => !!v).map((value) => ({ page, field: { label, value } }));
   return [
     ...add("cpu", cpuFields(s)),
     ...add("board", boardFields(s)),
     ...add("memory", memoryFields(s)),
     ...add("overview", envFields(s)),
+    ...named("memory", "Memory module", s.memory.modules.map((m) => [m.locator, m.part_number].filter(Boolean).join(": "))),
+    ...named("graphics", "Graphics", s.graphics.map((g) => g.name)),
+    ...named("storage", "Drive", s.storage.map((d) => d.model ?? d.name)),
+    ...named("displays", "Display", s.displays.map((d) => d.name ?? d.manufacturer)),
+    ...named("network", "Network adapter", s.network.map((n) => n.name ?? n.interface)),
+    ...named("devices", "PCI device", s.pci.map((d) => d.name)),
+    ...named("devices", "USB device", s.usb.map((d) => d.name)),
   ];
 }

@@ -32,3 +32,50 @@ export function duration(secs: number | null | undefined): string | null {
   const s = Math.floor(secs % 60);
   return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
 }
+
+/** Drives are sold in decimal units: 2_000_398_934_016 → "2 TB". */
+export function driveSize(n: number): string {
+  const tb = n / 1e12;
+  if (tb >= 1) return `${+tb.toFixed(tb >= 10 ? 0 : 1)} TB`;
+  const gb = n / 1e9;
+  if (gb < 1) return `${Math.round(n / 1e6)} MB`;
+  return `${+gb.toFixed(gb >= 100 ? 0 : 1)} GB`;
+}
+
+/** Memory is sold in binary sizes labelled GB: 34359738368 → "32 GB". */
+export function memSize(n: number | null | undefined): string | null {
+  if (n == null) return null;
+  const gib = n / 1024 ** 3;
+  return Number.isInteger(gib) ? `${gib} GB` : bytes(n);
+}
+
+export function count(n: number | null | undefined): string | null {
+  return n == null ? null : n.toLocaleString("en-US");
+}
+
+/** 4211 → "4,211 hours (about 6 months of use)". */
+export function powerOnHours(h: number | null | undefined): string | null {
+  if (h == null) return null;
+  const days = h / 24;
+  const span =
+    days >= 365 ? `${(days / 365).toFixed(1)} years` : days >= 30 ? `${Math.round(days / 30)} months` : `${Math.round(days)} days`;
+  return `${count(h)} hours (about ${span} switched on)`;
+}
+
+export function pcie(gen: number | null | undefined, width: number | null | undefined): string | null {
+  if (gen == null && width == null) return null;
+  const g = gen != null ? `PCIe ${gen}.0` : "PCIe";
+  return width != null ? `${g} x${width}` : g;
+}
+
+export function usbSpeed(mbps: number | null | undefined): string | null {
+  if (mbps == null) return null;
+  if (mbps <= 1.5) return "1.5 Mb/s (USB 1 low speed)";
+  if (mbps <= 12) return "12 Mb/s (USB 1)";
+  if (mbps <= 480) return "480 Mb/s (USB 2)";
+  return `${mbps / 1000} Gb/s (USB 3)`;
+}
+
+export function mts(n: number | null | undefined): string | null {
+  return n == null ? null : `${n} MT/s`;
+}

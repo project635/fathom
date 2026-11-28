@@ -44,7 +44,10 @@ fonts-dejavu-core
 # Hardware tools the collectors use or fall back to
 pciutils
 usbutils
+# Device and monitor-maker names (pci.ids, usb.ids, pnp.ids)
 hwdata
+pci.ids
+usb.ids
 dmidecode
 smartmontools
 nvme-cli

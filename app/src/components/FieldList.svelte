@@ -5,7 +5,9 @@
   import { app } from "../lib/state.svelte";
 
   let { fields }: { fields: Field[] } = $props();
-  const shown = $derived(fields.filter((f) => app.mode === "pro" || !f.pro));
+  const shown = $derived(
+    fields.filter((f) => (app.mode === "pro" || !f.pro) && !(f.optional && !f.value)),
+  );
 </script>
 
 <dl class="fields">

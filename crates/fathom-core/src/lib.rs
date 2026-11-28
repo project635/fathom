@@ -5,9 +5,15 @@
 //! Fathom image (e.g. Windows dev boxes).
 
 pub mod collect;
+pub mod edid;
+pub mod ids;
+pub mod jep106;
 pub mod model;
 pub mod root;
 pub mod sample;
+pub mod service;
+pub mod smbios;
+pub mod spd;
 pub mod text;
 
 use model::{DataSource, Snapshot, SCHEMA_VERSION};
@@ -19,17 +25,42 @@ pub fn snapshot() -> Snapshot {
 }
 
 /// Read a machine laid out under `root` (live system or a fixture tree).
+/// SMART is only queried on the live system, since it runs `smartctl`.
 pub fn snapshot_from(root: &Root) -> Snapshot {
     let mut notes = Vec::new();
+    let pci_ids = ids::IdDb::pci(root);
+    let usb_ids = ids::IdDb::usb(root);
+    if root.is_live() && pci_ids.vendor(0x8086).is_none() {
+        notes.push(model::Note { area: "names".into(), message: "pci.ids not found; devices shown by ID only".into() });
+    }
+
     let cpu = collect::cpu::collect(root, &mut notes);
+    let memory = collect::memory::collect(root, &mut notes);
+    let pci = collect::pci::collect(root, &pci_ids);
+    let usb = collect::usb::collect(root, &usb_ids);
+    let graphics = collect::gpu::collect(root, &pci);
+    let displays = collect::display::collect(root, &ids::pnp_vendors(root));
+    // The SMBIOS table is root-only, so it doubles as the privilege check.
+    let privileged = root.read_bytes("/sys/firmware/dmi/tables/DMI").is_ok();
+    let storage = collect::storage::collect(root, root.is_live() && privileged, &mut notes);
+    let network = collect::network::collect(root, &pci, &usb);
+
     Snapshot {
         schema_version: SCHEMA_VERSION,
         collected_at: now_rfc3339(),
         source: DataSource::Live,
         system: collect::system::collect(root),
         cpu,
-        memory: collect::memory::collect(root),
+        memory,
         os: collect::os::collect(root),
+        graphics,
+        displays,
+        storage,
+        network,
+        pci,
+        usb,
+        power: collect::power::collect(root),
+        privileged,
         notes,
     }
 }

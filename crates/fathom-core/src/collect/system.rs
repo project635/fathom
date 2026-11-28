@@ -1,6 +1,6 @@
 //! Machine, board and BIOS identity from the kernel's SMBIOS export
-//! (`/sys/class/dmi/id`). These fields are world-readable; serial numbers are
-//! root-only and deliberately left for the privileged daemon (Phase 1).
+//! (`/sys/class/dmi/id`). Most fields are world-readable; serial numbers and
+//! the UUID are root-only, so they appear only in privileged reads.
 
 use crate::model::SystemInfo;
 use crate::root::Root;
@@ -24,6 +24,9 @@ pub fn collect(root: &Root) -> SystemInfo {
         bios_vendor: f("bios_vendor"),
         bios_version: f("bios_version"),
         bios_date: f("bios_date"),
+        serial: f("product_serial"),
+        uuid: f("product_uuid"),
+        board_serial: f("board_serial"),
     }
 }
 

@@ -26,6 +26,11 @@
       <b>Boot</b>
       {s.os.boot_mode === "uefi" ? "UEFI" : "Legacy BIOS"}{s.os.secure_boot ? ", Secure Boot on" : ""}
     </span>
+    {#if s.source === "live"}
+      <span title={s.privileged ? "The Fathom service is reading protected data (memory modules, drive health, serial numbers)." : "The Fathom service is not running, so memory modules, drive health and serial numbers are missing."}>
+        <b>Access</b> <span class:limited={!s.privileged}>{s.privileged ? "Full" : "Limited"}</span>
+      </span>
+    {/if}
     <span class="later">Live temperatures, fans and clocks appear here in Phase 2</span>
   </footer>
 {/if}
@@ -48,6 +53,10 @@
     font-weight: 500;
     color: var(--text-2);
     margin-right: var(--space-1);
+  }
+  .limited {
+    color: var(--warn);
+    font-weight: 600;
   }
   .later {
     margin-left: auto;

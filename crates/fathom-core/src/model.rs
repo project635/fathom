@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Bump when the JSON shape changes in a way older readers cannot handle.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// One complete read of the machine.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -22,6 +22,24 @@ pub struct Snapshot {
     pub cpu: CpuInfo,
     pub memory: MemorySummary,
     pub os: OsInfo,
+    #[serde(default)]
+    pub graphics: Vec<GpuInfo>,
+    #[serde(default)]
+    pub displays: Vec<DisplayInfo>,
+    #[serde(default)]
+    pub storage: Vec<DriveInfo>,
+    #[serde(default)]
+    pub network: Vec<NetAdapter>,
+    #[serde(default)]
+    pub pci: Vec<PciDevice>,
+    #[serde(default)]
+    pub usb: Vec<UsbDevice>,
+    #[serde(default)]
+    pub power: PowerInfo,
+    /// True when read by the privileged service (SMBIOS tables, SPD, SMART,
+    /// serial numbers available). False for an unprivileged read.
+    #[serde(default)]
+    pub privileged: bool,
     /// Things a collector could not read, and why. Shown in Pro mode.
     pub notes: Vec<Note>,
 }
@@ -57,6 +75,13 @@ pub struct SystemInfo {
     pub bios_vendor: Option<String>,
     pub bios_version: Option<String>,
     pub bios_date: Option<String>,
+    /// Root-only fields (privileged read).
+    #[serde(default)]
+    pub serial: Option<String>,
+    #[serde(default)]
+    pub uuid: Option<String>,
+    #[serde(default)]
+    pub board_serial: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
@@ -139,6 +164,280 @@ pub struct MemorySummary {
     pub available_bytes: Option<u64>,
     #[ts(type = "number")]
     pub swap_total_bytes: Option<u64>,
+    /// Slots on the board (SMBIOS type 16), if reported.
+    #[serde(default)]
+    pub slots_total: Option<u32>,
+    /// Largest total the board supports (SMBIOS type 16).
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub max_capacity_bytes: Option<u64>,
+    /// Installed modules (SMBIOS type 17). Empty slots are left out.
+    #[serde(default)]
+    pub modules: Vec<MemoryModule>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct MemoryModule {
+    /// Slot label printed on the board, e.g. "DIMM_A2".
+    pub locator: Option<String>,
+    pub bank: Option<String>,
+    #[ts(type = "number | null")]
+    pub size_bytes: Option<u64>,
+    /// "DDR4", "DDR5", "LPDDR5"…
+    pub kind: Option<String>,
+    /// "DIMM", "SO-DIMM"…
+    pub form_factor: Option<String>,
+    /// Fastest speed the module reports to the firmware (MT/s).
+    pub rated_mts: Option<u32>,
+    /// Speed it is actually running at (MT/s).
+    pub configured_mts: Option<u32>,
+    pub manufacturer: Option<String>,
+    pub part_number: Option<String>,
+    pub serial: Option<String>,
+    pub ranks: Option<u8>,
+    pub configured_voltage_mv: Option<u32>,
+    /// Decoded SPD chip contents, when the board lets Linux read it.
+    pub spd: Option<SpdInfo>,
+}
+
+/// Contents of a module's SPD EEPROM (DDR4/DDR5).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct SpdInfo {
+    pub kind: String,
+    /// i2c bus address the chip answered on, e.g. "0-0050".
+    pub source: String,
+    #[ts(type = "number | null")]
+    pub capacity_bytes: Option<u64>,
+    pub module_type: Option<String>,
+    pub manufacturer: Option<String>,
+    pub dram_manufacturer: Option<String>,
+    pub part_number: Option<String>,
+    pub serial: Option<String>,
+    /// e.g. "2024, week 12"
+    pub manufactured: Option<String>,
+    pub ecc: bool,
+    pub jedec: Option<SpdProfile>,
+    /// XMP (Intel) and EXPO (AMD) overclocking profiles stored on the module.
+    pub profiles: Vec<SpdProfile>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct SpdProfile {
+    /// "JEDEC", "XMP 1", "EXPO 1"…
+    pub name: String,
+    pub mts: u32,
+    pub cl: u32,
+    pub trcd: u32,
+    pub trp: u32,
+    pub tras: u32,
+    pub vdd_mv: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct PciLink {
+    /// PCIe generation (1–6) the link is running at now.
+    pub gen: Option<u8>,
+    pub width: Option<u8>,
+    pub max_gen: Option<u8>,
+    pub max_width: Option<u8>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct PciDevice {
+    /// Bus address, e.g. "0000:01:00.0".
+    pub address: String,
+    pub vendor_id: String,
+    pub device_id: String,
+    pub subsystem: Option<String>,
+    pub vendor: Option<String>,
+    pub name: Option<String>,
+    /// Class name, e.g. "VGA compatible controller".
+    pub class: Option<String>,
+    /// Raw class code, e.g. "0x030000".
+    pub class_code: String,
+    pub driver: Option<String>,
+    pub link: Option<PciLink>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct UsbDevice {
+    /// sysfs name, e.g. "3-2.1".
+    pub port: String,
+    pub vendor_id: String,
+    pub product_id: String,
+    pub vendor: Option<String>,
+    pub name: Option<String>,
+    /// "Mass storage", "Human interface", "Hub"…
+    pub class: Option<String>,
+    /// Negotiated speed in Mb/s (1.5, 12, 480, 5000, 10000, 20000…).
+    pub speed_mbps: Option<f64>,
+    /// USB version the device declares, e.g. "3.20".
+    pub version: Option<String>,
+    pub driver: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct GpuInfo {
+    pub address: String,
+    pub vendor: Option<String>,
+    pub name: Option<String>,
+    /// Board partner's product name, when the ID database has it.
+    pub board: Option<String>,
+    pub driver: Option<String>,
+    #[ts(type = "number | null")]
+    pub vram_bytes: Option<u64>,
+    /// The GPU the firmware used to show the boot screen.
+    pub primary: bool,
+    /// Integrated into the CPU (shares system memory).
+    pub integrated: bool,
+    pub link: Option<PciLink>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct DisplayInfo {
+    /// Kernel connector name, e.g. "DP-1", "HDMI-A-1", "eDP-1".
+    pub connector: String,
+    /// Connection type in plain words: "DisplayPort", "HDMI", "Built-in"…
+    pub connection: String,
+    pub name: Option<String>,
+    pub manufacturer: Option<String>,
+    /// Three-letter PNP code, e.g. "DEL".
+    pub manufacturer_code: Option<String>,
+    pub product_code: Option<String>,
+    pub serial: Option<String>,
+    pub year: Option<u16>,
+    pub native_width: Option<u32>,
+    pub native_height: Option<u32>,
+    pub native_refresh_hz: Option<f64>,
+    pub size_cm: Option<[u32; 2]>,
+    /// Diagonal in inches, from the physical size.
+    pub diagonal_in: Option<f64>,
+    pub edid_version: Option<String>,
+    /// Max refresh from the range-limits descriptor, if present.
+    pub max_refresh_hz: Option<u32>,
+    pub modes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct DriveInfo {
+    /// Kernel name, e.g. "nvme0n1", "sda".
+    pub name: String,
+    pub model: Option<String>,
+    pub serial: Option<String>,
+    pub firmware: Option<String>,
+    #[ts(type = "number")]
+    pub size_bytes: u64,
+    /// "NVMe", "SATA", "USB", "SD/eMMC", "Virtual"…
+    pub interface: String,
+    /// "SSD", "HDD" or "Flash".
+    pub media: String,
+    pub removable: bool,
+    /// True for the stick Fathom booted from.
+    pub boot_medium: bool,
+    pub partition_table: Option<String>,
+    pub partitions: Vec<PartitionInfo>,
+    /// PCIe link for NVMe drives.
+    pub link: Option<PciLink>,
+    pub smart: Option<SmartInfo>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct PartitionInfo {
+    pub name: String,
+    #[ts(type = "number")]
+    pub size_bytes: u64,
+    pub filesystem: Option<String>,
+    pub label: Option<String>,
+    /// GPT partition name or type, e.g. "EFI System".
+    pub kind: Option<String>,
+}
+
+/// Health data from smartctl. Fields are absent when the drive does not report them.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct SmartInfo {
+    /// Drive's own overall verdict.
+    pub passed: Option<bool>,
+    pub temperature_c: Option<i32>,
+    #[ts(type = "number | null")]
+    pub power_on_hours: Option<u64>,
+    #[ts(type = "number | null")]
+    pub power_cycles: Option<u64>,
+    /// NVMe: percentage of rated endurance used (can exceed 100).
+    pub percent_used: Option<u32>,
+    /// NVMe: spare blocks left, percent.
+    pub available_spare: Option<u32>,
+    #[ts(type = "number | null")]
+    pub media_errors: Option<u64>,
+    #[ts(type = "number | null")]
+    pub unsafe_shutdowns: Option<u64>,
+    #[ts(type = "number | null")]
+    pub data_written_bytes: Option<u64>,
+    /// SATA: sectors moved to spare area (rising = trouble).
+    #[ts(type = "number | null")]
+    pub reallocated_sectors: Option<u64>,
+    #[ts(type = "number | null")]
+    pub pending_sectors: Option<u64>,
+    #[ts(type = "number | null")]
+    pub uncorrectable_sectors: Option<u64>,
+    /// SATA link speed now / maximum, e.g. "6.0 Gb/s".
+    pub link_current: Option<String>,
+    pub link_max: Option<String>,
+    /// HDD spindle speed in RPM.
+    pub rpm: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct NetAdapter {
+    pub interface: String,
+    /// "Ethernet", "Wi-Fi" or "Other".
+    pub kind: String,
+    pub name: Option<String>,
+    pub driver: Option<String>,
+    pub mac: Option<String>,
+    /// Interface state: "up", "down", "unknown"…
+    pub state: Option<String>,
+    /// Negotiated speed in Mb/s, when the link is up.
+    pub speed_mbps: Option<u32>,
+    /// Bus the adapter sits on: "PCIe" or "USB".
+    pub bus: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct PowerInfo {
+    pub batteries: Vec<BatteryInfo>,
+    /// Mains adapter plugged in (None when there is no adapter to report).
+    pub ac_online: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct BatteryInfo {
+    pub name: String,
+    pub manufacturer: Option<String>,
+    pub model: Option<String>,
+    pub technology: Option<String>,
+    /// "Charging", "Discharging", "Full", "Not charging"…
+    pub status: Option<String>,
+    /// Charge now, percent.
+    pub charge_percent: Option<u32>,
+    /// Full capacity today vs. when new, percent (100 = like new).
+    pub health_percent: Option<f64>,
+    pub design_wh: Option<f64>,
+    pub full_wh: Option<f64>,
+    pub cycle_count: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]

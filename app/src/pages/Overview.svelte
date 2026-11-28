@@ -2,7 +2,8 @@
 <script lang="ts">
   import type { Snapshot } from "../types/generated/Snapshot";
   import { app } from "../lib/state.svelte";
-  import { installedGuess, bytes, ghz } from "../lib/format";
+  import { installedGuess, bytes, ghz, memSize, driveSize } from "../lib/format";
+  import { driveHealth } from "../lib/health";
   import { envFields } from "../lib/fields";
   import FieldList from "../components/FieldList.svelte";
 
@@ -23,6 +24,11 @@
   const maker = $derived(
     [s.system.manufacturer, s.system.chassis?.toLowerCase()].filter(Boolean).join(" "),
   );
+  const gpu = $derived(s.graphics.find((g) => !g.integrated) ?? s.graphics[0]);
+  const drives = $derived(s.storage.filter((d) => !d.boot_medium));
+  const driveTotal = $derived(drives.reduce((n, d) => n + d.size_bytes, 0));
+  const unhealthy = $derived(drives.filter((d) => ["watch", "risk"].includes(driveHealth(d).level)).length);
+  const installed = $derived(s.memory.modules.reduce((n, m) => n + (m.size_bytes ?? 0), 0));
   const firmware = $derived(
     s.os.boot_mode === "uefi"
       ? s.os.secure_boot ? "Secure Boot on" : "Secure Boot off"
@@ -53,8 +59,14 @@
     </div>
     <div>
       <dt>Memory</dt>
-      <dd>{installedGuess(s.memory.total_bytes) ?? bytes(s.memory.total_bytes) ?? "?"}</dd>
-      <p>{bytes(s.memory.total_bytes) ?? "?"} usable</p>
+      <dd>{installed ? memSize(installed) : installedGuess(s.memory.total_bytes) ?? bytes(s.memory.total_bytes) ?? "?"}</dd>
+      <p>
+        {#if s.memory.modules.length}
+          {s.memory.modules.length} module{s.memory.modules.length === 1 ? "" : "s"}{s.memory.modules[0].configured_mts ? `, ${s.memory.modules[0].configured_mts} MT/s` : ""}
+        {:else}
+          {bytes(s.memory.total_bytes) ?? "?"} usable
+        {/if}
+      </p>
     </div>
     <div>
       <dt>Firmware</dt>
@@ -83,6 +95,22 @@
     <button class="more" onclick={() => app.go("cpu")}>Processor details</button>
   </section>
   <section>
+    <h2>Graphics</h2>
+    <p class="lede">
+      {gpu?.name ?? "No graphics adapter found"}
+      {#if s.graphics.length > 1}<br /><span class="dim">plus {s.graphics.length - 1} more</span>{/if}
+    </p>
+    <button class="more" onclick={() => app.go("graphics")}>Graphics details</button>
+  </section>
+  <section>
+    <h2>Storage</h2>
+    <p class="lede">
+      {drives.length} drive{drives.length === 1 ? "" : "s"}{driveTotal ? `, ${driveSize(driveTotal)} total` : ""}
+      {#if unhealthy}<br /><span class="warn">{unhealthy} need{unhealthy === 1 ? "s" : ""} attention</span>{/if}
+    </p>
+    <button class="more" onclick={() => app.go("storage")}>Storage details</button>
+  </section>
+  <section>
     <h2>Board and firmware</h2>
     <p class="lede">
       {[s.system.board_vendor, s.system.board_name].filter(Boolean).join(" ") || "Board not identified"}
@@ -95,6 +123,16 @@
     <FieldList fields={envFields(s)} />
   </section>
 </div>
+
+{#if app.mode === "pro" && s.notes.length}
+  <section class="notes">
+    <h2>Read notes</h2>
+    <p class="dim">What Fathom could not read on this machine, and why.</p>
+    <ul>
+      {#each s.notes as n}<li><span class="area">{n.area}</span> {n.message}</li>{/each}
+    </ul>
+  </section>
+{/if}
 
 <style>
   .hero {
@@ -182,8 +220,39 @@
   }
   .cols {
     display: grid;
-    grid-template-columns: 1fr 1fr 1.3fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-6);
+  }
+  .cols .env {
+    grid-column: span 2;
+  }
+  .dim {
+    color: var(--text-2);
+    font-size: var(--t-md);
+  }
+  .warn {
+    color: var(--warn);
+    font-weight: 600;
+    font-size: var(--t-md);
+  }
+  .notes {
+    margin-top: var(--space-7);
+  }
+  .notes h2 {
+    font-size: var(--t-md);
+    color: var(--text-2);
+    font-weight: 500;
+  }
+  .notes ul {
+    margin: var(--space-2) 0 0;
+    padding-left: var(--space-5);
+  }
+  .notes li {
+    margin-bottom: var(--space-1);
+  }
+  .area {
+    font-weight: 600;
+    margin-right: var(--space-1);
   }
   .cols h2 {
     font-size: var(--t-md);
@@ -211,6 +280,9 @@
     }
     .cols {
       grid-template-columns: 1fr;
+    }
+    .cols .env {
+      grid-column: auto;
     }
     .checkup {
       flex-direction: column;

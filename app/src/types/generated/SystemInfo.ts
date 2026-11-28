@@ -3,4 +3,8 @@
 /**
  * SMBIOS identity of the machine, board and firmware.
  */
-export type SystemInfo = { manufacturer: string | null, product: string | null, version: string | null, family: string | null, chassis: string | null, board_vendor: string | null, board_name: string | null, board_version: string | null, bios_vendor: string | null, bios_version: string | null, bios_date: string | null, };
+export type SystemInfo = { manufacturer: string | null, product: string | null, version: string | null, family: string | null, chassis: string | null, board_vendor: string | null, board_name: string | null, board_version: string | null, bios_vendor: string | null, bios_version: string | null, bios_date: string | null, 
+/**
+ * Root-only fields (privileged read).
+ */
+serial: string | null, uuid: string | null, board_serial: string | null, };

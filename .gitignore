@@ -9,3 +9,5 @@ node_modules/
 *.img.zst
 *.iso
 .DS_Store
+__pycache__/
+*.pyc

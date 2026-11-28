@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from "./lib/state.svelte";
   import { pageById } from "./lib/pages";
-  import { boardFields, memoryFields } from "./lib/fields";
+  import { boardFields } from "./lib/fields";
   import Rail from "./components/Rail.svelte";
   import TopBar from "./components/TopBar.svelte";
   import Strip from "./components/Strip.svelte";
@@ -10,6 +10,13 @@
   import Cpu from "./pages/Cpu.svelte";
   import Simple from "./pages/Simple.svelte";
   import Planned from "./pages/Planned.svelte";
+  import Memory from "./pages/Memory.svelte";
+  import Graphics from "./pages/Graphics.svelte";
+  import Storage from "./pages/Storage.svelte";
+  import Displays from "./pages/Displays.svelte";
+  import Network from "./pages/Network.svelte";
+  import Devices from "./pages/Devices.svelte";
+  import Power from "./pages/Power.svelte";
 
   app.load();
 
@@ -67,11 +74,19 @@
           fields={boardFields(app.snapshot)}
         />
       {:else if app.page === "memory"}
-        <Simple
-          title="Memory"
-          sub="Totals from the operating system. Per-module speed, timings and XMP/EXPO status arrive in Phase 1."
-          fields={memoryFields(app.snapshot)}
-        />
+        <Memory s={app.snapshot} />
+      {:else if app.page === "graphics"}
+        <Graphics s={app.snapshot} />
+      {:else if app.page === "storage"}
+        <Storage s={app.snapshot} />
+      {:else if app.page === "displays"}
+        <Displays s={app.snapshot} />
+      {:else if app.page === "network"}
+        <Network s={app.snapshot} />
+      {:else if app.page === "devices"}
+        <Devices s={app.snapshot} />
+      {:else if app.page === "power"}
+        <Power s={app.snapshot} />
       {/if}
     </main>
     <Strip />

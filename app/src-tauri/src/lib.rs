@@ -19,11 +19,35 @@ async fn get_snapshot() -> Snapshot {
         if use_sample() {
             fathom_core::sample::snapshot()
         } else {
-            fathom_core::snapshot()
+            read_hardware()
         }
     })
     .await
     .unwrap_or_else(|_| fathom_core::sample::snapshot())
+}
+
+/// Prefer fathomd (privileged: memory modules, SPD, SMART, serials); fall
+/// back to an unprivileged in-process read and say so in the notes.
+#[cfg(target_os = "linux")]
+fn read_hardware() -> Snapshot {
+    let socket = std::env::var("FATHOM_SOCKET").unwrap_or_else(|_| fathom_core::service::SOCKET.to_string());
+    match fathom_core::service::request_snapshot(&socket) {
+        Ok(s) => s,
+        Err(e) => {
+            let mut s = fathom_core::snapshot();
+            s.notes.push(fathom_core::model::Note {
+                area: "service".into(),
+                message: format!("{e}. Showing what can be read without it."),
+            });
+            s
+        }
+    }
+}
+
+/// Off Linux there is no hardware reader; `use_sample()` is always true there.
+#[cfg(not(target_os = "linux"))]
+fn read_hardware() -> Snapshot {
+    fathom_core::sample::snapshot()
 }
 
 fn kiosk() -> bool {

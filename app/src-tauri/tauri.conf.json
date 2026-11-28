@@ -41,7 +41,8 @@
     "linux": {
       "deb": {
         "files": {
-          "/usr/bin/fathom-probe": "../../target/release/fathom-probe"
+          "/usr/bin/fathom-probe": "../../target/release/fathom-probe",
+          "/usr/bin/fathomd": "../../target/release/fathomd"
         }
       }
     }

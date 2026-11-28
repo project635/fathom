@@ -1,0 +1,33 @@
+//! Client side of fathomd, the privileged reader.
+//!
+//! Protocol: connect to the Unix socket, send one line (`snapshot` or
+//! `ping`), read one JSON document, done. The service only ever reads
+//! hardware; there is no request that writes anything.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::time::Duration;
+
+use crate::model::Snapshot;
+
+pub const SOCKET: &str = "/run/fathom/fathomd.sock";
+
+/// Ask fathomd for a full privileged snapshot. SMART queries can take a
+/// few seconds per drive, hence the generous read timeout.
+pub fn request_snapshot(socket: &str) -> Result<Snapshot, String> {
+    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+    stream.set_read_timeout(Some(Duration::from_secs(90))).ok();
+    stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
+    stream.write_all(b"snapshot\n").map_err(|e| e.to_string())?;
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).map_err(|e| format!("no answer from the Fathom service ({e})"))?;
+    if let Ok(err) = serde_json::from_str::<ServiceError>(&line) {
+        return Err(err.error);
+    }
+    serde_json::from_str(&line).map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ServiceError {
+    pub error: String,
+}

@@ -4,8 +4,8 @@
 # on tty1 takes over so the machine is never left at a blank screen.
 [Unit]
 Description=Fathom kiosk session
-After=systemd-user-sessions.service fathom-data.service systemd-logind.service
-Wants=fathom-data.service
+After=systemd-user-sessions.service fathom-data.service fathomd.service systemd-logind.service
+Wants=fathom-data.service fathomd.service
 Conflicts=getty@tty1.service
 OnFailure=fathom-text.service
 StartLimitIntervalSec=60

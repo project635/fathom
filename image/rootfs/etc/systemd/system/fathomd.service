@@ -1,0 +1,28 @@
+# fathomd: privileged, read-only hardware reader for the Fathom app.
+# Root is needed for the SMBIOS table, SPD chips, SMART and serial numbers.
+# The socket (/run/fathom/fathomd.sock) is root:fathom 0660, so only the
+# kiosk user can ask for data. The filesystem is read-only to the service
+# except FATHOM-DATA, where it saves one snapshot per boot.
+[Unit]
+Description=Fathom hardware reader
+After=fathom-data.service systemd-udevd.service systemd-modules-load.service
+Wants=fathom-data.service
+Before=fathom-kiosk.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/fathomd
+Group=fathom
+RuntimeDirectory=fathom
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/fathom/data
+
+[Install]
+WantedBy=multi-user.target
