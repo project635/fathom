@@ -56,6 +56,9 @@ i2c-tools
 edid-decode
 rasdaemon
 
+# Secure Boot key enrollment for Fathom's signed drivers (Graphics page)
+mokutil
+
 # FATHOM-DATA partition (created on first boot)
 gdisk
 exfatprogs

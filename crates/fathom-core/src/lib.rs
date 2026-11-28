@@ -5,6 +5,7 @@
 //! Fathom image (e.g. Windows dev boxes).
 
 pub mod collect;
+pub mod drivers;
 pub mod edid;
 pub mod ids;
 pub mod insights;
@@ -47,6 +48,10 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
     let storage = collect::storage::collect(root, root.is_live() && privileged, &mut notes);
     let network = collect::network::collect(root, &pci, &usb);
     let kernel_events = collect::kernel::collect(root);
+    let os = collect::os::collect(root);
+    // Key lookup runs mokutil, which needs root; skip it on unprivileged reads.
+    let key_override = (!privileged).then_some(model::KeyState::Unknown);
+    let drivers = drivers::collect(root, os.secure_boot, key_override);
 
     // Two sensor samples a moment apart so CPU load has a value.
     let mut sampler = sensors::Sampler::new();
@@ -63,7 +68,7 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
         system: collect::system::collect(root),
         cpu,
         memory,
-        os: collect::os::collect(root),
+        os,
         graphics,
         displays,
         storage,
@@ -74,6 +79,7 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
         privileged,
         kernel_events,
         sensors: Some(sensor_frame),
+        drivers,
         insights: Vec::new(),
         notes,
     };

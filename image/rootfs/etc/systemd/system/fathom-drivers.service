@@ -1,0 +1,17 @@
+# Load NVIDIA's driver and the extra sensor drivers (signed with the Fathom
+# key), falling back to the kernel's own drivers when they are refused.
+# Runs before the kiosk so the display driver is settled when cage starts.
+[Unit]
+Description=Fathom driver selection
+After=systemd-udev-trigger.service systemd-modules-load.service
+Wants=systemd-udev-trigger.service
+Before=fathomd.service fathom-kiosk.service fathom-text.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/fathom/drivers-select.sh
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

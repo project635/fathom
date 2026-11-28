@@ -1,10 +1,12 @@
 //! fathomd — Fathom's privileged hardware reader (runs as root on the image).
 //!
 //! The kiosk app runs unprivileged and asks fathomd for snapshots over a Unix
-//! socket that only the `fathom` group can open. fathomd only reads: SMBIOS
-//! tables, SPD chips, SMART data, serial numbers. No request writes to any
-//! device or file, apart from fathomd saving its own snapshot to the
-//! FATHOM-DATA drive at startup.
+//! socket that only the `fathom` group can open. fathomd reads: SMBIOS
+//! tables, SPD chips, SMART data, serial numbers. It writes in exactly two
+//! places: its own snapshot on the FATHOM-DATA drive at startup, and the
+//! `enroll-key` request, which queues the Fathom driver certificate in the
+//! firmware's Machine Owner Key list (confirmed by a person at the keyboard
+//! on the next restart; see fathom_core::drivers).
 //!
 //!   fathomd [--socket PATH]
 
@@ -15,7 +17,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use fathom_core::service::{ServiceError, SOCKET};
+use fathom_core::service::{EnrollReply, ServiceError, SOCKET};
 
 /// One full hardware read at a time: SMART and SPD access should not overlap.
 static READ_LOCK: Mutex<()> = Mutex::new(());
@@ -72,6 +74,13 @@ fn handle(stream: UnixStream) {
         "snapshot" => {
             let _guard = READ_LOCK.lock().unwrap_or_else(|p| p.into_inner());
             serde_json::to_string(&fathom_core::snapshot()).unwrap_or_default()
+        }
+        "enroll-key" => {
+            let _guard = READ_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+            match fathom_core::drivers::enroll_key() {
+                Ok(state) => serde_json::to_string(&EnrollReply { key: state }).unwrap_or_default(),
+                Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
+            }
         }
         other => serde_json::to_string(&ServiceError { error: format!("unknown request {other:?}") }).unwrap_or_default(),
     };

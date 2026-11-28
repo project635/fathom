@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Bump when the JSON shape changes in a way older readers cannot handle.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// One complete read of the machine.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -47,6 +47,10 @@ pub struct Snapshot {
     /// Sensor readings at the time of the snapshot.
     #[serde(default)]
     pub sensors: Option<SensorFrame>,
+    /// Fathom's own signed drivers and the Secure Boot key they need.
+    /// None off the Fathom image.
+    #[serde(default)]
+    pub drivers: Option<DriverStatus>,
     /// Findings worth telling a person about, most serious first.
     #[serde(default)]
     pub insights: Vec<Insight>,
@@ -583,4 +587,73 @@ pub struct Insight {
     pub detail: String,
     /// What to do about it, if anything.
     pub action: Option<String>,
+}
+
+/// Drivers Fathom builds and signs itself (NVIDIA's driver, Super I/O sensor
+/// drivers), and whether this PC's Secure Boot lets them load.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct DriverStatus {
+    /// NVIDIA driver version in this image; None when built without it.
+    pub nvidia_version: Option<String>,
+    pub key: KeyState,
+    /// What happened with NVIDIA's driver at boot. None: no NVIDIA graphics card.
+    pub gpu: Option<GpuDriverChoice>,
+    /// One entry per extra sensor driver ("it87", "nct6687").
+    pub sensors: Vec<SensorDriver>,
+    /// Enrolling the Fathom key would unlock a driver this PC needs.
+    pub key_would_help: bool,
+}
+
+/// The Fathom driver key in the firmware's Machine Owner Key list.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub enum KeyState {
+    /// Secure Boot is off (or legacy BIOS): every driver loads, no key needed.
+    NotNeeded,
+    Enrolled,
+    /// Queued: the firmware asks to confirm it on the next restart.
+    Pending,
+    NotEnrolled,
+    #[default]
+    Unknown,
+}
+
+/// Outcome of picking the driver for NVIDIA graphics cards at boot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub enum GpuDriverChoice {
+    /// NVIDIA's driver is running.
+    Nvidia,
+    /// Turned off for this boot ("safe graphics" boot option).
+    Disabled,
+    /// Secure Boot refused it: the Fathom key is not enrolled.
+    Key,
+    /// The card is older than NVIDIA's open driver supports (before GTX 16 / RTX 20).
+    Unsupported,
+    Failed,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct SensorDriver {
+    pub module: String,
+    pub state: SensorDriverState,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub enum SensorDriverState {
+    /// Fathom's driver is running.
+    Loaded,
+    /// This PC does not have the chip.
+    #[default]
+    Absent,
+    /// Ours was refused (Secure Boot); the kernel's older driver is used instead.
+    KernelDriver,
+    /// Ours was refused and there is no fallback.
+    Refused,
 }

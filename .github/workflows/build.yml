@@ -1,4 +1,4 @@
-# Fathom CI: test -> app .deb -> USB image -> QEMU boot test -> release (tags).
+# Fathom CI: test -> app .deb + signed drivers -> USB image -> QEMU boot test -> release.
 name: build
 
 on:
@@ -91,9 +91,29 @@ jobs:
           path: target/release/bundle/deb/*.deb
           retention-days: 7
 
+  drivers:
+    name: Signed drivers (NVIDIA, sensors)
+    runs-on: ubuntu-24.04
+    # Builds in a throwaway container: the signing key and the compiler never
+    # reach the image, which only receives the signed modules.
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and sign (debian:trixie)
+        env:
+          FATHOM_MOK_KEY: ${{ secrets.FATHOM_MOK_KEY }}
+        run: |
+          docker run --rm -e FATHOM_MOK_KEY -v "$PWD:/src" -w /src debian:trixie \
+            bash image/drivers.sh /src/drivers
+          sudo chown -R "$(id -u):$(id -g)" drivers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-drivers
+          path: drivers/fathom-drivers.tar
+          retention-days: 7
+
   image:
     name: USB image
-    needs: app
+    needs: [app, drivers]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -101,6 +121,10 @@ jobs:
         with:
           name: fathom-deb
           path: deb
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-drivers
+          path: drivers
       - name: Version
         id: v
         run: |
@@ -119,7 +143,7 @@ jobs:
               apt-get install -y -qq --no-install-recommends \
                 mmdebstrap squashfs-tools dosfstools mtools gdisk \
                 syslinux syslinux-common xz-utils ca-certificates >/dev/null
-              image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
+              DRIVERS=drivers/fathom-drivers.tar image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
             '
           sudo chown -R "$(id -u):$(id -g)" out
       - uses: actions/upload-artifact@v4

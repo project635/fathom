@@ -3,6 +3,9 @@
 #
 #   image/build.sh <fathom_*.deb> <version> [out-dir]
 #
+# DRIVERS=<fathom-drivers.tar> (from drivers.sh) adds NVIDIA's driver and the
+# extra sensor drivers; without it the image uses only in-kernel drivers.
+#
 # Runs as root on Debian 13 (CI uses a privileged debian:trixie container).
 # Produces, in out-dir:
 #   fathom-<version>.img        raw GPT disk image (write with Rufus "DD" or Etcher)
@@ -24,6 +27,7 @@ WORK=$HERE/work
 ROOT=$WORK/rootfs
 ESP=$WORK/esp
 NAME=fathom-$VERSION
+DRIVERS=${DRIVERS:+$(realpath "$DRIVERS")}
 
 COMPONENTS="main contrib non-free non-free-firmware"
 MIRROR=http://deb.debian.org/debian
@@ -35,6 +39,10 @@ need() { [[ -e "$1" ]] || { echo "missing: $1" >&2; exit 1; }; }
 [[ $EUID -eq 0 ]] || { echo "build.sh must run as root" >&2; exit 1; }
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT" "$ESP"/{live,EFI/BOOT,EFI/debian,syslinux}
+
+# Signed drivers go in after the overlay, before configure.sh rebuilds the initramfs.
+DRIVER_HOOK=()
+[[ -n $DRIVERS ]] && DRIVER_HOOK=(--customize-hook="$HERE/install-drivers.sh \"\$1\" $DRIVERS")
 
 PKGS=$(grep -Ev '^\s*(#|$)' "$HERE/packages.txt" | paste -sd, -)
 
@@ -50,6 +58,7 @@ mmdebstrap \
   --customize-hook="copy-in $DEB /tmp/" \
   --customize-hook='chroot "$1" sh -c "apt-get install -y /tmp/*.deb && rm -f /tmp/*.deb"' \
   --customize-hook="sync-in $HERE/rootfs /" \
+  "${DRIVER_HOOK[@]}" \
   --customize-hook="copy-in $HERE/configure.sh /tmp/" \
   --customize-hook="chroot \"\$1\" bash /tmp/configure.sh $VERSION" \
   --customize-hook="chroot \"\$1\" dpkg-query -W -f='\${Package}\t\${Version}\n' > $OUT/$NAME.packages" \
@@ -62,6 +71,14 @@ mmdebstrap \
 need "$ROOT/usr/bin/fathom"
 need "$ROOT/usr/bin/fathom-probe"
 need "$ROOT/usr/bin/cage"
+if [[ -n $DRIVERS ]]; then
+  need "$ROOT/usr/bin/nvidia-smi"
+  ls "$ROOT"/lib/modules/*/updates/fathom/
+  # Not dpkg-managed, so list them alongside the packages for licensing.
+  sed -n 's/^FATHOM_\(.*\)=\(.*\)/fathom-drivers:\1\t\2/p' "$ROOT/usr/share/fathom/drivers.env" >>"$OUT/$NAME.packages"
+else
+  echo "No DRIVERS tar: building without NVIDIA's driver and the extra sensor drivers"
+fi
 
 # --- 2. Kernel, initrd, squashfs ---------------------------------------------
 KVER=$(ls "$ROOT/lib/modules" | sort -V | tail -n1)

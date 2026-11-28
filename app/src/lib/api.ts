@@ -3,6 +3,7 @@
 
 import type { Snapshot } from "../types/generated/Snapshot";
 import type { SensorFrame } from "../types/generated/SensorFrame";
+import type { KeyState } from "../types/generated/KeyState";
 
 export interface AppInfo {
   version: string;
@@ -33,6 +34,14 @@ export async function getAppInfo(): Promise<AppInfo> {
 export async function power(action: "reboot" | "poweroff"): Promise<void> {
   if (!inTauri()) throw new Error("Power controls only work on the Fathom USB image.");
   await call<void>("power", { action });
+}
+
+/** Queue the Fathom driver key (Graphics page). In a plain browser this
+ *  pretends to succeed so the "restart to finish" step can be designed. */
+export async function enrollDriverKey(): Promise<KeyState> {
+  if (inTauri()) return call<KeyState>("enroll_driver_key");
+  await new Promise((r) => setTimeout(r, 600));
+  return "pending";
 }
 
 /** Sample frame used in the browser: the sample snapshot's readings with a

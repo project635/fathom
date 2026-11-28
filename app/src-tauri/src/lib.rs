@@ -82,6 +82,27 @@ fn sensors_from_service() -> Option<SensorFrame> {
     None
 }
 
+/// Queue the Fathom driver key for enrollment (Graphics page). fathomd does
+/// the work as root; the person confirms it on the firmware's blue screen.
+#[tauri::command(async)]
+fn enroll_driver_key() -> Result<fathom_core::model::KeyState, String> {
+    if use_sample() || !kiosk() {
+        return Err("The driver key can only be set up from the Fathom USB stick.".into());
+    }
+    enroll_via_service()
+}
+
+#[cfg(target_os = "linux")]
+fn enroll_via_service() -> Result<fathom_core::model::KeyState, String> {
+    let socket = std::env::var("FATHOM_SOCKET").unwrap_or_else(|_| fathom_core::service::SOCKET.to_string());
+    fathom_core::service::request_enroll_key(&socket)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn enroll_via_service() -> Result<fathom_core::model::KeyState, String> {
+    Err("Only available on the Fathom USB stick.".into())
+}
+
 fn kiosk() -> bool {
     std::env::var("FATHOM_KIOSK").is_ok_and(|v| v == "1")
 }
@@ -120,7 +141,7 @@ fn power(action: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(Sampler::new()))
-        .invoke_handler(tauri::generate_handler![get_snapshot, get_sensors, app_info, power])
+        .invoke_handler(tauri::generate_handler![get_snapshot, get_sensors, app_info, power, enroll_driver_key])
         .setup(|app| {
             if kiosk() {
                 if let Some(w) = app.get_webview_window("main") {

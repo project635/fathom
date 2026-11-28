@@ -1,6 +1,6 @@
 {
-  "schema_version": 2,
-  "collected_at": "2026-11-28T20:57:48.710899141Z",
+  "schema_version": 3,
+  "collected_at": "2026-11-28T21:38:54.098405364Z",
   "source": "sample",
   "system": {
     "manufacturer": "ASUS",
@@ -1177,6 +1177,22 @@
       }
     ]
   },
+  "drivers": {
+    "nvidia_version": "620.70.10-1",
+    "key": "not_enrolled",
+    "gpu": "key",
+    "sensors": [
+      {
+        "module": "it87",
+        "state": "absent"
+      },
+      {
+        "module": "nct6687",
+        "state": "absent"
+      }
+    ],
+    "key_would_help": true
+  },
   "insights": [
     {
       "id": "memory.below_profile",
@@ -1202,8 +1218,8 @@
       "page": "graphics",
       "subject": "0000:01:00.0",
       "title": "NVIDIA card running on the open-source driver",
-      "detail": "Temperatures, clocks, power and video memory for this card are limited without NVIDIA's driver.",
-      "action": "Turn on the extra drivers for this PC from the Graphics page (one-time setup), or turn Secure Boot off."
+      "detail": "Temperatures, clocks, power and video memory for this card are limited without NVIDIA's driver. Secure Boot only runs it once this PC trusts the Fathom driver key.",
+      "action": "Set up the Fathom driver key from the Graphics page (one time per PC)."
     }
   ],
   "notes": [

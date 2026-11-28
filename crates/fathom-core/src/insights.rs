@@ -102,10 +102,37 @@ fn graphics(s: &Snapshot, out: &mut Vec<Insight>) {
             }
         }
         if g.vendor.as_deref().is_some_and(|v| v.starts_with("NVIDIA")) && g.driver.as_deref() != Some("nvidia") {
+            let limited = "Temperatures, clocks, power and video memory for this card are limited without NVIDIA's driver.";
+            let d = s.drivers.as_ref();
+            let (detail, action) = match (d.and_then(|d| d.gpu), d.map(|d| d.key)) {
+                (Some(GpuDriverChoice::Unsupported), _) => (
+                    format!("{limited} This card is older than NVIDIA's open driver supports (it needs a GTX 16 or RTX 20 series or newer)."),
+                    None),
+                (Some(GpuDriverChoice::Disabled), _) => (
+                    format!("{limited} NVIDIA's driver was turned off for this start (safe graphics)."),
+                    Some("Restart and choose the normal Fathom entry in the boot menu.")),
+                (_, Some(KeyState::Pending)) => (
+                    format!("{limited} The Fathom driver key is waiting to be confirmed."),
+                    Some("Restart, then choose Enroll MOK on the blue screen and type the password fathom.")),
+                (Some(GpuDriverChoice::Key), _) => (
+                    format!("{limited} Secure Boot only runs it once this PC trusts the Fathom driver key."),
+                    Some("Set up the Fathom driver key from the Graphics page (one time per PC).")),
+                (None, _) if d.is_some_and(|d| d.nvidia_version.is_none()) || d.is_none() => (
+                    format!("{limited} This copy of Fathom was built without it."),
+                    None),
+                _ => (format!("{limited} It did not start on this PC."), None),
+            };
             add(out, Severity::Info, "graphics", "graphics.nvidia_limited", Some(&g.address),
-                "NVIDIA card running on the open-source driver".into(),
-                "Temperatures, clocks, power and video memory for this card are limited without NVIDIA's driver.".into(),
-                Some("Turn on the extra drivers for this PC from the Graphics page (one-time setup), or turn Secure Boot off."));
+                "NVIDIA card running on the open-source driver".into(), detail, action);
+        }
+    }
+    // Motherboard sensor drivers refused by Secure Boot.
+    if let Some(d) = s.drivers.as_ref().filter(|d| d.key == KeyState::NotEnrolled) {
+        if d.sensors.iter().any(|x| matches!(x.state, SensorDriverState::KernelDriver | SensorDriverState::Refused)) {
+            add(out, Severity::Info, "sensors", "sensors.driver_key", None,
+                "Some motherboard readings are limited".into(),
+                "Fathom's newer fan and voltage driver for this board needs the Fathom driver key under Secure Boot.".into(),
+                Some("Set up the Fathom driver key from the Graphics page (one time per PC)."));
         }
     }
 }
@@ -333,6 +360,27 @@ mod tests {
             "storage.reallocated:sda",
             "graphics.nvidia_limited:0000:01:00.0",
         ]);
+    }
+
+    #[test]
+    fn nvidia_advice_follows_the_driver_outcome() {
+        let action = |s: &Snapshot| {
+            analyze(s).into_iter().find(|i| i.id.starts_with("graphics.nvidia_limited")).and_then(|i| i.action)
+        };
+        let mut s = crate::sample::snapshot();
+        assert!(action(&s).unwrap().contains("Graphics page"));
+        s.drivers.as_mut().unwrap().key = KeyState::Pending;
+        assert!(action(&s).unwrap().contains("Enroll MOK"));
+        s.drivers.as_mut().unwrap().gpu = Some(GpuDriverChoice::Unsupported);
+        assert_eq!(action(&s), None);
+    }
+
+    #[test]
+    fn refused_sensor_driver_is_reported() {
+        let mut s = crate::sample::snapshot();
+        assert!(!ids(&s).contains(&"sensors.driver_key".to_string()));
+        s.drivers.as_mut().unwrap().sensors[0].state = SensorDriverState::KernelDriver;
+        assert!(ids(&s).contains(&"sensors.driver_key".to_string()));
     }
 
     #[test]

@@ -7,11 +7,37 @@
   import FieldList from "../components/FieldList.svelte";
   import PageHead from "../components/PageHead.svelte";
   import Section from "../components/Section.svelte";
+  import DriverKey from "../components/DriverKey.svelte";
+  import type { DriverStatus } from "../types/generated/DriverStatus";
 
   let { s }: { s: Snapshot } = $props();
+
+  const KEY: Record<DriverStatus["key"], string> = {
+    not_needed: "Not needed (Secure Boot is off)",
+    enrolled: "Trusted by this PC",
+    pending: "Waiting for a restart to confirm",
+    not_enrolled: "Not set up on this PC",
+    unknown: "Could not be read",
+  };
+  const GPU: Record<NonNullable<DriverStatus["gpu"]>, string> = {
+    nvidia: "Running",
+    disabled: "Off for this start (safe graphics)",
+    key: "Blocked by Secure Boot: set up the driver key",
+    unsupported: "Not used: this card is too old for it",
+    failed: "Did not start",
+  };
+  const SENSOR: Record<DriverStatus["sensors"][number]["state"], string> = {
+    loaded: "Running",
+    absent: "Not needed on this board",
+    kernel_driver: "Blocked by Secure Boot: using the older built-in driver",
+    refused: "Blocked by Secure Boot",
+  };
+  const SENSOR_NAME: Record<string, string> = { it87: "ITE sensor driver (it87)", nct6687: "Nuvoton sensor driver (nct6687)" };
 </script>
 
 <PageHead title="Graphics" sub="Graphics cards and built-in graphics, and how they connect to the system." />
+
+{#if s.drivers}<DriverKey d={s.drivers} />{/if}
 
 {#each s.graphics as g (g.address)}
   <Section
@@ -39,3 +65,16 @@
   <p class="empty-state">No graphics adapter was found on the PCI bus.</p>
 {/each}
 
+{#if s.drivers}
+  {@const d = s.drivers}
+  <Section title="Fathom drivers" meta="Drivers Fathom adds to the standard Linux ones, signed with the Fathom key">
+    <FieldList
+      fields={[
+        { label: "Driver key", value: KEY[d.key], hint: "Under Secure Boot, a PC only runs Fathom's drivers after it trusts this key." },
+        { label: "NVIDIA driver", value: d.gpu ? GPU[d.gpu] : null, optional: true },
+        { label: "NVIDIA driver version", value: d.nvidia_version, pro: true, optional: true },
+        ...d.sensors.map((x) => ({ label: SENSOR_NAME[x.module] ?? x.module, value: SENSOR[x.state], pro: true })),
+      ]}
+    />
+  </Section>
+{/if}

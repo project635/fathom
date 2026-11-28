@@ -3,6 +3,7 @@ import type { CpuInfo } from "./CpuInfo";
 import type { DataSource } from "./DataSource";
 import type { DisplayInfo } from "./DisplayInfo";
 import type { DriveInfo } from "./DriveInfo";
+import type { DriverStatus } from "./DriverStatus";
 import type { GpuInfo } from "./GpuInfo";
 import type { Insight } from "./Insight";
 import type { KernelEvent } from "./KernelEvent";
@@ -38,6 +39,11 @@ kernel_events: Array<KernelEvent> | null,
  * Sensor readings at the time of the snapshot.
  */
 sensors: SensorFrame | null, 
+/**
+ * Fathom's own signed drivers and the Secure Boot key they need.
+ * None off the Fathom image.
+ */
+drivers: DriverStatus | null, 
 /**
  * Findings worth telling a person about, most serious first.
  */

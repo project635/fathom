@@ -241,6 +241,15 @@ else:
         "kernel log read": snap.get("kernel_events") is not None,
         "sensor frame recorded": snap.get("sensors") is not None,
         "insights computed": isinstance(snap.get("insights"), list),
+        # Signed drivers are in the image; this VM has no NVIDIA card and no
+        # Super I/O chip, so drivers-select.sh must have left both alone, and
+        # mokutil must have read the (unenrolled) key under Secure Boot.
+        "signed drivers shipped": (snap.get("drivers") or {}).get("nvidia_version") is not None,
+        "driver selection ran": (snap.get("drivers") or {}).get("gpu", "missing") is None
+            and {x["module"]: x["state"] for x in (snap.get("drivers") or {}).get("sensors", [])}
+            == {"it87": "absent", "nct6687": "absent"},
+        "driver key read under Secure Boot": (snap.get("drivers") or {}).get("key") == "not_enrolled",
+        "no key prompt on a PC that needs none": (snap.get("drivers") or {}).get("key_would_help") is False,
     }
     for what, passed in checks.items():
         print(("PASS: " if passed else "FAIL: ") + what)
@@ -248,6 +257,7 @@ else:
     print("notes:", json.dumps(snap.get("notes", []), indent=1))
     print("insights:", [(i["severity"], i["id"]) for i in snap.get("insights", [])])
     print("kernel events:", snap.get("kernel_events"))
+    print("drivers:", snap.get("drivers"))
 
 # 2. Legacy BIOS
 bios_disk = stick_copy("bios")

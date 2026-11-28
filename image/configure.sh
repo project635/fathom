@@ -26,7 +26,7 @@ EOF
 echo "${VERSION}" >/etc/fathom-version
 
 chmod 0755 /usr/lib/fathom/*.sh
-systemctl enable fathom-data.service fathomd.service fathom-kiosk.service
+systemctl enable fathom-data.service fathom-drivers.service fathomd.service fathom-kiosk.service
 systemctl set-default graphical.target
 # Nothing to sync, nothing to talk to: keep boot fast and quiet.
 systemctl mask apt-daily.timer apt-daily-upgrade.timer e2scrub_reap.service \

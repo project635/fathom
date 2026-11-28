@@ -257,6 +257,18 @@ fn build() -> Snapshot {
         privileged: true,
         kernel_events: Some(vec![]),
         sensors: Some(sensors()),
+        // Secure Boot on and the Fathom key not yet enrolled, so the RTX card
+        // fell back to nouveau: shows the one-time key setup on Graphics.
+        drivers: Some(DriverStatus {
+            nvidia_version: Some("620.70.10-1".into()),
+            key: KeyState::NotEnrolled,
+            gpu: Some(GpuDriverChoice::Key),
+            sensors: vec![
+                SensorDriver { module: "it87".into(), state: SensorDriverState::Absent },
+                SensorDriver { module: "nct6687".into(), state: SensorDriverState::Absent },
+            ],
+            key_would_help: true,
+        }),
         insights: Vec::new(),
         notes: vec![Note {
             area: "sample".into(),
