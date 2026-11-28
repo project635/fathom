@@ -12,7 +12,7 @@
 # receives the signed modules, so it carries no compiler and no key.
 #
 # Output: <out-dir>/fathom-drivers.tar with
-#   lib/modules/<kver>/updates/fathom/*.ko.xz      signed modules
+#   usr/lib/modules/<kver>/updates/fathom/*.ko.xz  signed modules
 #   usr/bin/nvidia-smi                             (from nvidia-driver-cuda)
 #   usr/share/keyrings/, etc/apt/sources.list.d/   NVIDIA repository, so the
 #                                                  image installs the matching
@@ -112,7 +112,8 @@ dkms_from_git "$NCT6687_GIT" "$NCT6687_REF"
 # --- 4. Pack, verifying every module is signed by the Fathom key ------------------
 step "Packing"
 STAGE=$tmp/stage
-MODDIR=$STAGE/lib/modules/$KVER/updates/fathom
+# usr/lib, not lib: Debian 13 is merged-/usr, where /lib is a symlink.
+MODDIR=$STAGE/usr/lib/modules/$KVER/updates/fathom
 mkdir -p "$MODDIR" "$STAGE/usr/bin" "$STAGE/usr/share/fathom" "$STAGE/usr/share/keyrings" "$STAGE/etc/apt/sources.list.d"
 for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm it87 nct6687; do
   f=$(find "/lib/modules/$KVER/updates" -name "$m.ko*" -print -quit)

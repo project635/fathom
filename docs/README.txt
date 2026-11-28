@@ -7,11 +7,13 @@ it and stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the
 interface: tell you what is wrong, not just list values.
 
-  Status: Phase 1 (full hardware detail). The image boots into the app and reads
-  the processor, board and firmware, memory modules with XMP/EXPO profiles,
-  graphics, displays, drives with SMART health, network adapters, every PCI and
-  USB device, and batteries. Pages still to come are marked “P2” to “P5” in the
-  app.
+  Status: Phase 2 (live sensors and insights). The image boots into the app and
+  reads the processor, board and firmware, memory modules with XMP/EXPO
+  profiles, graphics, displays, drives with SMART health, network adapters,
+  every PCI and USB device, and batteries. Sensors update every second with
+  graphs, and the Insights page lists everything worth acting on. NVIDIA’s own
+  driver and newer motherboard sensor drivers are included. Pages still to come
+  are marked “P3” to “P5” in the app.
 
 Using it
 
@@ -28,7 +30,8 @@ Secure Boot can stay on. The boot menu offers:
   --------------------------------------- ---------------------------------------
   Fathom                                  Normal start.
 
-  Fathom (safe graphics)                  The screen stays black or garbled.
+  Fathom (safe graphics)                  The screen stays black or garbled. Also
+                                          skips NVIDIA’s driver.
 
   Fathom (load into memory)               You want to remove the stick, or test
                                           USB ports.
@@ -54,6 +57,33 @@ though USB is first in the boot order, turn off Fast Boot in the BIOS. With it
 on, many boards skip USB devices during startup. Also check that Boot Option #1
 is the exact UEFI: <stick name> entry.
 
+NVIDIA cards and Secure Boot (one time per PC)
+
+Fathom includes NVIDIA’s driver (open kernel modules, GTX 16 / RTX 20 series and
+newer), plus newer sensor drivers for ITE (Gigabyte, many ASRock) and Nuvoton
+NCT6687 (most MSI) boards. These are signed with the Fathom key. With Secure
+Boot on, a PC only runs them once it trusts that key; until then Fathom uses the
+standard open-source drivers, and the screen always works.
+
+If the key would help on this PC, the Graphics page shows Set up the key. This
+requires a restart.
+
+1.  Choose Set up the key, then Restart now.
+2.  A blue screen appears before Fathom starts. Press any key when it says Press
+    any key to perform MOK management (it waits 10 seconds).
+3.  Choose Enroll MOK, Continue, Yes, type the password fathom (nothing shows
+    while typing), then Reboot.
+
+The key stays on that PC until you remove it, and covers every future Fathom
+version. Nothing on the PC’s drives is changed. With Secure Boot off, no setup
+is needed. Older NVIDIA cards (GTX 10 series and before) keep the open-source
+driver.
+
+To remove the key later from a Linux system:
+sudo mokutil --delete fathom-mok.der (the certificate is in
+image/rootfs/usr/share/fathom/ in this repo), then confirm on the blue screen
+after restarting.
+
 What it tells you
 
 Where the hardware itself shows a problem, the page says so in plain words:
@@ -67,6 +97,12 @@ Where the hardware itself shows a problem, the page says so in plain words:
     uncorrectable sectors, media errors), plus wear and temperature worth
     watching
 -   Battery capacity below 80% of new
+-   Hot or throttling processor, fans that report 0 RPM, hardware errors in the
+    kernel log (machine checks, PCIe errors, disk I/O errors)
+
+The Insights page collects every finding, most serious first, and the Sensors
+page shows each reading live with its lowest and highest value since Fathom
+started.
 
 Easy mode explains each value; Pro mode shows every field, timing tables, IDs
 and the read notes (what could not be read on this machine, and why).
@@ -85,9 +121,8 @@ Roadmap
                                           devices, battery ✔
 
   2                                       Live sensors with graphs; insights
-                                          engine (slow RAM, PCIe link downgrades,
-                                          throttling, drive wear, hardware
-                                          errors)
+                                          engine; signed NVIDIA and sensor
+                                          drivers ✔
 
   3                                       Benchmarks: memory and cache, CPU
                                           integer/float/crypto, GPU (Vulkan),
@@ -106,17 +141,27 @@ How it is built
                          fathom-probe CLI and fathomd (privileged reader service)
     app/                 Tauri 2 shell + Svelte 5 UI
     image/               Debian 13 live image recipe, boot menus, first-boot services
-    .github/workflows    CI: tests, .deb, image, QEMU boot test, release on tags
+    .github/workflows    CI: tests, .deb, signed drivers, image, QEMU boot test, release
 
 -   System: Debian 13 with the newest backports kernel, booting through Debian’s
     Microsoft-signed shim and GRUB (UEFI, Secure Boot) or syslinux (legacy
     BIOS).
 -   Session: the cage Wayland kiosk runs the app on tty1 as an unprivileged
     user. If graphics fail, a text summary takes over.
--   Privileged reads: fathomd runs as root and is read-only. It reads what only
-    root may (SMBIOS tables, SPD chips, SMART, serial numbers) and answers the
+-   Privileged reads: fathomd runs as root. It reads what only root may (SMBIOS
+    tables, SPD chips, SMART, serial numbers, the kernel log) and answers the
     app over a socket only the kiosk user can open. Without it the app still
-    works, with “Limited” access shown in the status bar.
+    works, with “Limited” access shown in the status bar. It writes in exactly
+    two places: one snapshot per boot on FATHOM-DATA, and the driver key request
+    (mokutil   --import), which does nothing until a person confirms it on the
+    blue screen.
+-   Signed drivers: the CI job drivers builds NVIDIA’s open kernel modules (from
+    NVIDIA’s Debian 13 repository), it87 and nct6687 for the image’s kernel in a
+    throwaway container, and signs them with the Fathom key. The image receives
+    only the signed modules plus NVIDIA’s runtime libraries (GSP firmware, NVML
+    for nvidia-smi, EGL/GBM for the display), not the CUDA stack, the compiler
+    or the key. At boot, fathom-drivers.service tries NVIDIA’s driver and falls
+    back to nouveau; sensor drivers fall back to the kernel’s own.
 -   Testing: every build boots in QEMU with Secure Boot enforced (with an
     emulated NVMe drive, SATA disk and Ethernet card) and again with legacy
     BIOS. It clicks through every page, saves screenshots to the
@@ -148,6 +193,14 @@ debian:trixie container:
 
     sudo image/build.sh target/release/bundle/deb/fathom_0.1.0_amd64.deb 0.1.0
 
+Driver signing key
+
+The private key lives only in the repository secret FATHOM_MOK_KEY (Settings →
+Secrets and variables → Actions). The public certificate is committed at
+image/rootfs/usr/share/fathom/fathom-mok.der (CN “Fathom driver signing key”,
+SHA-256 65:2C:25:F4:…:71:59:B6). The build checks that the two match. Replacing
+the key means every PC has to enroll the new one.
+
 Release: on GitHub open Actions → build → Run workflow, enter a version such as
 0.2.0, and run it. CI builds, boot-tests, then creates the tag and the release
 with the image attached. Pushing a v* tag does the same.
@@ -158,3 +211,9 @@ The image bundles Debian packages under their own licenses (GPL and others).
 Each release includes fathom-<version>.packages, listing every package and
 version; matching sources are available from Debian’s archive
 (snapshot.debian.org).
+
+The NVIDIA components are redistributed unmodified under NVIDIA’s license (the
+open kernel modules are MIT/GPLv2; each runtime package’s license is in
+/usr/share/doc/<package>/copyright on the image). it87 and nct6687 are GPLv2;
+the exact source commits are listed at the end of the .packages file and in
+/usr/share/fathom/drivers.env on the image.

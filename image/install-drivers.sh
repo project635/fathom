@@ -13,13 +13,15 @@ set -euo pipefail
 ROOT=${1:?usage: install-drivers.sh <root> <drivers.tar>}
 TAR=${2:?drivers tar}
 
-tar -C "$ROOT" --no-same-owner -xf "$TAR"
+# Keep the image's merged-/usr symlinks (/lib -> usr/lib) and existing
+# directory permissions intact.
+tar -C "$ROOT" --no-same-owner --keep-directory-symlink --no-overwrite-dir -xf "$TAR"
 # shellcheck disable=SC1091  # written by drivers.sh
 . "$ROOT/usr/share/fathom/drivers.env"
 
 # The modules only load on the exact kernel they were built for.
-[[ -d $ROOT/lib/modules/$FATHOM_KVER/kernel ]] || {
-  echo "drivers were built for $FATHOM_KVER, but the image has: $(ls "$ROOT/lib/modules")" >&2
+[[ -d $ROOT/usr/lib/modules/$FATHOM_KVER/kernel ]] || {
+  echo "drivers were built for $FATHOM_KVER, but the image has: $(ls "$ROOT/usr/lib/modules")" >&2
   exit 1
 }
 
