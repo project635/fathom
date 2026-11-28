@@ -1,0 +1,20 @@
+[package]
+name = "fathom-core"
+description = "Hardware detection engine for Fathom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+time = { version = "0.3", features = ["formatting"] }
+# Generates the TypeScript types the UI consumes, so both sides share one schema.
+ts-rs = { version = "10", features = ["serde-compat"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "fathom-probe"
+path = "src/bin/fathom-probe.rs"

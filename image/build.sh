@@ -1,0 +1,148 @@
+#!/bin/bash
+# Build the Fathom USB image.
+#
+#   image/build.sh <fathom_*.deb> <version> [out-dir]
+#
+# Runs as root on Debian 13 (CI uses a privileged debian:trixie container).
+# Produces, in out-dir:
+#   fathom-<version>.img        raw GPT disk image (write with Rufus "DD" or Etcher)
+#   fathom-<version>.img.xz     the same, compressed for download
+#   fathom-<version>.sha256     checksums
+#   fathom-<version>.packages   every Debian package and version inside (licensing)
+#
+# Disk layout (first boot adds partition 2 in the remaining space):
+#   p1  FATHOM       FAT32 ESP: shim+GRUB (UEFI, Secure Boot), syslinux (BIOS),
+#                    kernel, initrd, squashfs root, Memtest86+
+#   p2  FATHOM-DATA  exFAT, created by fathom-data.service on first boot
+set -euo pipefail
+
+DEB=$(realpath "${1:?usage: build.sh <fathom.deb> <version> [out-dir]}")
+VERSION=${2:?version}
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=$(realpath -m "${3:-$HERE/out}")
+WORK=$HERE/work
+ROOT=$WORK/rootfs
+ESP=$WORK/esp
+NAME=fathom-$VERSION
+
+COMPONENTS="main contrib non-free non-free-firmware"
+MIRROR=http://deb.debian.org/debian
+SECURITY=http://security.debian.org/debian-security
+
+step() { printf '\n==> %s\n' "$*"; }
+need() { [[ -e "$1" ]] || { echo "missing: $1" >&2; exit 1; }; }
+
+[[ $EUID -eq 0 ]] || { echo "build.sh must run as root" >&2; exit 1; }
+rm -rf "$WORK"
+mkdir -p "$WORK" "$OUT" "$ESP"/{live,EFI/BOOT,EFI/debian,syslinux}
+
+PKGS=$(grep -Ev '^\s*(#|$)' "$HERE/packages.txt" | paste -sd, -)
+
+# --- 1. Root filesystem -------------------------------------------------------
+step "Building root filesystem (Debian 13 + Fathom $VERSION)"
+mmdebstrap \
+  --mode=root \
+  --variant=minbase \
+  --components="$COMPONENTS" \
+  --aptopt='APT::Install-Recommends "false"' \
+  --include="$PKGS" \
+  --customize-hook='chroot "$1" apt-get install -y -t trixie-backports linux-image-amd64 || chroot "$1" apt-get install -y linux-image-amd64' \
+  --customize-hook="copy-in $DEB /tmp/" \
+  --customize-hook='chroot "$1" sh -c "apt-get install -y /tmp/*.deb && rm -f /tmp/*.deb"' \
+  --customize-hook="sync-in $HERE/rootfs /" \
+  --customize-hook="copy-in $HERE/configure.sh /tmp/" \
+  --customize-hook="chroot \"\$1\" bash /tmp/configure.sh $VERSION" \
+  --customize-hook="chroot \"\$1\" dpkg-query -W -f='\${Package}\t\${Version}\n' > $OUT/$NAME.packages" \
+  trixie "$ROOT" \
+  "deb $MIRROR trixie $COMPONENTS" \
+  "deb $MIRROR trixie-updates $COMPONENTS" \
+  "deb $SECURITY trixie-security $COMPONENTS" \
+  "deb $MIRROR trixie-backports $COMPONENTS"
+
+need "$ROOT/usr/bin/fathom"
+need "$ROOT/usr/bin/fathom-probe"
+need "$ROOT/usr/bin/cage"
+
+# --- 2. Kernel, initrd, squashfs ---------------------------------------------
+KVER=$(ls "$ROOT/lib/modules" | sort -V | tail -n1)
+step "Kernel $KVER"
+cp "$ROOT/boot/vmlinuz-$KVER" "$ESP/live/vmlinuz"
+cp "$ROOT/boot/initrd.img-$KVER" "$ESP/live/initrd.img"
+# Without live-boot in the initramfs the stick cannot find its own root.
+chroot "$ROOT" lsinitramfs "/boot/initrd.img-$KVER" | grep -q '^scripts/live$' \
+  || { echo "initramfs is missing live-boot" >&2; exit 1; }
+
+step "Compressing root filesystem"
+mksquashfs "$ROOT" "$ESP/live/filesystem.squashfs" \
+  -comp zstd -Xcompression-level 19 -b 1M -noappend -quiet \
+  -wildcards -e boot 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*'
+
+# --- 3. Boot loaders (taken from the signed Debian packages) -----------------
+step "Fetching signed boot loaders"
+BOOT=$WORK/bootdebs
+mkdir -p "$BOOT/x"
+apt-get update -qq
+(cd "$BOOT" && apt-get download -qq shim-signed shim-helpers-amd64-signed grub-efi-amd64-signed memtest86+)
+for d in "$BOOT"/*.deb; do dpkg-deb -x "$d" "$BOOT/x"; done
+find1() { local f; f=$(find "$BOOT/x" -name "$1" | head -n1); need "$f"; echo "$f"; }
+
+# UEFI: shim (Microsoft-signed) -> GRUB (Debian-signed) -> Debian-signed kernel
+cp "$(find1 shimx64.efi.signed)" "$ESP/EFI/BOOT/BOOTX64.EFI"
+cp "$(find1 grubx64.efi.signed)" "$ESP/EFI/BOOT/grubx64.efi"
+cp "$(find1 mmx64.efi.signed)"   "$ESP/EFI/BOOT/mmx64.efi"
+cp "$(find1 'memtest86+x64.efi')" "$ESP/live/memtest86+x64.efi"
+cp "$(find1 'memtest86+x64.bin')" "$ESP/live/memtest86+x64.bin"
+# Debian's signed GRUB reads its config from /EFI/debian on the boot partition.
+sed "s/@VERSION@/$VERSION/g" "$HERE/boot/grub.cfg" >"$ESP/EFI/debian/grub.cfg"
+cp "$ESP/EFI/debian/grub.cfg" "$ESP/EFI/BOOT/grub.cfg"
+
+# Legacy BIOS: syslinux menu
+SYSLINUX_MODS=/usr/lib/syslinux/modules/bios
+for m in menu.c32 libutil.c32 libcom32.c32 reboot.c32 poweroff.c32; do
+  cp "$SYSLINUX_MODS/$m" "$ESP/syslinux/"
+done
+sed "s/@VERSION@/$VERSION/g" "$HERE/boot/syslinux.cfg" >"$ESP/syslinux/syslinux.cfg"
+
+cat >"$ESP/README.txt" <<EOF
+Fathom $VERSION - bootable hardware diagnostics
+https://github.com/project635/fathom
+
+Boot this stick (UEFI with Secure Boot, or legacy BIOS).
+Reports are saved to the FATHOM-DATA drive, created on first boot.
+EOF
+
+# --- 4. Assemble the disk image ----------------------------------------------
+step "Assembling $NAME.img"
+SIZE_KB=$(du -sk --apparent-size "$ESP" | cut -f1)
+ESP_MB=$(( SIZE_KB * 108 / 100 / 1024 + 48 ))   # 8% + 48 MiB headroom for FAT
+DISK_MB=$(( ESP_MB + 2 ))                         # 1 MiB GPT front + backup
+IMG=$OUT/$NAME.img
+ESP_IMG=$WORK/esp.img
+rm -f "$IMG" "$ESP_IMG"
+
+# The FAT filesystem is built as a file with mtools: no loop devices needed.
+# -h 2048: hidden sectors = partition start, required by the BIOS boot path.
+truncate -s "${ESP_MB}M" "$ESP_IMG"
+mkfs.vfat -F 32 -h 2048 -n FATHOM "$ESP_IMG" >/dev/null
+export MTOOLS_SKIP_CHECK=1
+mcopy -s -i "$ESP_IMG" "$ESP"/* ::/
+
+truncate -s "${DISK_MB}M" "$IMG"
+sgdisk -o \
+  -n 1:2048:+"${ESP_MB}M" -t 1:EF00 -c 1:FATHOM \
+  -A 1:set:2 \
+  "$IMG" >/dev/null                               # bit 2 = legacy BIOS bootable
+dd if="$ESP_IMG" of="$IMG" bs=1M seek=1 conv=notrunc status=none
+# BIOS: GPT-aware MBR code + syslinux in the ESP's boot sector.
+dd if=/usr/lib/syslinux/mbr/gptmbr.bin of="$IMG" bs=440 count=1 conv=notrunc status=none
+syslinux --install --offset $((2048 * 512)) --directory /syslinux "$IMG"
+sgdisk -v "$IMG"
+
+# --- 5. Compress and checksum ------------------------------------------------
+step "Compressing"
+xz -T0 -6 -k -f "$IMG"
+(cd "$OUT" && sha256sum "$NAME.img" "$NAME.img.xz" >"$NAME.sha256")
+
+step "Done"
+ls -lh "$OUT"
+echo "Kernel: $KVER"

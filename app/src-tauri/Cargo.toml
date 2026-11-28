@@ -1,0 +1,19 @@
+[package]
+name = "fathom"
+description = "Fathom — bootable hardware diagnostics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "fathom_app"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+fathom-core = { path = "../../crates/fathom-core" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }

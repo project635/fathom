@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "collected_at": "2026-11-28T05:18:35.509290539Z",
+  "source": "sample",
+  "system": {
+    "manufacturer": "ASUS",
+    "product": "Sample Desktop",
+    "version": null,
+    "family": null,
+    "chassis": "Desktop",
+    "board_vendor": "ASUSTeK COMPUTER INC.",
+    "board_name": "ROG STRIX X670E-E GAMING WIFI",
+    "board_version": "Rev 1.xx",
+    "bios_vendor": "American Megatrends Inc.",
+    "bios_version": "3205",
+    "bios_date": "09/12/2026"
+  },
+  "cpu": {
+    "vendor": "AMD",
+    "brand": "AMD Ryzen 9 7950X 16-Core Processor",
+    "family": 25,
+    "model": 97,
+    "stepping": 2,
+    "microcode": "0xa601209",
+    "packages": 1,
+    "physical_cores": 16,
+    "logical_cpus": 32,
+    "hybrid": null,
+    "base_mhz": null,
+    "min_mhz": 545,
+    "max_mhz": 5881,
+    "caches": [
+      {
+        "level": 1,
+        "kind": "data",
+        "size_kib": 32,
+        "ways": 8,
+        "line_bytes": 64,
+        "instances": 16,
+        "shared_by": 2
+      },
+      {
+        "level": 1,
+        "kind": "instruction",
+        "size_kib": 32,
+        "ways": 8,
+        "line_bytes": 64,
+        "instances": 16,
+        "shared_by": 2
+      },
+      {
+        "level": 2,
+        "kind": "unified",
+        "size_kib": 1024,
+        "ways": 8,
+        "line_bytes": 64,
+        "instances": 16,
+        "shared_by": 2
+      },
+      {
+        "level": 3,
+        "kind": "unified",
+        "size_kib": 32768,
+        "ways": 16,
+        "line_bytes": 64,
+        "instances": 2,
+        "shared_by": 16
+      }
+    ],
+    "x86_64_level": 4,
+    "features": [
+      {
+        "name": "SSE",
+        "flag": "sse",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE2",
+        "flag": "sse2",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE3",
+        "flag": "pni",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSSE3",
+        "flag": "ssse3",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE4.1",
+        "flag": "sse4_1",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE4.2",
+        "flag": "sse4_2",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE4a",
+        "flag": "sse4a",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX",
+        "flag": "avx",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX2",
+        "flag": "avx2",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "FMA3",
+        "flag": "fma",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "F16C",
+        "flag": "f16c",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-VNNI",
+        "flag": "avx_vnni",
+        "group": "simd",
+        "present": false
+      },
+      {
+        "name": "AVX-512F",
+        "flag": "avx512f",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512BW",
+        "flag": "avx512bw",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512VL",
+        "flag": "avx512vl",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512 VNNI",
+        "flag": "avx512_vnni",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512 BF16",
+        "flag": "avx512_bf16",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AES-NI",
+        "flag": "aes",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "VAES",
+        "flag": "vaes",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "PCLMULQDQ",
+        "flag": "pclmulqdq",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "VPCLMULQDQ",
+        "flag": "vpclmulqdq",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "SHA",
+        "flag": "sha_ni",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "GFNI",
+        "flag": "gfni",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "RDRAND",
+        "flag": "rdrand",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "RDSEED",
+        "flag": "rdseed",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "AMD-V",
+        "flag": "svm",
+        "group": "virtualization",
+        "present": true
+      },
+      {
+        "name": "Nested paging",
+        "flag": "npt",
+        "group": "virtualization",
+        "present": true
+      },
+      {
+        "name": "NX / XD",
+        "flag": "nx",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "SMEP",
+        "flag": "smep",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "SMAP",
+        "flag": "smap",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "UMIP",
+        "flag": "umip",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "Shadow stack (CET)",
+        "flag": "user_shstk",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "SME",
+        "flag": "sme",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "SEV",
+        "flag": "sev",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "Invariant TSC",
+        "flag": "nonstop_tsc",
+        "group": "power",
+        "present": true
+      },
+      {
+        "name": "CPPC",
+        "flag": "cppc",
+        "group": "power",
+        "present": true
+      }
+    ]
+  },
+  "memory": {
+    "total_bytes": 67251470336,
+    "available_bytes": 62277025792,
+    "swap_total_bytes": 0
+  },
+  "os": {
+    "distro": "Fathom (Debian GNU/Linux 13)",
+    "kernel_release": "6.17.8+deb13-amd64",
+    "kernel_version": null,
+    "hostname": "fathom",
+    "boot_mode": "uefi",
+    "secure_boot": true,
+    "uptime_secs": 94
+  },
+  "notes": [
+    {
+      "area": "sample",
+      "message": "Sample data: not read from this computer."
+    }
+  ]
+}

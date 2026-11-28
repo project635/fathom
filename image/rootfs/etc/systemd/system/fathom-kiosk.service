@@ -1,0 +1,36 @@
+# Fathom full-screen session: the cage Wayland kiosk running the Fathom app
+# on tty1 as the unprivileged `fathom` user (seat via logind/PAM).
+# If it keeps failing (e.g. no usable display driver), the text-mode summary
+# on tty1 takes over so the machine is never left at a blank screen.
+[Unit]
+Description=Fathom kiosk session
+After=systemd-user-sessions.service fathom-data.service systemd-logind.service
+Wants=fathom-data.service
+Conflicts=getty@tty1.service
+OnFailure=fathom-text.service
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+User=fathom
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=FATHOM_KIOSK=1
+Environment=XDG_SESSION_TYPE=wayland
+# WebKitGTK's DMA-BUF renderer is unreliable on some GPU/driver combos
+# (notably NVIDIA without its own driver); the fallback path works everywhere.
+Environment=WEBKIT_DISABLE_DMABUF_RENDERER=1
+ExecStart=/usr/bin/cage -s -- /usr/bin/fathom
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

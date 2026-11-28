@@ -1,0 +1,183 @@
+# Fathom CI: test -> app .deb -> USB image -> QEMU boot test -> release (tags).
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Test fathom-core
+        run: cargo test -p fathom-core
+      - name: Clippy
+        run: cargo clippy -p fathom-core --all-targets -- -D warnings
+      - name: Generated TypeScript types are committed
+        run: git diff --exit-code -- app/src/types/generated
+
+  ui:
+    name: UI type-check and build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  app:
+    name: App package (.deb, Debian 13)
+    needs: [core, ui]
+    runs-on: ubuntu-24.04
+    # Build against the same WebKitGTK the image ships.
+    container: debian:trixie
+    steps:
+      - name: Build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential curl ca-certificates git file pkg-config \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev libxdo-dev
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build probe (bundled into the .deb)
+        run: cargo build --release -p fathom-core --bin fathom-probe
+      - name: Build app
+        working-directory: app
+        run: |
+          npm ci
+          npx tauri build --bundles deb
+      - name: Smoke test the probe
+        run: ./target/release/fathom-probe --text
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-deb
+          path: target/release/bundle/deb/*.deb
+          retention-days: 7
+
+  image:
+    name: USB image
+    needs: app
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-deb
+          path: deb
+      - name: Version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.1.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build image (privileged Debian 13 container)
+        run: |
+          docker run --rm --privileged \
+            -v "$PWD:/src" -w /src debian:trixie bash -euc '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                mmdebstrap squashfs-tools dosfstools mtools gdisk \
+                syslinux syslinux-common xz-utils ca-certificates >/dev/null
+              image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
+            '
+          sudo chown -R "$(id -u):$(id -g)" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-image
+          path: |
+            out/*.img.xz
+            out/*.sha256
+            out/*.packages
+          retention-days: 7
+          compression-level: 0
+      # The raw image is handed to the boot test without re-compressing.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-image-raw
+          path: out/*.img
+          retention-days: 1
+          compression-level: 1
+
+  boot-test:
+    name: Boot test (QEMU)
+    needs: image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-image-raw
+          path: out
+      - name: QEMU, OVMF and KVM access
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf gdisk >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "no KVM; falling back to software emulation"
+      - name: Boot (UEFI Secure Boot + legacy BIOS)
+        run: python3 image/test-boot.py out/*.img boot-test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-screenshots
+          path: boot-test
+          retention-days: 14
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [image, boot-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-image
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-deb
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/*.img.xz
+            out/*.sha256
+            out/*.packages
+            out/*.deb
+          generate_release_notes: true

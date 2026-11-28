@@ -1,0 +1,19 @@
+# Text-mode fallback: prints the hardware summary on tty1, then leaves a
+# shell. Started when the kiosk fails, and by the "text summary" boot entry.
+[Unit]
+Description=Fathom text summary
+After=systemd-user-sessions.service fathom-data.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=idle
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=tty
+ExecStart=/usr/lib/fathom/text-session.sh
+Restart=always
+
+# No [Install]: started by the kiosk's OnFailure= or the boot entry's
+# `systemd.wants=fathom-text.service`, never alongside the kiosk.

@@ -1,0 +1,55 @@
+# Packages in the Fathom live system (Debian 13 "trixie").
+# One per line; comments and blank lines are ignored.
+# The kernel comes from trixie-backports (newest hardware support) and the
+# Fathom .deb pulls in WebKitGTK; both are installed by build.sh hooks.
+
+# Base system and live boot
+systemd
+systemd-sysv
+libpam-systemd
+dbus
+polkitd
+udev
+kmod
+initramfs-tools
+live-boot
+live-boot-initramfs-tools
+procps
+iproute2
+less
+ca-certificates
+
+# Firmware and CPU microcode (non-free-firmware), so GPUs, NICs and Wi-Fi bind
+firmware-linux-free
+firmware-linux-nonfree
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-intel-graphics
+firmware-realtek
+firmware-iwlwifi
+intel-microcode
+amd64-microcode
+
+# Kiosk display stack: cage (Wayland kiosk) + Mesa (software fallback included)
+cage
+libgl1-mesa-dri
+libegl1
+mesa-vulkan-drivers
+fonts-dejavu-core
+
+# Hardware tools the collectors use or fall back to
+pciutils
+usbutils
+hwdata
+dmidecode
+smartmontools
+nvme-cli
+lm-sensors
+i2c-tools
+edid-decode
+rasdaemon
+
+# FATHOM-DATA partition (created on first boot)
+gdisk
+exfatprogs
+util-linux

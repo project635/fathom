@@ -1,0 +1,65 @@
+/* Fathom design tokens.
+   Palette taken from nautical charts: deep water, contour lines, chart paper,
+   and chart magenta, which charts reserve for things you must notice. */
+
+:root {
+  --font-body: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+
+  /* Type scale (ratio ~1.25, base 16px; kiosk screens are read from a distance) */
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-md: 1rem;
+  --t-lg: 1.25rem;
+  --t-xl: 1.5625rem;
+  --t-2xl: 2.4rem;
+  --t-hero: clamp(2.6rem, 5.2vw, 4.6rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --rail-w: 232px;
+  --topbar-h: 60px;
+  --strip-h: 40px;
+}
+
+/* Deep water (default) */
+:root[data-theme="dark"] {
+  --bg: #0f2333;
+  --surface: #14304a;
+  --surface-2: #19395a;
+  --line: #2b5068;
+  --line-soft: #21425a;
+  --text: #e8eff3;
+  --text-2: #a9beca;
+  --accent: #e0569a;
+  --accent-ink: #ffffff;
+  --good: #4cc2a4;
+  --warn: #e8b34a;
+  --bad: #ff6b6b;
+  --focus: #7fd3ff;
+}
+
+/* Chart paper */
+:root[data-theme="light"] {
+  --bg: #f4f7f8;
+  --surface: #ffffff;
+  --surface-2: #e9eff2;
+  --line: #b9cad3;
+  --line-soft: #d7e2e8;
+  --text: #0f2a3a;
+  --text-2: #3c5566;
+  --accent: #a8215f;
+  --accent-ink: #ffffff;
+  --good: #137a5f;
+  --warn: #8a5a00;
+  --bad: #b3261e;
+  --focus: #0a66c2;
+}

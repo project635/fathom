@@ -1,0 +1,16 @@
+# Creates (first boot) and mounts the FATHOM-DATA exFAT partition on the
+# Fathom USB stick. Never blocks boot: any failure is logged and skipped.
+[Unit]
+Description=Fathom data partition
+After=local-fs.target systemd-udev-settle.service
+DefaultDependencies=no
+Before=fathom-kiosk.service fathom-text.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/fathom/data-partition.sh
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

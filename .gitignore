@@ -1,0 +1,11 @@
+/target/
+node_modules/
+/app/dist/
+/app/src-tauri/target/
+/app/src-tauri/gen/
+/image/out/
+/image/work/
+*.img
+*.img.zst
+*.iso
+.DS_Store

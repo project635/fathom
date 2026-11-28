@@ -1,0 +1,6 @@
+# Force LF everywhere: scripts and configs run inside the Linux image.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.pdf binary
