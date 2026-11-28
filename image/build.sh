@@ -69,8 +69,9 @@ step "Kernel $KVER"
 cp "$ROOT/boot/vmlinuz-$KVER" "$ESP/live/vmlinuz"
 cp "$ROOT/boot/initrd.img-$KVER" "$ESP/live/initrd.img"
 # Without live-boot in the initramfs the stick cannot find its own root.
-# With early microcode prepended, entries are listed per segment (e.g.
-# "main/scripts/live"), so allow a leading path.
+# Capture the full listing rather than piping into `grep -q`: grep -q exits
+# at the first match, lsinitramfs then dies of SIGPIPE, and under pipefail
+# that reads as a failed check even when live-boot is present.
 LIVE_HITS=$(chroot "$ROOT" lsinitramfs "/boot/initrd.img-$KVER" 2>/dev/null | grep -E '(^|/)scripts/live$' || true)
 echo "initramfs live-boot entries: ${LIVE_HITS:-none}"
 if [[ -z "$LIVE_HITS" ]]; then
