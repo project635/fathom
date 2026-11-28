@@ -133,6 +133,8 @@ jobs:
     name: Boot test (QEMU)
     needs: image
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # publish screenshots to the boot-screenshots branch
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -156,6 +158,26 @@ jobs:
           name: boot-screenshots
           path: boot-test
           retention-days: 14
+      # Latest screens are also force-pushed to the `boot-screenshots` branch
+      # (one commit, no history), so they can be viewed on github.com.
+      - name: Publish screenshots to the boot-screenshots branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd boot-test
+          {
+            echo "# Fathom boot test"
+            echo
+            echo "Commit \`${GITHUB_SHA::7}\`, run [${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
+            for f in *.png; do echo; echo "## ${f%.png}"; echo; echo "![${f}](${f})"; done
+          } > README.md
+          git init -q -b boot-screenshots
+          git config user.name "fathom-ci"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Boot screenshots for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:boot-screenshots
 
   release:
     name: GitHub release
