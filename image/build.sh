@@ -69,8 +69,14 @@ step "Kernel $KVER"
 cp "$ROOT/boot/vmlinuz-$KVER" "$ESP/live/vmlinuz"
 cp "$ROOT/boot/initrd.img-$KVER" "$ESP/live/initrd.img"
 # Without live-boot in the initramfs the stick cannot find its own root.
-chroot "$ROOT" lsinitramfs "/boot/initrd.img-$KVER" | grep -q '^scripts/live$' \
-  || { echo "initramfs is missing live-boot" >&2; exit 1; }
+if ! chroot "$ROOT" lsinitramfs "/boot/initrd.img-$KVER" 2>/dev/null | grep -q '^scripts/live$'; then
+  echo "initramfs check failed; diagnostics:" >&2
+  ls -l "$ROOT/boot/initrd.img-$KVER" >&2
+  od -An -c -N8 "$ROOT/boot/initrd.img-$KVER" >&2
+  chroot "$ROOT" sh -c 'for t in cpio zstd gzip; do command -v $t || echo "no $t"; done' >&2
+  chroot "$ROOT" lsinitramfs "/boot/initrd.img-$KVER" 2>&1 | tail -n 5 >&2
+  exit 1
+fi
 
 step "Compressing root filesystem"
 mksquashfs "$ROOT" "$ESP/live/filesystem.squashfs" \

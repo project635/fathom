@@ -12,6 +12,10 @@ polkitd
 udev
 kmod
 initramfs-tools
+# zstd: initramfs compression (smaller, faster to unpack than the gzip fallback)
+# cpio: lets lsinitramfs step past the early-microcode archive when verifying
+zstd
+cpio
 live-boot
 live-boot-initramfs-tools
 procps
