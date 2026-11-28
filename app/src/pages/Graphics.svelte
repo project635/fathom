@@ -9,6 +9,7 @@
   import Section from "../components/Section.svelte";
   import DriverKey from "../components/DriverKey.svelte";
   import type { DriverStatus } from "../types/generated/DriverStatus";
+  import { app } from "../lib/state.svelte";
 
   let { s }: { s: Snapshot } = $props();
 
@@ -65,12 +66,18 @@
   <p class="empty-state">No graphics adapter was found on the PCI bus.</p>
 {/each}
 
-{#if s.drivers}
+<!-- Easy mode shows the drivers section only when it matters on this PC
+     (an NVIDIA card, or a key that would unlock something); Pro always does. -->
+{#if s.drivers && (app.mode === "pro" || s.drivers.gpu || s.drivers.key_would_help || s.drivers.key === "pending")}
   {@const d = s.drivers}
   <Section title="Fathom drivers" meta="Drivers Fathom adds to the standard Linux ones, signed with the Fathom key">
     <FieldList
       fields={[
-        { label: "Driver key", value: KEY[d.key], hint: "Under Secure Boot, a PC only runs Fathom's drivers after it trusts this key." },
+        {
+          label: "Driver key",
+          value: d.key === "not_enrolled" && !d.key_would_help ? "Not set up. Nothing on this PC needs it." : KEY[d.key],
+          hint: "Under Secure Boot, a PC only runs Fathom's drivers after it trusts this key.",
+        },
         { label: "NVIDIA driver", value: d.gpu ? GPU[d.gpu] : null, optional: true },
         { label: "NVIDIA driver version", value: d.nvidia_version, pro: true, optional: true },
         ...d.sensors.map((x) => ({ label: SENSOR_NAME[x.module] ?? x.module, value: SENSOR[x.state], pro: true })),

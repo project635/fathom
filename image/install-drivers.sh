@@ -31,7 +31,9 @@ for p in nvidia-kernel-support nvidia-modprobe firmware-nvidia-gsp libnvidia-ml1
          libegl-nvidia0 nvidia-egl-icd libnvidia-egl-gbm1 libnvidia-egl-wayland21 libgles-nvidia2; do
   # Pin NVIDIA's own packages to the module version; the EGL platform
   # libraries (gbm, wayland) are versioned separately.
-  if chroot "$ROOT" apt-cache madison "$p" | grep -q " $FATHOM_NVIDIA_VERSION "; then
+  # Capture first: `| grep -q` under pipefail fails when apt-cache gets SIGPIPE.
+  versions=$(chroot "$ROOT" apt-cache madison "$p")
+  if grep -q " $FATHOM_NVIDIA_VERSION " <<<"$versions"; then
     pkgs+=("$p=$FATHOM_NVIDIA_VERSION")
   else
     pkgs+=("$p")
