@@ -56,6 +56,7 @@ export function count(n: number | null | undefined): string | null {
 /** 4211 → "4,211 hours (about 6 months of use)". */
 export function powerOnHours(h: number | null | undefined): string | null {
   if (h == null) return null;
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"}`;
   const days = h / 24;
   const span =
     days >= 365 ? `${(days / 365).toFixed(1)} years` : days >= 30 ? `${Math.round(days / 30)} months` : `${Math.round(days)} days`;

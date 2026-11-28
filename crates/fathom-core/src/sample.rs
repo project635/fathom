@@ -156,6 +156,8 @@ pub fn snapshot() -> Snapshot {
                     power_cycles: Some(902),
                     percent_used: Some(3),
                     available_spare: Some(100),
+                    spare_threshold: Some(10),
+                    critical_warning: Some(0),
                     media_errors: Some(0),
                     unsafe_shutdowns: Some(41),
                     data_written_bytes: Some(48_200_000_000_000),

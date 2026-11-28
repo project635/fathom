@@ -228,6 +228,8 @@ pub fn parse_smart(j: &serde_json::Value) -> Option<SmartInfo> {
         power_cycles: u("/power_cycle_count"),
         percent_used: u(&format!("{nvme}/percentage_used")).map(|v| v as u32),
         available_spare: u(&format!("{nvme}/available_spare")).map(|v| v as u32),
+        spare_threshold: u(&format!("{nvme}/available_spare_threshold")).map(|v| v as u32),
+        critical_warning: u(&format!("{nvme}/critical_warning")).map(|v| v as u32),
         media_errors: u(&format!("{nvme}/media_errors")),
         unsafe_shutdowns: u(&format!("{nvme}/unsafe_shutdowns")),
         // NVMe data units are 1000 × 512 bytes.
@@ -273,6 +275,7 @@ mod tests {
         assert_eq!(s.power_on_hours, Some(4211));
         assert_eq!(s.percent_used, Some(3));
         assert_eq!(s.available_spare, Some(100));
+        assert_eq!((s.spare_threshold, s.critical_warning), (Some(10), Some(0)));
         assert_eq!(s.data_written_bytes, Some(40_000_000 * 512_000));
         assert_eq!(s.unsafe_shutdowns, Some(41));
         assert_eq!(s.reallocated_sectors, None);

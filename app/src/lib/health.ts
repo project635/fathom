@@ -43,7 +43,17 @@ export function driveHealth(d: DriveInfo): Health {
   if ((s.uncorrectable_sectors ?? 0) > 0) risk.push(`${s.uncorrectable_sectors} sectors could not be recovered.`);
   if ((s.reallocated_sectors ?? 0) > 0) watch.push(`${s.reallocated_sectors} worn sectors have been swapped for spares. Fine if the number stays put; a rising count means trouble.`);
   if ((s.percent_used ?? 0) >= 80) watch.push(`${s.percent_used}% of the rated write endurance is used.`);
-  if (s.available_spare != null && s.available_spare < 20) watch.push(`Only ${s.available_spare}% of spare blocks remain.`);
+  // NVMe critical-warning bits are the drive's own verdict; trust them over
+  // fixed thresholds (some drives, and virtual ones, report spare 0 / threshold 0).
+  const cw = s.critical_warning ?? 0;
+  if (cw & 0b0100) risk.push("The drive reports its reliability is degraded. Back up its data now.");
+  if (cw & 0b1000) risk.push("The drive has switched itself to read-only mode, which drives do at the end of their life.");
+  if (cw & 0b0001) {
+    watch.push(`Spare blocks (${s.available_spare ?? "?"}%) have fallen below the drive's own safety threshold.`);
+  } else if (s.available_spare != null && (s.spare_threshold ?? 0) > 0 && s.available_spare <= (s.spare_threshold ?? 0) + 10) {
+    watch.push(`Spare blocks are down to ${s.available_spare}%, close to the drive's ${s.spare_threshold}% alarm level.`);
+  }
+  if (cw & 0b0010) watch.push("The drive reports it has gone past its temperature limit.");
   const hot = d.media === "HDD" ? 50 : 70;
   if ((s.temperature_c ?? 0) >= hot) watch.push(`Running hot at ${s.temperature_c} °C. Check airflow around it.`);
   const level: Level = risk.length ? "risk" : watch.length ? "watch" : "good";

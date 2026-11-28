@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "collected_at": "2026-11-28T19:48:04.642022148Z",
+  "collected_at": "2026-11-28T20:01:55.8469964Z",
   "source": "sample",
   "system": {
     "manufacturer": "ASUS",
@@ -516,6 +516,8 @@
         "power_cycles": 902,
         "percent_used": 3,
         "available_spare": 100,
+        "spare_threshold": 10,
+        "critical_warning": 0,
         "media_errors": 0,
         "unsafe_shutdowns": 41,
         "data_written_bytes": 48200000000000,
@@ -555,6 +557,8 @@
         "power_cycles": 1611,
         "percent_used": null,
         "available_spare": null,
+        "spare_threshold": null,
+        "critical_warning": null,
         "media_errors": null,
         "unsafe_shutdowns": null,
         "data_written_bytes": null,

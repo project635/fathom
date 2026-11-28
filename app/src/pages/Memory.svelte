@@ -54,7 +54,7 @@
       label: "Slots used",
       value: s.memory.slots_total ? `${mods.length} of ${s.memory.slots_total}` : mods.length ? String(mods.length) : null,
     },
-    { label: "Board maximum", value: bytes(s.memory.max_capacity_bytes), pro: true },
+    { label: "Board maximum", value: memSize(s.memory.max_capacity_bytes), pro: true },
   ]}
 />
 

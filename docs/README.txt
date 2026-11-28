@@ -7,9 +7,11 @@ it and stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the
 interface: tell you what is wrong, not just list values.
 
-  Status: Phase 0 (foundation). The image boots into the app and reads the
-  processor, board, firmware, memory totals and boot security. Everything else
-  on the roadmap below is planned, and the app shows those pages as “Phase N”.
+  Status: Phase 1 (full hardware detail). The image boots into the app and reads
+  the processor, board and firmware, memory modules with XMP/EXPO profiles,
+  graphics, displays, drives with SMART health, network adapters, every PCI and
+  USB device, and batteries. Pages still to come are marked “P2” to “P5” in the
+  app.
 
 Using it
 
@@ -41,7 +43,33 @@ Secure Boot can stay on. The boot menu offers:
   -------------------------------------------------------------------------------
 
 On first boot Fathom creates a FATHOM-DATA partition in the rest of the stick.
-Windows can open it; reports and benchmark history are saved there.
+Windows can open it. Every boot saves Fathom\last-snapshot.json there: a full
+record of the machine, readable on any computer. Reports and benchmark history
+will be saved there too.
+
+If the PC skips the stick
+
+If you have to pick the stick from the boot menu (F11/F12) every time even
+though USB is first in the boot order, turn off Fast Boot in the BIOS. With it
+on, many boards skip USB devices during startup. Also check that Boot Option #1
+is the exact UEFI: <stick name> entry.
+
+What it tells you
+
+Where the hardware itself shows a problem, the page says so in plain words:
+
+-   Memory running below its XMP/EXPO rating, or a single module in
+    single-channel mode
+-   A graphics card on fewer PCIe lanes than it supports; an NVMe drive on a
+    slower link
+-   A USB 3 device stuck at USB 2 speed
+-   Drive health problems reported by the drive (failed self-check, pending or
+    uncorrectable sectors, media errors), plus wear and temperature worth
+    watching
+-   Battery capacity below 80% of new
+
+Easy mode explains each value; Pro mode shows every field, timing tables, IDs
+and the read notes (what could not be read on this machine, and why).
 
 Roadmap
 
@@ -54,7 +82,7 @@ Roadmap
   1                                       Privileged reader; memory modules (SPD,
                                           XMP/EXPO), GPU, storage and SMART,
                                           displays (EDID), network, PCI/USB
-                                          devices, battery
+                                          devices, battery ✔
 
   2                                       Live sensors with graphs; insights
                                           engine (slow RAM, PCIe link downgrades,
@@ -74,7 +102,8 @@ Roadmap
 
 How it is built
 
-    crates/fathom-core   Rust hardware engine (reads /proc and /sys), plus fathom-probe CLI
+    crates/fathom-core   Rust hardware engine (reads /proc, /sys, SMBIOS, SPD, EDID, SMART),
+                         fathom-probe CLI and fathomd (privileged reader service)
     app/                 Tauri 2 shell + Svelte 5 UI
     image/               Debian 13 live image recipe, boot menus, first-boot services
     .github/workflows    CI: tests, .deb, image, QEMU boot test, release on tags
@@ -84,9 +113,15 @@ How it is built
     BIOS).
 -   Session: the cage Wayland kiosk runs the app on tty1 as an unprivileged
     user. If graphics fail, a text summary takes over.
--   Testing: every build boots in QEMU with Secure Boot enforced and again with
-    legacy BIOS, saves screenshots, and checks that the first boot created
-    FATHOM-DATA.
+-   Privileged reads: fathomd runs as root and is read-only. It reads what only
+    root may (SMBIOS tables, SPD chips, SMART, serial numbers) and answers the
+    app over a socket only the kiosk user can open. Without it the app still
+    works, with “Limited” access shown in the status bar.
+-   Testing: every build boots in QEMU with Secure Boot enforced (with an
+    emulated NVMe drive, SATA disk and Ethernet card) and again with legacy
+    BIOS. It clicks through every page, saves screenshots to the
+    boot-screenshots branch, checks that FATHOM-DATA was created, and verifies
+    the hardware snapshot the image saved there.
 
 Development
 
@@ -113,8 +148,9 @@ debian:trixie container:
 
     sudo image/build.sh target/release/bundle/deb/fathom_0.1.0_amd64.deb 0.1.0
 
-Release: push a tag such as v0.1.0. CI builds, boot-tests and publishes the
-image.
+Release: on GitHub open Actions → build → Run workflow, enter a version such as
+0.2.0, and run it. CI builds, boot-tests, then creates the tag and the release
+with the image attached. Pushing a v* tag does the same.
 
 Licensing note
 

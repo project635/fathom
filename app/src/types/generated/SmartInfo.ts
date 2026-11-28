@@ -15,7 +15,16 @@ percent_used: number | null,
 /**
  * NVMe: spare blocks left, percent.
  */
-available_spare: number | null, media_errors: number | null, unsafe_shutdowns: number | null, data_written_bytes: number | null, 
+available_spare: number | null, 
+/**
+ * NVMe: the drive's own alarm level for spare blocks, percent.
+ */
+spare_threshold: number | null, 
+/**
+ * NVMe critical-warning bits: 0 spare below threshold, 1 temperature,
+ * 2 reliability degraded, 3 read-only, 4 backup failed.
+ */
+critical_warning: number | null, media_errors: number | null, unsafe_shutdowns: number | null, data_written_bytes: number | null, 
 /**
  * SATA: sectors moved to spare area (rising = trouble).
  */

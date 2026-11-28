@@ -377,6 +377,11 @@ pub struct SmartInfo {
     pub percent_used: Option<u32>,
     /// NVMe: spare blocks left, percent.
     pub available_spare: Option<u32>,
+    /// NVMe: the drive's own alarm level for spare blocks, percent.
+    pub spare_threshold: Option<u32>,
+    /// NVMe critical-warning bits: 0 spare below threshold, 1 temperature,
+    /// 2 reliability degraded, 3 read-only, 4 backup failed.
+    pub critical_warning: Option<u32>,
     #[ts(type = "number | null")]
     pub media_errors: Option<u64>,
     #[ts(type = "number | null")]
