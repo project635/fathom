@@ -197,6 +197,14 @@ jobs:
           path: out
       - uses: softprops/action-gh-release@v2
         with:
+          # 0.x releases are pre-releases until v1.0.
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          body: |
+            **Download `fathom-${{ github.ref_name }}.img.xz`** (strip the `v` from the name shown above if needed) and write it to a USB stick of 1 GB or larger. Everything on the stick is erased.
+            - **Rufus:** select the `.img.xz`; if asked, choose **DD image** mode.
+            - **balenaEtcher:** select the `.img.xz` and the stick, then Flash.
+
+            Boot the PC from the stick (UEFI with Secure Boot, or legacy BIOS). `.sha256` has checksums; `.packages` lists every Debian package inside.
           files: |
             out/*.img.xz
             out/*.sha256
