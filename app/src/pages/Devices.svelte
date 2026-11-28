@@ -3,9 +3,9 @@
   import type { Snapshot } from "../types/generated/Snapshot";
   import { app } from "../lib/state.svelte";
   import { pcie, usbSpeed } from "../lib/format";
-  import { usbIssue } from "../lib/health";
+  import { forPage } from "../lib/insights";
+  import InsightNote from "../components/InsightNote.svelte";
   import PageHead from "../components/PageHead.svelte";
-  import Callout from "../components/Callout.svelte";
 
   let { s }: { s: Snapshot } = $props();
   let filter = $state("");
@@ -16,7 +16,6 @@
   };
   const pci = $derived(s.pci.filter((d) => match(d.name, d.vendor, d.class, d.driver, d.address, `${d.vendor_id}:${d.device_id}`)));
   const usb = $derived(s.usb.filter((d) => match(d.name, d.vendor, d.class, d.driver, d.port, `${d.vendor_id}:${d.product_id}`)));
-  const slowUsb = $derived(s.usb.filter((u) => usbIssue(u)));
 </script>
 
 <PageHead title="Devices" sub="Everything on the PCI and USB buses, named from the hardware ID databases." />
@@ -26,9 +25,7 @@
   <input bind:value={filter} placeholder="Filter by name, maker, type or ID" />
 </label>
 
-{#each slowUsb as u (u.port)}
-  <Callout>{u.name ?? "A USB device"}: {usbIssue(u)}</Callout>
-{/each}
+{#each forPage(s, "devices") as i (i.id)}<InsightNote insight={i} />{/each}
 
 <h2>PCI devices <span class="n">{pci.length}</span></h2>
 <table class="data-table">

@@ -7,10 +7,12 @@
 pub mod collect;
 pub mod edid;
 pub mod ids;
+pub mod insights;
 pub mod jep106;
 pub mod model;
 pub mod root;
 pub mod sample;
+pub mod sensors;
 pub mod service;
 pub mod smbios;
 pub mod spd;
@@ -44,8 +46,17 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
     let privileged = root.read_bytes("/sys/firmware/dmi/tables/DMI").is_ok();
     let storage = collect::storage::collect(root, root.is_live() && privileged, &mut notes);
     let network = collect::network::collect(root, &pci, &usb);
+    let kernel_events = collect::kernel::collect(root);
 
-    Snapshot {
+    // Two sensor samples a moment apart so CPU load has a value.
+    let mut sampler = sensors::Sampler::new();
+    sampler.sample(root);
+    if root.is_live() {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
+    let sensor_frame = sampler.sample(root);
+
+    let mut snap = Snapshot {
         schema_version: SCHEMA_VERSION,
         collected_at: now_rfc3339(),
         source: DataSource::Live,
@@ -61,8 +72,13 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
         usb,
         power: collect::power::collect(root),
         privileged,
+        kernel_events,
+        sensors: Some(sensor_frame),
+        insights: Vec::new(),
         notes,
-    }
+    };
+    snap.insights = insights::analyze(&snap);
+    snap
 }
 
 pub(crate) fn now_rfc3339() -> String {

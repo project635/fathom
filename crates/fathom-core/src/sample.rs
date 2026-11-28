@@ -9,6 +9,12 @@ use crate::collect::cpu::{features, x86_64_level};
 use crate::model::*;
 
 pub fn snapshot() -> Snapshot {
+    let mut s = build();
+    s.insights = crate::insights::analyze(&s);
+    s
+}
+
+fn build() -> Snapshot {
     // Zen 4 desktop flag subset, enough to drive the feature table honestly.
     let flags: BTreeSet<String> = "fpu cx8 cmov mmx fxsr sse sse2 lm nx lahf_lm cx16 popcnt \
         pni ssse3 sse4_1 sse4_2 sse4a avx avx2 fma f16c bmi1 bmi2 abm movbe xsave aes vaes \
@@ -249,6 +255,9 @@ pub fn snapshot() -> Snapshot {
         ],
         power: PowerInfo { batteries: vec![], ac_online: None },
         privileged: true,
+        kernel_events: Some(vec![]),
+        sensors: Some(sensors()),
+        insights: Vec::new(),
         notes: vec![Note {
             area: "sample".into(),
             message: "Sample data: not read from this computer.".into(),
@@ -343,4 +352,81 @@ fn usb(port: &str, v: &str, p: &str, vendor: &str, name: &str, class: &str, spee
         version: Some(ver.into()),
         driver: driver.map(Into::into),
     }
+}
+
+/// Typical idle readings for the sample desktop.
+pub fn sensors() -> SensorFrame {
+    let t = |id: &str, device: &str, label: &str, v: f64, max: Option<f64>, crit: Option<f64>, chip: &str| Sensor {
+        id: id.into(),
+        device: device.into(),
+        label: label.into(),
+        kind: SensorKind::Temperature,
+        value: v,
+        max,
+        crit,
+        chip: chip.into(),
+        labelled: true,
+    };
+    let other = |id: &str, device: &str, label: &str, kind: SensorKind, v: f64, chip: &str, labelled: bool| Sensor {
+        id: id.into(),
+        device: device.into(),
+        label: label.into(),
+        kind,
+        value: v,
+        max: None,
+        crit: None,
+        chip: chip.into(),
+        labelled,
+    };
+    SensorFrame {
+        at_ms: 0,
+        cpu_usage: Some(3.5),
+        cpu_mhz: Some(3120),
+        cores: (0..32).map(|c| CoreLive { cpu: c, mhz: Some(2900 + (c * 37) % 900), usage: Some(((c * 7) % 11) as f32) }).collect(),
+        cpu_power_w: Some(38.4),
+        memory_used_bytes: Some(6 * GIB),
+        sensors: vec![
+            t("k10temp/temp1", "CPU", "CPU (Tctl)", 46.5, None, None, "k10temp"),
+            t("k10temp/temp3", "CPU", "Core complex 1", 41.0, None, None, "k10temp"),
+            t("k10temp/temp4", "CPU", "Core complex 2", 39.75, None, None, "k10temp"),
+            t("nct6799/temp1", "Motherboard", "SYSTIN", 33.0, None, None, "nct6799"),
+            t("nct6799/temp2", "Motherboard", "CPUTIN", 38.5, None, None, "nct6799"),
+            other("nct6799/fan1", "Motherboard", "CPU_FAN", SensorKind::Fan, 1180.0, "nct6799", true),
+            other("nct6799/fan2", "Motherboard", "Fan 2", SensorKind::Fan, 860.0, "nct6799", false),
+            other("nct6799/fan4", "Motherboard", "Fan 4", SensorKind::Fan, 0.0, "nct6799", false),
+            other("nct6799/in0", "Motherboard", "Vcore", SensorKind::Voltage, 1.02, "nct6799", true),
+            other("nct6799/in1", "Motherboard", "Voltage input 1", SensorKind::Voltage, 1.016, "nct6799", false),
+            t("nvme/temp1", "NVMe: Samsung SSD 990 PRO 2TB", "Drive", 41.85, Some(81.85), Some(84.85), "nvme"),
+            t("drivetemp/temp1", "Drive: WDC WD40EZAZ-00SF3B0", "Drive", 36.0, Some(60.0), None, "drivetemp"),
+            t("spd5118-1-0051/temp1", "Memory module (1-0051)", "Module", 38.25, Some(55.0), Some(85.0), "spd5118"),
+            t("spd5118-1-0053/temp1", "Memory module (1-0053)", "Module", 37.5, Some(55.0), Some(85.0), "spd5118"),
+            t("nvidia0/temp", "GPU: NVIDIA GeForce RTX 4070 Ti", "GPU", 37.0, None, None, "nvidia"),
+            other("nvidia0/fan", "GPU: NVIDIA GeForce RTX 4070 Ti", "Fan speed", SensorKind::Percent, 0.0, "nvidia", true),
+            other("nvidia0/power", "GPU: NVIDIA GeForce RTX 4070 Ti", "Power", SensorKind::Power, 14.2, "nvidia", true),
+            other("nvidia0/clock_gr", "GPU: NVIDIA GeForce RTX 4070 Ti", "Graphics clock", SensorKind::Clock, 210.0, "nvidia", true),
+            other("nvidia0/load", "GPU: NVIDIA GeForce RTX 4070 Ti", "Load", SensorKind::Percent, 2.0, "nvidia", true),
+        ],
+    }
+}
+
+/// Sample readings that drift a little each call, so graphs move during UI
+/// work off the image. Deterministic (no RNG dependency): derived from time.
+pub fn sensors_at(at_ms: u64) -> SensorFrame {
+    let mut f = sensors();
+    f.at_ms = at_ms;
+    let t = at_ms as f64 / 1000.0;
+    let wobble = |i: usize, amp: f64| ((t * 0.7 + i as f64 * 1.3).sin() + (t * 0.23 + i as f64).cos() * 0.5) * amp;
+    for (i, s) in f.sensors.iter_mut().enumerate() {
+        let amp = match s.kind {
+            SensorKind::Temperature => 1.5,
+            SensorKind::Fan if s.value > 0.0 => 25.0,
+            SensorKind::Power => 2.0,
+            SensorKind::Voltage => 0.004,
+            _ => 0.0,
+        };
+        s.value = ((s.value + wobble(i, amp)) * 100.0).round() / 100.0;
+    }
+    f.cpu_usage = Some((3.5 + wobble(99, 2.0)).max(0.5) as f32);
+    f.cpu_power_w = Some((38.4 + wobble(98, 3.0)) as f32);
+    f
 }

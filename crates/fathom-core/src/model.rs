@@ -40,6 +40,16 @@ pub struct Snapshot {
     /// serial numbers available). False for an unprivileged read.
     #[serde(default)]
     pub privileged: bool,
+    /// Hardware trouble in the kernel log since boot. None when the log was
+    /// not readable (unprivileged read).
+    #[serde(default)]
+    pub kernel_events: Option<Vec<KernelEvent>>,
+    /// Sensor readings at the time of the snapshot.
+    #[serde(default)]
+    pub sensors: Option<SensorFrame>,
+    /// Findings worth telling a person about, most serious first.
+    #[serde(default)]
+    pub insights: Vec<Insight>,
     /// Things a collector could not read, and why. Shown in Pro mode.
     pub notes: Vec<Note>,
 }
@@ -465,4 +475,112 @@ pub struct OsInfo {
 pub enum BootMode {
     Uefi,
     Legacy,
+}
+
+/// One reading of every live sensor. Produced every second by the sampler.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct SensorFrame {
+    /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub at_ms: u64,
+    /// Whole-CPU busy percentage since the previous frame.
+    pub cpu_usage: Option<f32>,
+    /// Average current clock across logical CPUs, MHz.
+    pub cpu_mhz: Option<u32>,
+    pub cores: Vec<CoreLive>,
+    /// CPU package power from RAPL, watts (root only).
+    pub cpu_power_w: Option<f32>,
+    #[ts(type = "number | null")]
+    pub memory_used_bytes: Option<u64>,
+    pub sensors: Vec<Sensor>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct CoreLive {
+    pub cpu: u32,
+    pub mhz: Option<u32>,
+    pub usage: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct Sensor {
+    /// Stable key for history, e.g. "k10temp-pci-00c3/temp1".
+    pub id: String,
+    /// Group shown to people, e.g. "CPU", "Motherboard", "NVMe: Samsung SSD 990 PRO".
+    pub device: String,
+    pub label: String,
+    pub kind: SensorKind,
+    pub value: f64,
+    /// Warning and critical limits the hardware reports, if any.
+    pub max: Option<f64>,
+    pub crit: Option<f64>,
+    /// Kernel driver that produced it (Pro view), e.g. "k10temp".
+    pub chip: String,
+    /// True when the label is a real name rather than a numbered input.
+    pub labelled: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub enum SensorKind {
+    /// °C
+    #[default]
+    Temperature,
+    /// RPM
+    Fan,
+    /// V
+    Voltage,
+    /// W
+    Power,
+    /// A
+    Current,
+    /// % (GPU load, fan duty)
+    Percent,
+    /// MHz
+    Clock,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct KernelEvent {
+    /// e.g. "machine_check", "pcie_corrected", "disk_io".
+    pub kind: String,
+    pub count: u32,
+    /// First matching log line, for the Pro view.
+    pub example: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub enum Severity {
+    /// Act now: failing hardware, data at risk.
+    Risk,
+    /// Worth checking: performance left on the table, early warning signs.
+    #[default]
+    Watch,
+    /// Good to know.
+    Info,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct Insight {
+    /// Stable id, e.g. "memory.below_profile" or "storage.pending:sda".
+    pub id: String,
+    pub severity: Severity,
+    /// Page it belongs to (matches the UI's page ids).
+    pub page: String,
+    /// The device it is about (drive name, USB port, PCI address), if any.
+    pub subject: Option<String>,
+    /// One short line.
+    pub title: String,
+    /// What it means, in plain words.
+    pub detail: String,
+    /// What to do about it, if anything.
+    pub action: Option<String>,
 }

@@ -4,12 +4,15 @@ import type { DataSource } from "./DataSource";
 import type { DisplayInfo } from "./DisplayInfo";
 import type { DriveInfo } from "./DriveInfo";
 import type { GpuInfo } from "./GpuInfo";
+import type { Insight } from "./Insight";
+import type { KernelEvent } from "./KernelEvent";
 import type { MemorySummary } from "./MemorySummary";
 import type { NetAdapter } from "./NetAdapter";
 import type { Note } from "./Note";
 import type { OsInfo } from "./OsInfo";
 import type { PciDevice } from "./PciDevice";
 import type { PowerInfo } from "./PowerInfo";
+import type { SensorFrame } from "./SensorFrame";
 import type { SystemInfo } from "./SystemInfo";
 import type { UsbDevice } from "./UsbDevice";
 
@@ -26,6 +29,19 @@ collected_at: string, source: DataSource, system: SystemInfo, cpu: CpuInfo, memo
  * serial numbers available). False for an unprivileged read.
  */
 privileged: boolean, 
+/**
+ * Hardware trouble in the kernel log since boot. None when the log was
+ * not readable (unprivileged read).
+ */
+kernel_events: Array<KernelEvent> | null, 
+/**
+ * Sensor readings at the time of the snapshot.
+ */
+sensors: SensorFrame | null, 
+/**
+ * Findings worth telling a person about, most serious first.
+ */
+insights: Array<Insight>, 
 /**
  * Things a collector could not read, and why. Shown in Pro mode.
  */

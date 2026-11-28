@@ -3,6 +3,7 @@
 pub mod cpu;
 pub mod display;
 pub mod gpu;
+pub mod kernel;
 pub mod memory;
 pub mod network;
 pub mod os;

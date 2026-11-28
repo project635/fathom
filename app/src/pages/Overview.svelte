@@ -3,7 +3,7 @@
   import type { Snapshot } from "../types/generated/Snapshot";
   import { app } from "../lib/state.svelte";
   import { installedGuess, bytes, ghz, memSize, driveSize } from "../lib/format";
-  import { driveHealth } from "../lib/health";
+  import { counts } from "../lib/insights";
   import { envFields } from "../lib/fields";
   import FieldList from "../components/FieldList.svelte";
 
@@ -27,7 +27,19 @@
   const gpu = $derived(s.graphics.find((g) => !g.integrated) ?? s.graphics[0]);
   const drives = $derived(s.storage.filter((d) => !d.boot_medium));
   const driveTotal = $derived(drives.reduce((n, d) => n + d.size_bytes, 0));
-  const unhealthy = $derived(drives.filter((d) => ["watch", "risk"].includes(driveHealth(d).level)).length);
+  const unhealthy = $derived(
+    drives.filter((d) => s.insights.some((i) => i.subject === d.name && i.severity !== "info")).length,
+  );
+  const c = $derived(counts(s));
+  /** "1 problem and 2 things worth checking" */
+  const summary = $derived(
+    [
+      c.risk ? `${c.risk} problem${c.risk === 1 ? "" : "s"}` : "",
+      c.watch ? `${c.watch} thing${c.watch === 1 ? "" : "s"} worth checking` : "",
+    ]
+      .filter(Boolean)
+      .join(" and "),
+  );
   const installed = $derived(s.memory.modules.reduce((n, m) => n + (m.size_bytes ?? 0), 0));
   const firmware = $derived(
     s.os.boot_mode === "uefi"
@@ -74,6 +86,19 @@
       <p class:warn={s.os.boot_mode === "uefi" && s.os.secure_boot === false}>{firmware}</p>
     </div>
   </dl>
+</section>
+
+<section class="findings" class:bad={c.risk > 0} class:warn={c.risk === 0 && c.watch > 0}>
+  <p>
+    {#if c.risk + c.watch === 0}
+      <strong>No problems found.</strong>
+      {#if c.info}{c.info} thing{c.info === 1 ? "" : "s"} good to know.{/if}
+    {:else}
+      <strong>{summary}.</strong>
+      {s.insights[0].title}{c.risk + c.watch > 1 ? ", and more." : "."}
+    {/if}
+  </p>
+  <button onclick={() => app.go("insights")}>See insights</button>
 </section>
 
 <section class="checkup" aria-labelledby="checkup-h">
@@ -185,6 +210,36 @@
   .facts p.warn {
     color: var(--warn);
     font-weight: 500;
+  }
+  .findings {
+    margin: var(--space-6) 0 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    border-left: 4px solid var(--good);
+    background: var(--surface);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+  .findings.warn {
+    border-left-color: var(--warn);
+  }
+  .findings.bad {
+    border-left-color: var(--bad);
+  }
+  .findings p {
+    margin: 0;
+    flex: 1;
+  }
+  .findings button {
+    flex: none;
+    background: none;
+    border: 0;
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
   }
   .checkup {
     margin: var(--space-6) 0;

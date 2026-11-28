@@ -47,6 +47,13 @@ fn snapshot_over_socket() {
     assert_eq!(snap.schema_version, fathom_core::model::SCHEMA_VERSION);
     assert!(snap.cpu.logical_cpus > 0);
 
+    let f1 = fathom_core::service::request_sensors(&sock).expect("sensor frame");
+    // Load is a rate: it needs time to pass (the UI polls once a second).
+    std::thread::sleep(Duration::from_millis(300));
+    let f2 = fathom_core::service::request_sensors(&sock).expect("sensor frame");
+    assert!(f2.at_ms >= f1.at_ms);
+    assert!(f2.cpu_usage.is_some(), "second frame has a CPU load delta");
+
     let err = raw(&sock, b"rm -rf /\n");
     assert!(err.contains("unknown request"), "got {err}");
 

@@ -4,7 +4,10 @@
 //! compositor (FATHOM_KIOSK=1). Off the image, FATHOM_SAMPLE=1 serves the
 //! sample machine so the UI can be developed on any OS.
 
-use fathom_core::model::Snapshot;
+use std::sync::Mutex;
+
+use fathom_core::model::{SensorFrame, Snapshot};
+use fathom_core::sensors::Sampler;
 use tauri::Manager;
 
 /// True when the app should serve sample data instead of reading hardware.
@@ -50,6 +53,35 @@ fn read_hardware() -> Snapshot {
     fathom_core::sample::snapshot()
 }
 
+/// One live sensor frame, polled by the UI every second.
+#[tauri::command(async)]
+fn get_sensors(sampler: tauri::State<'_, Mutex<Sampler>>) -> SensorFrame {
+    if use_sample() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        return fathom_core::sample::sensors_at(now);
+    }
+    if let Some(f) = sensors_from_service() {
+        return f;
+    }
+    // No service: sample in-process (no RAPL power without root).
+    let mut s = sampler.lock().unwrap_or_else(|p| p.into_inner());
+    s.sample(&fathom_core::root::Root::live())
+}
+
+#[cfg(target_os = "linux")]
+fn sensors_from_service() -> Option<SensorFrame> {
+    let socket = std::env::var("FATHOM_SOCKET").unwrap_or_else(|_| fathom_core::service::SOCKET.to_string());
+    fathom_core::service::request_sensors(&socket).ok()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn sensors_from_service() -> Option<SensorFrame> {
+    None
+}
+
 fn kiosk() -> bool {
     std::env::var("FATHOM_KIOSK").is_ok_and(|v| v == "1")
 }
@@ -87,7 +119,8 @@ fn power(action: String) -> Result<(), String> {
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_snapshot, app_info, power])
+        .manage(Mutex::new(Sampler::new()))
+        .invoke_handler(tauri::generate_handler![get_snapshot, get_sensors, app_info, power])
         .setup(|app| {
             if kiosk() {
                 if let Some(w) = app.get_webview_window("main") {

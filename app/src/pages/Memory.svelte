@@ -2,23 +2,23 @@
      profiles. Easy mode keeps to size, type, speed and maker. -->
 <script lang="ts">
   import type { Snapshot } from "../types/generated/Snapshot";
+  import type { MemoryModule } from "../types/generated/MemoryModule";
+  import type { SpdProfile } from "../types/generated/SpdProfile";
   import { app } from "../lib/state.svelte";
   import { memoryFields, type Field } from "../lib/fields";
   import { bytes, installedGuess, memSize, mts } from "../lib/format";
-  import { bestProfile, memorySpeedIssue } from "../lib/health";
+  import { forPage } from "../lib/insights";
+  import InsightNote from "../components/InsightNote.svelte";
   import FieldList from "../components/FieldList.svelte";
   import PageHead from "../components/PageHead.svelte";
   import Section from "../components/Section.svelte";
-  import Callout from "../components/Callout.svelte";
 
   let { s }: { s: Snapshot } = $props();
   const mods = $derived(s.memory.modules);
-  const issue = $derived(memorySpeedIssue(mods));
-  const channelNote = $derived(
-    mods.length === 1 && (s.memory.slots_total ?? 0) >= 2
-      ? "Only one module is installed, so memory runs in single-channel mode. A matching second module in the right slot roughly doubles memory bandwidth."
-      : null,
-  );
+  const found = $derived(forPage(s, "memory"));
+  /** Fastest XMP/EXPO profile stored on a module. */
+  const bestProfile = (m: MemoryModule): SpdProfile | null =>
+    (m.spd?.profiles ?? []).reduce<SpdProfile | null>((a, b) => (!a || b.mts > a.mts ? b : a), null);
 
   function moduleFields(m: (typeof mods)[number]): Field[] {
     const best = bestProfile(m);
@@ -58,8 +58,7 @@
   ]}
 />
 
-{#if issue}<Callout>{issue}</Callout>{/if}
-{#if channelNote}<Callout>{channelNote}</Callout>{/if}
+{#each found as i (i.id)}<InsightNote insight={i} />{/each}
 
 {#each mods as m, i (m.locator ?? i)}
   <Section

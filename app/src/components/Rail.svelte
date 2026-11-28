@@ -3,6 +3,9 @@
 <script lang="ts">
   import { PAGES } from "../lib/pages";
   import { app } from "../lib/state.svelte";
+  import { counts } from "../lib/insights";
+
+  const c = $derived(app.snapshot ? counts(app.snapshot) : null);
 
   const groups = ["Overview", "Hardware", "Tests", "Reports"] as const;
 </script>
@@ -32,6 +35,9 @@
             >
               <span>{p.label}</span>
               {#if p.phase}<span class="phase" title="Arrives in build phase {p.phase}">P{p.phase}</span>{/if}
+              {#if p.id === "insights" && c && c.risk + c.watch > 0}
+                <span class="count" class:risk={c.risk > 0} title="{c.risk} problems, {c.watch} worth checking">{c.risk + c.watch}</span>
+              {/if}
             </button>
           </li>
         {/each}
@@ -106,6 +112,20 @@
     border: 1px solid var(--line);
     border-radius: 3px;
     padding: 0 4px;
+  }
+  .count {
+    min-width: 1.6em;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--warn);
+    color: #1b1300;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .count.risk {
+    background: var(--bad);
+    color: #fff;
   }
   .ver {
     margin: auto 0 0;

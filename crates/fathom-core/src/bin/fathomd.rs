@@ -17,8 +17,10 @@ use std::time::Duration;
 
 use fathom_core::service::{ServiceError, SOCKET};
 
-/// One hardware read at a time: SMART and SPD access should not overlap.
+/// One full hardware read at a time: SMART and SPD access should not overlap.
 static READ_LOCK: Mutex<()> = Mutex::new(());
+/// Live sensor state (previous CPU and energy counters) shared by all clients.
+static SAMPLER: Mutex<Option<fathom_core::sensors::Sampler>> = Mutex::new(None);
 
 const DATA_DIR: &str = "/var/lib/fathom/data";
 
@@ -62,6 +64,11 @@ fn handle(stream: UnixStream) {
     }
     let reply = match line.trim() {
         "ping" => "\"pong\"".to_string(),
+        "sensors" => {
+            let mut guard = SAMPLER.lock().unwrap_or_else(|p| p.into_inner());
+            let sampler = guard.get_or_insert_with(fathom_core::sensors::Sampler::new);
+            serde_json::to_string(&sampler.sample(&fathom_core::root::Root::live())).unwrap_or_default()
+        }
         "snapshot" => {
             let _guard = READ_LOCK.lock().unwrap_or_else(|p| p.into_inner());
             serde_json::to_string(&fathom_core::snapshot()).unwrap_or_default()

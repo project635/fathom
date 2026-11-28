@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
-use crate::model::Snapshot;
+use crate::model::{SensorFrame, Snapshot};
 
 pub const SOCKET: &str = "/run/fathom/fathomd.sock";
 
@@ -25,6 +25,18 @@ pub fn request_snapshot(socket: &str) -> Result<Snapshot, String> {
         return Err(err.error);
     }
     serde_json::from_str(&line).map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
+}
+
+/// Ask fathomd for one live sensor frame. Fast (no SMART, no SPD), so the
+/// UI can poll it every second.
+pub fn request_sensors(socket: &str) -> Result<SensorFrame, String> {
+    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+    stream.set_read_timeout(Some(Duration::from_secs(3))).ok();
+    stream.set_write_timeout(Some(Duration::from_secs(2))).ok();
+    stream.write_all(b"sensors\n").map_err(|e| e.to_string())?;
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).map_err(|e| e.to_string())?;
+    serde_json::from_str(&line).map_err(|e| format!("unreadable sensor frame ({e})"))
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

@@ -5,6 +5,8 @@
   import { cpuFields } from "../lib/fields";
   import { cacheSize } from "../lib/format";
   import FieldList from "../components/FieldList.svelte";
+  import InsightNote from "../components/InsightNote.svelte";
+  import { forPage } from "../lib/insights";
 
   let { s }: { s: Snapshot } = $props();
 
@@ -21,6 +23,8 @@
 
 <h1>Processor</h1>
 <p class="sub">{s.cpu.brand ?? "Unknown processor"}</p>
+
+{#each forPage(s, "cpu") as i (i.id)}<InsightNote insight={i} />{/each}
 
 <FieldList fields={cpuFields(s)} />
 

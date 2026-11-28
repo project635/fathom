@@ -1,11 +1,11 @@
 <!-- Batteries and the mains adapter. -->
 <script lang="ts">
   import type { Snapshot } from "../types/generated/Snapshot";
-  import { batteryIssue } from "../lib/health";
+  import { forPage } from "../lib/insights";
+  import InsightNote from "../components/InsightNote.svelte";
   import FieldList from "../components/FieldList.svelte";
   import PageHead from "../components/PageHead.svelte";
   import Section from "../components/Section.svelte";
-  import Callout from "../components/Callout.svelte";
 
   let { s }: { s: Snapshot } = $props();
   const p = $derived(s.power);
@@ -18,14 +18,13 @@
 {/if}
 
 {#each p.batteries as b (b.name)}
-  {@const issue = batteryIssue(b)}
   <Section
     title={[b.manufacturer, b.model].filter(Boolean).join(" ") || "Battery"}
     meta={b.technology}
     status={b.health_percent != null ? `${b.health_percent}% health` : null}
     tone={b.health_percent == null ? "neutral" : b.health_percent < 80 ? "watch" : "good"}
   >
-    {#if issue}<Callout>{issue}</Callout>{/if}
+    {#each forPage(s, "power", b.name) as i (i.id)}<InsightNote insight={i} />{/each}
     <FieldList
       fields={[
         { label: "Charge now", value: b.charge_percent != null ? `${b.charge_percent}%` : null },

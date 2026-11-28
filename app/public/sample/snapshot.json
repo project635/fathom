@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "collected_at": "2026-11-28T20:01:55.8469964Z",
+  "collected_at": "2026-11-28T20:57:48.710899141Z",
   "source": "sample",
   "system": {
     "manufacturer": "ASUS",
@@ -796,6 +796,416 @@
     "ac_online": null
   },
   "privileged": true,
+  "kernel_events": [],
+  "sensors": {
+    "at_ms": 0,
+    "cpu_usage": 3.5,
+    "cpu_mhz": 3120,
+    "cores": [
+      {
+        "cpu": 0,
+        "mhz": 2900,
+        "usage": 0.0
+      },
+      {
+        "cpu": 1,
+        "mhz": 2937,
+        "usage": 7.0
+      },
+      {
+        "cpu": 2,
+        "mhz": 2974,
+        "usage": 3.0
+      },
+      {
+        "cpu": 3,
+        "mhz": 3011,
+        "usage": 10.0
+      },
+      {
+        "cpu": 4,
+        "mhz": 3048,
+        "usage": 6.0
+      },
+      {
+        "cpu": 5,
+        "mhz": 3085,
+        "usage": 2.0
+      },
+      {
+        "cpu": 6,
+        "mhz": 3122,
+        "usage": 9.0
+      },
+      {
+        "cpu": 7,
+        "mhz": 3159,
+        "usage": 5.0
+      },
+      {
+        "cpu": 8,
+        "mhz": 3196,
+        "usage": 1.0
+      },
+      {
+        "cpu": 9,
+        "mhz": 3233,
+        "usage": 8.0
+      },
+      {
+        "cpu": 10,
+        "mhz": 3270,
+        "usage": 4.0
+      },
+      {
+        "cpu": 11,
+        "mhz": 3307,
+        "usage": 0.0
+      },
+      {
+        "cpu": 12,
+        "mhz": 3344,
+        "usage": 7.0
+      },
+      {
+        "cpu": 13,
+        "mhz": 3381,
+        "usage": 3.0
+      },
+      {
+        "cpu": 14,
+        "mhz": 3418,
+        "usage": 10.0
+      },
+      {
+        "cpu": 15,
+        "mhz": 3455,
+        "usage": 6.0
+      },
+      {
+        "cpu": 16,
+        "mhz": 3492,
+        "usage": 2.0
+      },
+      {
+        "cpu": 17,
+        "mhz": 3529,
+        "usage": 9.0
+      },
+      {
+        "cpu": 18,
+        "mhz": 3566,
+        "usage": 5.0
+      },
+      {
+        "cpu": 19,
+        "mhz": 3603,
+        "usage": 1.0
+      },
+      {
+        "cpu": 20,
+        "mhz": 3640,
+        "usage": 8.0
+      },
+      {
+        "cpu": 21,
+        "mhz": 3677,
+        "usage": 4.0
+      },
+      {
+        "cpu": 22,
+        "mhz": 3714,
+        "usage": 0.0
+      },
+      {
+        "cpu": 23,
+        "mhz": 3751,
+        "usage": 7.0
+      },
+      {
+        "cpu": 24,
+        "mhz": 3788,
+        "usage": 3.0
+      },
+      {
+        "cpu": 25,
+        "mhz": 2925,
+        "usage": 10.0
+      },
+      {
+        "cpu": 26,
+        "mhz": 2962,
+        "usage": 6.0
+      },
+      {
+        "cpu": 27,
+        "mhz": 2999,
+        "usage": 2.0
+      },
+      {
+        "cpu": 28,
+        "mhz": 3036,
+        "usage": 9.0
+      },
+      {
+        "cpu": 29,
+        "mhz": 3073,
+        "usage": 5.0
+      },
+      {
+        "cpu": 30,
+        "mhz": 3110,
+        "usage": 1.0
+      },
+      {
+        "cpu": 31,
+        "mhz": 3147,
+        "usage": 8.0
+      }
+    ],
+    "cpu_power_w": 38.4,
+    "memory_used_bytes": 6442450944,
+    "sensors": [
+      {
+        "id": "k10temp/temp1",
+        "device": "CPU",
+        "label": "CPU (Tctl)",
+        "kind": "temperature",
+        "value": 46.5,
+        "max": null,
+        "crit": null,
+        "chip": "k10temp",
+        "labelled": true
+      },
+      {
+        "id": "k10temp/temp3",
+        "device": "CPU",
+        "label": "Core complex 1",
+        "kind": "temperature",
+        "value": 41.0,
+        "max": null,
+        "crit": null,
+        "chip": "k10temp",
+        "labelled": true
+      },
+      {
+        "id": "k10temp/temp4",
+        "device": "CPU",
+        "label": "Core complex 2",
+        "kind": "temperature",
+        "value": 39.75,
+        "max": null,
+        "crit": null,
+        "chip": "k10temp",
+        "labelled": true
+      },
+      {
+        "id": "nct6799/temp1",
+        "device": "Motherboard",
+        "label": "SYSTIN",
+        "kind": "temperature",
+        "value": 33.0,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true
+      },
+      {
+        "id": "nct6799/temp2",
+        "device": "Motherboard",
+        "label": "CPUTIN",
+        "kind": "temperature",
+        "value": 38.5,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true
+      },
+      {
+        "id": "nct6799/fan1",
+        "device": "Motherboard",
+        "label": "CPU_FAN",
+        "kind": "fan",
+        "value": 1180.0,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true
+      },
+      {
+        "id": "nct6799/fan2",
+        "device": "Motherboard",
+        "label": "Fan 2",
+        "kind": "fan",
+        "value": 860.0,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": false
+      },
+      {
+        "id": "nct6799/fan4",
+        "device": "Motherboard",
+        "label": "Fan 4",
+        "kind": "fan",
+        "value": 0.0,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": false
+      },
+      {
+        "id": "nct6799/in0",
+        "device": "Motherboard",
+        "label": "Vcore",
+        "kind": "voltage",
+        "value": 1.02,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true
+      },
+      {
+        "id": "nct6799/in1",
+        "device": "Motherboard",
+        "label": "Voltage input 1",
+        "kind": "voltage",
+        "value": 1.016,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": false
+      },
+      {
+        "id": "nvme/temp1",
+        "device": "NVMe: Samsung SSD 990 PRO 2TB",
+        "label": "Drive",
+        "kind": "temperature",
+        "value": 41.85,
+        "max": 81.85,
+        "crit": 84.85,
+        "chip": "nvme",
+        "labelled": true
+      },
+      {
+        "id": "drivetemp/temp1",
+        "device": "Drive: WDC WD40EZAZ-00SF3B0",
+        "label": "Drive",
+        "kind": "temperature",
+        "value": 36.0,
+        "max": 60.0,
+        "crit": null,
+        "chip": "drivetemp",
+        "labelled": true
+      },
+      {
+        "id": "spd5118-1-0051/temp1",
+        "device": "Memory module (1-0051)",
+        "label": "Module",
+        "kind": "temperature",
+        "value": 38.25,
+        "max": 55.0,
+        "crit": 85.0,
+        "chip": "spd5118",
+        "labelled": true
+      },
+      {
+        "id": "spd5118-1-0053/temp1",
+        "device": "Memory module (1-0053)",
+        "label": "Module",
+        "kind": "temperature",
+        "value": 37.5,
+        "max": 55.0,
+        "crit": 85.0,
+        "chip": "spd5118",
+        "labelled": true
+      },
+      {
+        "id": "nvidia0/temp",
+        "device": "GPU: NVIDIA GeForce RTX 4070 Ti",
+        "label": "GPU",
+        "kind": "temperature",
+        "value": 37.0,
+        "max": null,
+        "crit": null,
+        "chip": "nvidia",
+        "labelled": true
+      },
+      {
+        "id": "nvidia0/fan",
+        "device": "GPU: NVIDIA GeForce RTX 4070 Ti",
+        "label": "Fan speed",
+        "kind": "percent",
+        "value": 0.0,
+        "max": null,
+        "crit": null,
+        "chip": "nvidia",
+        "labelled": true
+      },
+      {
+        "id": "nvidia0/power",
+        "device": "GPU: NVIDIA GeForce RTX 4070 Ti",
+        "label": "Power",
+        "kind": "power",
+        "value": 14.2,
+        "max": null,
+        "crit": null,
+        "chip": "nvidia",
+        "labelled": true
+      },
+      {
+        "id": "nvidia0/clock_gr",
+        "device": "GPU: NVIDIA GeForce RTX 4070 Ti",
+        "label": "Graphics clock",
+        "kind": "clock",
+        "value": 210.0,
+        "max": null,
+        "crit": null,
+        "chip": "nvidia",
+        "labelled": true
+      },
+      {
+        "id": "nvidia0/load",
+        "device": "GPU: NVIDIA GeForce RTX 4070 Ti",
+        "label": "Load",
+        "kind": "percent",
+        "value": 2.0,
+        "max": null,
+        "crit": null,
+        "chip": "nvidia",
+        "labelled": true
+      }
+    ]
+  },
+  "insights": [
+    {
+      "id": "memory.below_profile",
+      "severity": "watch",
+      "page": "memory",
+      "subject": null,
+      "title": "Memory running at 4800 MT/s, rated for 6000 MT/s",
+      "detail": "The modules store a tested EXPO profile for 6000 MT/s, but the board is running them at the safe default of 4800 MT/s.",
+      "action": "Turn on EXPO in the BIOS (AMD boards may call it EXPO or DOCP; Intel boards XMP). If the system becomes unstable afterwards, turn it off again."
+    },
+    {
+      "id": "storage.reallocated:sda",
+      "severity": "watch",
+      "page": "storage",
+      "subject": "sda",
+      "title": "WDC WD40EZAZ-00SF3B0: 8 worn sectors replaced with spares",
+      "detail": "Fine if the number stays the same over time; a rising count means the surface is failing.",
+      "action": "Check this number again in a few weeks."
+    },
+    {
+      "id": "graphics.nvidia_limited:0000:01:00.0",
+      "severity": "info",
+      "page": "graphics",
+      "subject": "0000:01:00.0",
+      "title": "NVIDIA card running on the open-source driver",
+      "detail": "Temperatures, clocks, power and video memory for this card are limited without NVIDIA's driver.",
+      "action": "Turn on the extra drivers for this PC from the Graphics page (one-time setup), or turn Secure Boot off."
+    }
+  ],
   "notes": [
     {
       "area": "sample",

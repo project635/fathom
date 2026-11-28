@@ -67,10 +67,10 @@ class QMP:
 
 # Sidebar targets at the kiosk's 1280x800 resolution (from the Phase 0
 # screenshots), as (page, x, y). Pro toggle sits in the top bar.
-PAGES = [("overview", 80, 94), ("processor", 80, 201), ("board", 80, 236),
+PAGES = [("overview", 80, 94), ("insights", 80, 130), ("processor", 80, 201), ("board", 80, 236),
          ("memory", 80, 272), ("graphics", 80, 308), ("storage", 80, 344),
          ("displays", 80, 379), ("network", 80, 415), ("devices", 80, 451),
-         ("power", 80, 487)]
+         ("power", 80, 487), ("sensors", 80, 557)]
 PRO = (990, 30)
 SCREEN = (1280, 800)
 
@@ -96,7 +96,7 @@ def tour(qmp, label):
             click(qmp, *PRO)
             time.sleep(1)
         for name, x, y in PAGES:
-            if mode == "pro" and name not in ("processor", "memory", "storage", "devices", "displays"):
+            if mode == "pro" and name not in ("processor", "memory", "storage", "devices", "displays", "sensors"):
                 continue
             click(qmp, x, y)
             time.sleep(2.5)
@@ -238,11 +238,16 @@ else:
         "PCI devices named": any(p.get("name") for p in snap["pci"]),
         "GPU found": len(snap["graphics"]) > 0,
         "display EDID read": any(d.get("native_width") for d in snap["displays"]),
+        "kernel log read": snap.get("kernel_events") is not None,
+        "sensor frame recorded": snap.get("sensors") is not None,
+        "insights computed": isinstance(snap.get("insights"), list),
     }
     for what, passed in checks.items():
         print(("PASS: " if passed else "FAIL: ") + what)
         ok &= passed
     print("notes:", json.dumps(snap.get("notes", []), indent=1))
+    print("insights:", [(i["severity"], i["id"]) for i in snap.get("insights", [])])
+    print("kernel events:", snap.get("kernel_events"))
 
 # 2. Legacy BIOS
 bios_disk = stick_copy("bios")

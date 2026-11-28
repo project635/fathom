@@ -3,7 +3,8 @@
   import type { Snapshot } from "../types/generated/Snapshot";
   import { app } from "../lib/state.svelte";
   import { count, driveSize, pcie, powerOnHours } from "../lib/format";
-  import { driveHealth, linkIssue } from "../lib/health";
+  import { forPage, statusOf } from "../lib/insights";
+  import InsightNote from "../components/InsightNote.svelte";
   import FieldList from "../components/FieldList.svelte";
   import PageHead from "../components/PageHead.svelte";
   import Section from "../components/Section.svelte";
@@ -20,20 +21,19 @@
   <Callout>Drive health needs the Fathom service, which is not running, so health is not shown.</Callout>
 {/if}
 
+{#each forPage(s, "storage", null) as i (i.id)}<InsightNote insight={i} />{/each}
+
 {#each s.storage as d (d.name)}
-  {@const h = driveHealth(d)}
+  {@const found = forPage(s, "storage", d.name)}
+  {@const h = statusOf(found, !!d.smart)}
   {@const sm = d.smart}
-  {@const linkProblem = d.interface === "NVMe" ? linkIssue(d.link, "nvme") : null}
   <Section
     title={d.model ?? d.name}
     meta={`${driveSize(d.size_bytes)} ${kindLabel(d.media, d.interface)}${d.boot_medium ? ", the Fathom stick" : ""}`}
     status={d.boot_medium ? null : h.label}
     tone={h.level === "unknown" ? "neutral" : h.level}
   >
-    {#each h.reasons as r}
-      <Callout level={r.level}>{r.text}</Callout>
-    {/each}
-    {#if linkProblem}<Callout>{linkProblem}</Callout>{/if}
+    {#each found as i (i.id)}<InsightNote insight={i} />{/each}
 
     <FieldList
       fields={[

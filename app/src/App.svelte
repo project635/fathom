@@ -2,6 +2,7 @@
   import { app } from "./lib/state.svelte";
   import { pageById } from "./lib/pages";
   import { boardFields } from "./lib/fields";
+  import { forPage } from "./lib/insights";
   import Rail from "./components/Rail.svelte";
   import TopBar from "./components/TopBar.svelte";
   import Strip from "./components/Strip.svelte";
@@ -17,8 +18,13 @@
   import Network from "./pages/Network.svelte";
   import Devices from "./pages/Devices.svelte";
   import Power from "./pages/Power.svelte";
+  import Sensors from "./pages/Sensors.svelte";
+  import Insights from "./pages/Insights.svelte";
+  import { live } from "./lib/live.svelte";
 
   app.load();
+  // Live sensors run for the whole session: the status strip shows them everywhere.
+  live.start();
 
   // Theme lives on <html> so every token switches at once.
   $effect(() => {
@@ -72,6 +78,7 @@
           title="Board and firmware"
           sub="The motherboard, its BIOS, and how this session booted."
           fields={boardFields(app.snapshot)}
+          insights={forPage(app.snapshot, "board")}
         />
       {:else if app.page === "memory"}
         <Memory s={app.snapshot} />
@@ -87,6 +94,10 @@
         <Devices s={app.snapshot} />
       {:else if app.page === "power"}
         <Power s={app.snapshot} />
+      {:else if app.page === "sensors"}
+        <Sensors />
+      {:else if app.page === "insights"}
+        <Insights s={app.snapshot} />
       {/if}
     </main>
     <Strip />
