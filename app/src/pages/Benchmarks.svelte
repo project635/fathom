@@ -48,6 +48,27 @@
   };
   const UNITS: Record<string, string> = { latency: "ns" };
 
+  // Drives: the snapshot's list (so untested drives show), plus any drive
+  // that has results. Keyed by kernel name.
+  const drives = $derived.by(() => {
+    const out = new Map<string, string>();
+    for (const d of app.snapshot?.storage ?? []) out.set(d.name, d.model ? `${d.model} (${d.name})` : d.name);
+    for (const [id, l] of latest) {
+      if (id.startsWith("drive.")) {
+        const dev = id.split(".")[1];
+        if (!out.has(dev)) out.set(dev, l.result.subject ?? dev);
+      }
+    }
+    return [...out.entries()];
+  });
+  const DRIVE_TESTS = [
+    ["seq", "Sequential read"],
+    ["rand32", "Random 4K read, 32 at once"],
+    ["rand1", "Random 4K read, one at a time"],
+    ["write", "Write (FATHOM-DATA)"],
+  ];
+  const skipped = $derived(status?.run?.skipped ?? []);
+
   const pct = $derived(status && status.total ? Math.round((status.done / status.total) * 100) : 0);
   const hasCache = $derived(CACHE.some((id) => latest.has(id)) || !bench.history.length);
 
@@ -58,7 +79,7 @@
 
 <PageHead
   title="Benchmarks"
-  sub="How fast this PC's memory and processor are. Scores compare between Fathom runs and PCs, not with other benchmark programs."
+  sub="How fast this PC's memory, processor and drives are. Scores compare between Fathom runs and PCs, not with other benchmark programs."
 />
 
 <div class="runbar" class:active={running}>
@@ -95,6 +116,12 @@
   </p>
 {/if}
 {#if status?.error}<p class="note risk" role="alert">{status.error}</p>{/if}
+{#if !running && skipped.length}
+  <div class="note" role="status">
+    <p><strong>Not tested in this run:</strong></p>
+    <ul>{#each skipped as s (s)}<li>{s}</li>{/each}</ul>
+  </div>
+{/if}
 {#if bench.error}<p class="note risk" role="alert">{bench.error}</p>{/if}
 
 {#if app.mode === "pro"}
@@ -114,7 +141,9 @@
       {#if r.theoretical}
         {@const share = Math.min(1, r.value / r.theoretical)}
         <div class="bar" title={r.theoretical_note ?? ""}><span style:width={`${share * 100}%`}></span></div>
-        <p class="small">{(share * 100).toFixed(0)}% of {fmtScore(r.theoretical)} {r.unit}, the most this memory can move.</p>
+        <p class="small">
+          {(share * 100).toFixed(0)}% of {fmtScore(r.theoretical)} {r.unit}, {r.group === "drive" ? "what its connection allows" : "the most this memory can move"}.
+        </p>
       {/if}
       <p class="small verdict {v.tone}">{v.text}</p>
       {#if app.mode === "pro"}
@@ -181,6 +210,37 @@
       </Section>
     {/if}
   {/each}
+  <Section title="Drives" meta="Read speed of every drive; nothing on them is written or changed. Write speed is tested only on the Fathom stick.">
+    <div class="group-run">
+      <button class="link" onclick={() => run(["drive"])} disabled={running}>Run drive tests</button>
+    </div>
+    {#each drives as [dev, label] (dev)}
+      {@const tests = DRIVE_TESTS.filter(([k]) => k !== "write" || latest.has(`drive.${dev}.write`) || app.snapshot?.storage.find((d) => d.name === dev)?.boot_medium)}
+      <h3 class="drive">
+        {label}
+        <button class="link" onclick={() => run([`drive.${dev}`])} disabled={running} aria-label={`Run tests for ${label}`}>Run</button>
+      </h3>
+      <table class="data-table bench">
+        <thead>
+          <tr><th scope="col">Test</th><th scope="col" class="num">Result</th><th scope="col">Compared with</th><th scope="col"><span class="visually-hidden">Run</span></th></tr>
+        </thead>
+        <tbody>
+          {#each tests as [k, name] (k)}
+            {@const l = latest.get(`drive.${dev}.${k}`)}
+            <tr>
+              <th scope="row">{name}</th>
+              <td class="num">{@render score(l, "MB/s")}</td>
+              <td class="ctx">{@render context(l)}</td>
+              <td><button class="link" onclick={() => run([`drive.${dev}.${k}`])} disabled={running} aria-label={`Run ${name} on ${label}`}>Run</button></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {:else}
+      <p class="dim">No drives found.</p>
+    {/each}
+  </Section>
+
   <p class="dim small foot">
     Higher is better, except latency (lower is better). Each score is the best of three tries. Every run is saved on the
     stick's FATHOM-DATA drive{app.mode === "easy" ? "; switch to Pro to rank it against other PCs" : ""}.
@@ -352,6 +412,27 @@
   }
   .dim {
     color: var(--text-2);
+  }
+  .bench td.num {
+    white-space: nowrap;
+  }
+  h3.drive .link {
+    font-size: var(--t-sm);
+  }
+  h3.drive {
+    display: flex;
+    gap: var(--space-4);
+    align-items: baseline;
+    margin: var(--space-5) 0 0;
+    font-size: var(--t-lg);
+    font-weight: 600;
+  }
+  .note ul {
+    margin: var(--space-1) 0 0;
+    padding-left: 1.2em;
+  }
+  .note p {
+    margin: 0;
   }
   .foot {
     margin-top: var(--space-5);

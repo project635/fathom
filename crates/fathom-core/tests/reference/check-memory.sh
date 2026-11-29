@@ -15,8 +15,8 @@ echo "Reference (GB/s):"; echo "$ref"
 
 out=$("$BENCH" --only memory.read,memory.copy 2>&1)
 echo "Fathom:"; echo "$out"
-fathom_read=$(awk '/Memory: Read/ {print $(NF-1)}' <<<"$out")
-fathom_copy=$(awk '/Memory: Copy/ {print $(NF-1)}' <<<"$out")
+fathom_read=$(awk '/^Read / {print $2}' <<<"$out")
+fathom_copy=$(awk '/^Copy / {print $2}' <<<"$out")
 ref_read=$(awk '$1=="read" {print $2}' <<<"$ref")
 ref_copy=$(awk '$1=="copy" {print $2}' <<<"$ref")
 

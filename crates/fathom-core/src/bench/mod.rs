@@ -1,5 +1,4 @@
-//! Benchmarks: memory, cache, processor (and drives and GPU, added later in
-//! this phase). `run()` measures the selected tests, best of three tries,
+//! Benchmarks: memory, cache, processor and drives (GPU follows). `run()` measures the selected tests, best of three tries,
 //! with the CPU in maximum-performance mode, and reports each result through
 //! a callback as it lands. Runs are saved as JSON on FATHOM-DATA.
 //!
@@ -7,6 +6,7 @@
 //! AIDA64's numbers (different test code).
 
 pub mod cpu;
+pub mod disk;
 pub mod job;
 pub mod memory;
 pub mod model;
@@ -25,9 +25,16 @@ pub struct Options {
     pub filters: Vec<String>,
     /// Short tries, one each: for CI and quick checks.
     pub quick: bool,
+    /// FATHOM-DATA mount point: enables the stick's write test.
+    pub data_dir: Option<PathBuf>,
 }
 
 impl Options {
+    /// True if any test of `group` could be wanted.
+    fn wants_group(&self, group: &str) -> bool {
+        self.filters.iter().any(|f| f == "all" || f == group || f.starts_with(&format!("{group}.")))
+    }
+
     fn wants(&self, id: &str) -> bool {
         self.filters.iter().any(|f| f == "all" || id == f || id.starts_with(&format!("{f}.")) || id.starts_with(&format!("{f}:")))
     }
@@ -45,6 +52,9 @@ enum Kind {
     CacheBw(u8, memory::Op),
     CacheLat(u8),
     Cpu(cpu::Kernel, bool),
+    /// Index into Ctx::drives.
+    DriveRead(usize, disk::Pattern),
+    DriveWrite,
 }
 
 struct Test {
@@ -54,6 +64,7 @@ struct Test {
     unit: &'static str,
     higher_is_better: bool,
     kind: Kind,
+    subject: Option<String>,
 }
 
 /// Everything the tests need to know about this machine.
@@ -63,14 +74,26 @@ struct Ctx {
     cpu: CpuInfo,
     memory: MemorySummary,
     available: u64,
+    drives: Vec<crate::model::DriveInfo>,
+    data_dir: Option<PathBuf>,
 }
 
 impl Ctx {
-    fn read(root: &Root) -> Ctx {
+    fn read(root: &Root, o: &Options) -> Ctx {
         let mut notes = Vec::new();
         let cpus = sys::online_cpus();
         let memory = crate::collect::memory::collect(root, &mut notes);
+        // Drive health (SMART) needs root; only read drives when we have it.
+        // SAFETY: geteuid has no preconditions.
+        let root_user = unsafe { libc::geteuid() } == 0;
+        let drives = if o.wants_group("drive") && root_user {
+            crate::collect::storage::collect(root, true, &mut notes)
+        } else {
+            Vec::new()
+        };
         Ctx {
+            drives,
+            data_dir: o.data_dir.clone(),
             cores: sys::one_per_core(root, &cpus),
             cpus,
             cpu: crate::collect::cpu::collect(root, &mut notes),
@@ -85,37 +108,65 @@ impl Ctx {
     }
 }
 
-fn plan(ctx: &Ctx, o: &Options) -> Vec<Test> {
+/// Tests to run, plus tests that were wanted but cannot run (and why).
+fn plan(ctx: &Ctx, o: &Options) -> (Vec<Test>, Vec<String>) {
     use memory::Op;
     let ops = [(Op::Read, "read", "Read"), (Op::Write, "write", "Write"), (Op::Copy, "copy", "Copy")];
     let mut t = Vec::new();
-    let mut add = |id: String, group, name: String, unit, hib, kind| {
+    let mut skipped = Vec::new();
+    let mut subject: Option<String> = None;
+    let mut add = |id: String, group, name: String, unit, hib, kind, subject: &Option<String>| {
         if o.wants(&id) {
-            t.push(Test { id, group, name, unit, higher_is_better: hib, kind });
+            t.push(Test { id, group, name, unit, higher_is_better: hib, kind, subject: subject.clone() });
         }
     };
     for (op, key, name) in ops {
-        add(format!("memory.{key}"), BenchGroup::Memory, name.into(), "GB/s", true, Kind::MemBw(op));
+        add(format!("memory.{key}"), BenchGroup::Memory, name.into(), "GB/s", true, Kind::MemBw(op), &subject);
     }
-    add("memory.latency".into(), BenchGroup::Memory, "Latency".into(), "ns", false, Kind::MemLat);
+    add("memory.latency".into(), BenchGroup::Memory, "Latency".into(), "ns", false, Kind::MemLat, &subject);
     for l in 1..=3u8 {
         if ctx.cache(l).is_none() {
             continue;
         }
         for (op, key, name) in ops {
-            add(format!("cache.l{l}.{key}"), BenchGroup::Cache, format!("L{l} {}", name.to_lowercase()), "GB/s", true, Kind::CacheBw(l, op));
+            add(format!("cache.l{l}.{key}"), BenchGroup::Cache, format!("L{l} {}", name.to_lowercase()), "GB/s", true, Kind::CacheBw(l, op), &subject);
         }
-        add(format!("cache.l{l}.latency"), BenchGroup::Cache, format!("L{l} latency"), "ns", false, Kind::CacheLat(l));
+        add(format!("cache.l{l}.latency"), BenchGroup::Cache, format!("L{l} latency"), "ns", false, Kind::CacheLat(l), &subject);
     }
     for k in cpu::Kernel::ALL {
-        add(format!("cpu.{}.one", k.key()), BenchGroup::Cpu, format!("{} (one core)", k.name()), k.unit(), true, Kind::Cpu(k, false));
-        add(format!("cpu.{}.all", k.key()), BenchGroup::Cpu, format!("{} (all cores)", k.name()), k.unit(), true, Kind::Cpu(k, true));
+        add(format!("cpu.{}.one", k.key()), BenchGroup::Cpu, format!("{} (one core)", k.name()), k.unit(), true, Kind::Cpu(k, false), &subject);
+        add(format!("cpu.{}.all", k.key()), BenchGroup::Cpu, format!("{} (all cores)", k.name()), k.unit(), true, Kind::Cpu(k, true), &subject);
     }
-    t
+    if o.wants_group("drive") && ctx.drives.is_empty() {
+        // SAFETY: geteuid has no preconditions.
+        if unsafe { libc::geteuid() } != 0 {
+            skipped.push("Drives: reading drives directly needs the Fathom service (root).".into());
+        }
+    }
+    for (i, d) in ctx.drives.iter().enumerate() {
+        let label = match &d.model {
+            Some(m) => format!("{m} ({})", d.name),
+            None => d.name.clone(),
+        };
+        if let Some(why) = disk::unsafe_to_test(d) {
+            if o.wants(&format!("drive.{}.seq", d.name)) {
+                skipped.push(format!("{label}: not tested because {why}. Reading it hard could make it worse."));
+            }
+            continue;
+        }
+        subject = Some(label);
+        for p in [disk::Pattern::Seq, disk::Pattern::Rand32, disk::Pattern::Rand1] {
+            add(format!("drive.{}.{}", d.name, p.key()), BenchGroup::Drive, p.name().into(), "MB/s", true, Kind::DriveRead(i, p), &subject);
+        }
+        if d.boot_medium && ctx.data_dir.is_some() {
+            add(format!("drive.{}.write", d.name), BenchGroup::Drive, "Write (FATHOM-DATA)".into(), "MB/s", true, Kind::DriveWrite, &subject);
+        }
+    }
+    (t, skipped)
 }
 
-/// Measure one test once.
-fn measure(ctx: &Ctx, kind: Kind, quick: bool) -> f64 {
+/// Measure one test once. Only drive tests can fail (no access, I/O error).
+fn measure(ctx: &Ctx, kind: Kind, quick: bool) -> Result<f64, String> {
     // Tries are short and repeated three times; together with the warm-up
     // this keeps "Run all" around two minutes.
     let bw_time = Duration::from_millis(match (quick, kind) {
@@ -125,7 +176,7 @@ fn measure(ctx: &Ctx, kind: Kind, quick: bool) -> f64 {
     });
     let lat_time = Duration::from_millis(if quick { 150 } else { 400 });
     let l3_total = ctx.cache(3).map_or(8 << 20, |c| c.size_kib as usize * 1024 * c.instances.max(1) as usize);
-    match kind {
+    Ok(match kind {
         Kind::MemBw(op) => {
             // Far bigger than every cache together, at most a quarter of free memory.
             let target = if quick { 64 << 20 } else { 1 << 30 };
@@ -149,11 +200,25 @@ fn measure(ctx: &Ctx, kind: Kind, quick: bool) -> f64 {
             let below = if l > 1 { ctx.cache(l - 1).map_or(0, |c| c.size_kib as usize * 1024) } else { 0 };
             memory::latency(ctx.cores[0], ((below + this) / 2).max(4096), lat_time)
         }
+        Kind::DriveRead(i, p) => {
+            let d = &ctx.drives[i];
+            let dur = Duration::from_millis(match (quick, p) {
+                (true, _) => 300,
+                (false, disk::Pattern::Rand1) => 2000,
+                _ => 3000,
+            });
+            return disk::read(&Path::new("/dev").join(&d.name), d.size_bytes, p, dur).map_err(|e| e.to_string());
+        }
+        Kind::DriveWrite => {
+            let dir = ctx.data_dir.as_deref().expect("planned only with a data dir");
+            let (max, dur) = if quick { (16 << 20, 500) } else { (256 << 20, 4000) };
+            return disk::write(dir, max, Duration::from_millis(dur)).map_err(|e| e.to_string());
+        }
         Kind::Cpu(k, all) => {
             let one = [ctx.cores[0]];
             cpu::run(k, if all { &ctx.cpus } else { &one }, Duration::from_millis(if quick { 200 } else { 900 }))
         }
-    }
+    })
 }
 
 /// Run the selected benchmarks. `on_event` sees progress and each result.
@@ -161,8 +226,8 @@ pub fn run(o: &Options, mut on_event: impl FnMut(BenchEvent)) -> BenchRun {
     let root = Root::live();
     let started = Instant::now();
     let started_at = crate::now_rfc3339();
-    let ctx = Ctx::read(&root);
-    let tests = plan(&ctx, o);
+    let ctx = Ctx::read(&root, o);
+    let (tests, mut skipped) = plan(&ctx, o);
     on_event(BenchEvent::Start { total: tests.len() as u32 });
 
     let perf = sys::PerformanceMode::enable(&ctx.cpus);
@@ -172,19 +237,31 @@ pub fn run(o: &Options, mut on_event: impl FnMut(BenchEvent)) -> BenchRun {
         cpu::run(cpu::Kernel::Fp64, &ctx.cpus, Duration::from_secs(2));
     }
     let tries = if o.quick { 1 } else { 3 };
+    let link_limits: Vec<_> = ctx.drives.iter().map(disk::link_limit).collect();
     let (bw_theory, bw_note) = memory_theoretical(&ctx.memory).unzip();
     let mut results = Vec::new();
     for (i, t) in tests.iter().enumerate() {
         on_event(BenchEvent::Test { name: format!("{}: {}", group_name(t.group), t.name), done: i as u32 });
-        let vals: Vec<f64> = (0..tries).map(|_| measure(&ctx, t.kind, o.quick)).collect();
+        // Drive tests run once, for longer: the drive's own cache makes
+        // repeats unrepresentative, and three tries would triple the time.
+        let n = if matches!(t.kind, Kind::DriveRead(..) | Kind::DriveWrite) { 1 } else { tries };
+        let vals = match (0..n).map(|_| measure(&ctx, t.kind, o.quick)).collect::<Result<Vec<f64>, String>>() {
+            Ok(v) => v,
+            Err(e) => {
+                let what = t.subject.as_deref().unwrap_or(group_name(t.group));
+                skipped.push(format!("{what}: {} could not be measured ({e}).", t.name));
+                continue;
+            }
+        };
         let (best, worst) = if t.higher_is_better {
             (vals.iter().cloned().fold(f64::MIN, f64::max), vals.iter().cloned().fold(f64::MAX, f64::min))
         } else {
             (vals.iter().cloned().fold(f64::MAX, f64::min), vals.iter().cloned().fold(f64::MIN, f64::max))
         };
-        let theoretical = match t.kind {
-            Kind::MemBw(_) => bw_theory,
-            _ => None,
+        let (theoretical, note) = match t.kind {
+            Kind::MemBw(_) => (bw_theory, bw_note.clone()),
+            Kind::DriveRead(i, disk::Pattern::Seq) => link_limits[i].clone().unzip(),
+            _ => (None, None),
         };
         let r = BenchResult {
             id: t.id.clone(),
@@ -194,9 +271,9 @@ pub fn run(o: &Options, mut on_event: impl FnMut(BenchEvent)) -> BenchRun {
             value: round3(best),
             higher_is_better: t.higher_is_better,
             theoretical: theoretical.map(round3),
-            theoretical_note: theoretical.and(bw_note.clone()),
-            subject: None,
-            spread_pct: (tries > 1).then(|| round3((best - worst).abs() / best.abs().max(1e-9) * 100.0)),
+            theoretical_note: note,
+            subject: t.subject.clone(),
+            spread_pct: (n > 1).then(|| round3((best - worst).abs() / best.abs().max(1e-9) * 100.0)),
         };
         on_event(BenchEvent::Result(r.clone()));
         results.push(r);
@@ -219,7 +296,7 @@ pub fn run(o: &Options, mut on_event: impl FnMut(BenchEvent)) -> BenchRun {
             quick: o.quick,
         },
         results,
-        skipped: Vec::new(),
+        skipped,
     };
     on_event(BenchEvent::Finished(run.clone()));
     run
@@ -451,14 +528,14 @@ mod tests {
 
     #[test]
     fn filters() {
-        let o = Options { filters: vec!["cpu.aes".into(), "memory".into()], quick: true };
+        let o = Options { filters: vec!["cpu.aes".into(), "memory".into()], quick: true, data_dir: None };
         assert!(o.wants("cpu.aes.one") && o.wants("memory.read") && !o.wants("cpu.sha256.one") && !o.wants("cache.l1.read"));
         assert!(valid_filter("drive:nvme0n1") && !valid_filter("all; rm") && !valid_filter(""));
     }
 
     #[test]
     fn quick_run_of_two_tests() {
-        let o = Options { filters: vec!["cpu.queens".into()], quick: true };
+        let o = Options { filters: vec!["cpu.queens".into()], quick: true, data_dir: None };
         let mut events = 0;
         let run = run(&o, |_| events += 1);
         assert_eq!(run.results.len(), 2);

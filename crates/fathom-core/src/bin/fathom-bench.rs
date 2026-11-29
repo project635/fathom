@@ -4,7 +4,8 @@
 //!                [--save DATA_DIR] [--json]
 //!
 //! Normally started by fathomd (as root, so it can set maximum-performance
-//! mode and read drives). With --json it prints one JSON event per line
+//! mode and read drives; drives are opened read-only). --save also enables
+//! the write test on FATHOM-DATA (a temporary file). With --json it prints one JSON event per line
 //! (progress, each result, the finished run) for fathomd to relay; otherwise
 //! it prints a readable table. --save writes the run to
 //! DATA_DIR/Fathom/benchmarks/.
@@ -32,19 +33,15 @@ fn main() {
         std::process::exit(2);
     }
 
-    let run = bench::run(&Options { filters, quick }, |e| {
+    let data_dir = save.as_ref().map(std::path::PathBuf::from);
+    let run = bench::run(&Options { filters, quick, data_dir }, |e| {
         if json {
             println!("{}", serde_json::to_string(&e).unwrap_or_default());
         } else {
-            match e {
-                BenchEvent::Test { name, .. } => eprint!("{name:<50}"),
-                BenchEvent::Result(r) => eprintln!(
-                    "{:>12.2} {:<14}{}",
-                    r.value,
-                    r.unit,
-                    r.theoretical.map(|t| format!("({:.0}% of {t:.1})", r.value / t * 100.0)).unwrap_or_default()
-                ),
-                _ => {}
+            if let BenchEvent::Result(r) = e {
+                let name = format!("{}{}", r.subject.as_deref().map(|s| format!("{s}: ")).unwrap_or_default(), r.name);
+                let share = r.theoretical.map(|t| format!("({:.0}% of {t:.1})", r.value / t * 100.0)).unwrap_or_default();
+                eprintln!("{name:<58}{:>12.2} {:<14}{share}", r.value, r.unit);
             }
         }
     });
@@ -55,6 +52,9 @@ fn main() {
         }
     }
     if !json {
+        for s in &run.skipped {
+            eprintln!("skipped: {s}");
+        }
         let c = &run.conditions;
         eprintln!(
             "\n{} | {} | performance mode {} | throttled {} | max CPU {:?} °C | {:.1} s",

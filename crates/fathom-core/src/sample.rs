@@ -529,9 +529,43 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
         gpu: Some("NVIDIA GeForce RTX 4070".into()),
     };
     let ddr5 = Some((76.8, "dual-channel memory at 4800 MT/s × 8 bytes = 76.8 GB/s"));
+    // The sample desktop's drives: NVMe, a hard disk and the Fathom stick.
+    let drives = |scale: f64| -> Vec<BenchResult> {
+        #[rustfmt::skip]
+        let rows: [(&str, &str, &str, &str, f64, Option<(f64, &str)>); 10] = [
+            ("nvme0n1", "Samsung SSD 990 PRO 2TB (nvme0n1)", "seq", "Sequential read", 7050.0, Some((7877.0, "PCIe 4.0 ×4 connection: up to 7877 MB/s"))),
+            ("nvme0n1", "Samsung SSD 990 PRO 2TB (nvme0n1)", "rand32", "Random 4K read, 32 at once", 1850.0, None),
+            ("nvme0n1", "Samsung SSD 990 PRO 2TB (nvme0n1)", "rand1", "Random 4K read, one at a time", 78.4, None),
+            ("sda", "WDC WD40EZAZ-00SF3B0 (sda)", "seq", "Sequential read", 182.0, None),
+            ("sda", "WDC WD40EZAZ-00SF3B0 (sda)", "rand32", "Random 4K read, 32 at once", 1.9, None),
+            ("sda", "WDC WD40EZAZ-00SF3B0 (sda)", "rand1", "Random 4K read, one at a time", 0.62, None),
+            ("sdb", "SanDisk Ultra Fit (sdb)", "seq", "Sequential read", 128.0, None),
+            ("sdb", "SanDisk Ultra Fit (sdb)", "rand32", "Random 4K read, 32 at once", 28.1, None),
+            ("sdb", "SanDisk Ultra Fit (sdb)", "rand1", "Random 4K read, one at a time", 9.4, None),
+            ("sdb", "SanDisk Ultra Fit (sdb)", "write", "Write (FATHOM-DATA)", 71.0, None),
+        ];
+        rows.iter()
+            .map(|&(dev, subject, test, name, v, t)| BenchResult {
+                id: format!("drive.{dev}.{test}"),
+                group: BenchGroup::Drive,
+                name: name.into(),
+                unit: "MB/s".into(),
+                value: (v * scale * 100.0).round() / 100.0,
+                higher_is_better: true,
+                theoretical: t.map(|x| x.0),
+                theoretical_note: t.map(|x| x.1.to_string()),
+                subject: Some(subject.into()),
+                spread_pct: None,
+            })
+            .collect()
+    };
+    let with_drives = |mut run: BenchRun, scale: f64| {
+        run.results.extend(drives(scale));
+        run
+    };
     vec![
-        make("2026-11-20T15:42:10Z", sample_pc.clone(), &SAMPLE_PC, 1.0, ddr5),
-        make("2026-11-12T19:03:55Z", sample_pc, &SAMPLE_PC, 0.985, ddr5),
+        with_drives(make("2026-11-20T15:42:10Z", sample_pc.clone(), &SAMPLE_PC, 1.0, ddr5), 1.0),
+        with_drives(make("2026-11-12T19:03:55Z", sample_pc, &SAMPLE_PC, 0.985, ddr5), 0.99),
         make("2026-11-08T14:20:31Z", BenchMachine {
             key: "office-pc-sample".into(),
             label: "Dell OptiPlex 7090".into(),
