@@ -105,12 +105,11 @@
   <div>
     <h2 id="checkup-h">Full checkup</h2>
     <p>
-      One click will read every part, run a short stress test with safety cut-offs, benchmark
-      the system and save a report to the stick. It arrives in Phase 5, once sensors,
-      benchmarks and the stability test are built.
+      Benchmarks this PC, runs the stability test with heat cut-offs, and saves a report to the
+      stick: Quick takes about 5 minutes, Thorough about 20.
     </p>
   </div>
-  <button disabled>Run full checkup</button>
+  <button onclick={() => app.go("reports")}>Run full checkup</button>
 </section>
 
 <div class="cols">

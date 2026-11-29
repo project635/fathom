@@ -3,7 +3,9 @@
 //! Protocol: connect to the Unix socket, send one line, read one JSON
 //! document, done. Requests: `ping`, `snapshot`, `sensors`, `enroll-key`,
 //! `bench-start <tests>`, `bench-status`, `bench-cancel`, `bench-history`,
-//! `stress-start <parts> <minutes>`, `stress-status`, `stress-stop`, `stress-last`.
+//! `stress-start <parts> <minutes>`, `stress-status`, `stress-stop`, `stress-last`,
+//! `checkup-start <quick|thorough> <0|1>`, `checkup-status`, `checkup-stop`,
+//! `report-save <0|1>`, `report-list`, `report-get <name>`.
 //! `enroll-key` is the only request that changes anything outside
 //! FATHOM-DATA: it queues the Fathom driver key for the person to confirm on
 //! the next restart. Benchmarks only read drives and save results on
@@ -14,6 +16,7 @@ use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 use crate::bench::model::{BenchRun, BenchStatus};
+use crate::report::{CheckupStatus, ReportSummary};
 use crate::stress::model::{StressPart, StressRun, StressStatus};
 use crate::model::{KeyState, SensorFrame, Snapshot};
 
@@ -110,6 +113,37 @@ pub fn request_stress_stop(socket: &str) -> Result<(), String> {
 /// The newest saved stability run, if any.
 pub fn request_stress_last(socket: &str) -> Result<Option<StressRun>, String> {
     request(socket, "stress-last", Duration::from_secs(10))
+}
+
+/// Full checkup: "quick" (3-minute stability test) or "thorough" (15).
+pub fn request_checkup_start(socket: &str, kind: &str, serials: bool) -> Result<(), String> {
+    request::<OkReply>(socket, &format!("checkup-start {kind} {}", serials as u8), Duration::from_secs(5)).map(|_| ())
+}
+
+pub fn request_checkup_status(socket: &str) -> Result<CheckupStatus, String> {
+    request(socket, "checkup-status", Duration::from_secs(3))
+}
+
+pub fn request_checkup_stop(socket: &str) -> Result<(), String> {
+    request::<OkReply>(socket, "checkup-stop", Duration::from_secs(3)).map(|_| ())
+}
+
+/// Save a report now from the latest saved results (reads the hardware: up to a minute).
+pub fn request_report_save(socket: &str, serials: bool) -> Result<ReportSummary, String> {
+    request(socket, &format!("report-save {}", serials as u8), Duration::from_secs(90))
+}
+
+pub fn request_report_list(socket: &str) -> Result<Vec<ReportSummary>, String> {
+    request(socket, "report-list", Duration::from_secs(10))
+}
+
+/// A saved report's HTML, to show it in the app.
+pub fn request_report_html(socket: &str, name: &str) -> Result<String, String> {
+    #[derive(serde::Deserialize)]
+    struct Html {
+        html: String,
+    }
+    request::<Html>(socket, &format!("report-get {name}"), Duration::from_secs(10)).map(|h| h.html)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

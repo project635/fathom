@@ -33,8 +33,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Vulkan software driver (exercises the GPU benchmark)
-        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: Vulkan software driver and WeasyPrint (GPU benchmark, PDF reports)
+        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint
       - name: Test fathom-core
         run: cargo test -p fathom-core
       - name: Clippy

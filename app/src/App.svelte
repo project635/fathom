@@ -22,6 +22,7 @@
   import Insights from "./pages/Insights.svelte";
   import Benchmarks from "./pages/Benchmarks.svelte";
   import Stability from "./pages/Stability.svelte";
+  import Reports from "./pages/Reports.svelte";
   import { live } from "./lib/live.svelte";
 
   app.load();
@@ -104,6 +105,8 @@
         <Benchmarks />
       {:else if app.page === "stability"}
         <Stability />
+      {:else if app.page === "reports"}
+        <Reports />
       {/if}
     </main>
     <Strip />

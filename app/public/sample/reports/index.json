@@ -1,0 +1,11 @@
+[
+{
+  "name": "sample",
+  "generated_at": "2026-11-29T14:46:58.348525145Z",
+  "pc_label": "ASUS Sample Desktop",
+  "verdict": "needs_attention",
+  "checkup": "quick",
+  "serials_included": false,
+  "has_pdf": true
+}
+]

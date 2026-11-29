@@ -291,7 +291,7 @@ def enable_autobench(disk):
         subprocess.run(["sudo", "mount", f"{loop}p1", mnt], check=True)
         for cfg in ("EFI/BOOT/grub.cfg", "EFI/debian/grub.cfg"):
             # Only the default entry (the line ending in "$common").
-            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench fathom.autostress|",
+            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench fathom.autostress fathom.autoreport|",
                             f"{mnt}/{cfg}"], check=True)
         subprocess.run(["grep", "-n", "autobench", f"{mnt}/EFI/BOOT/grub.cfg"])
         subprocess.run(["sudo", "umount", mnt], check=True)
@@ -336,7 +336,7 @@ def bench_pages(qmp):
 if snap is not None:
     enable_autobench(uefi_disk)
     # Benchmarks (about 30 s), then the one-minute stability test.
-    ok &= boot("uefi-bench", uefi_disk, uefi_fw, [s * scale for s in (30, 60, 90, 120, 150, 180)],
+    ok &= boot("uefi-bench", uefi_disk, uefi_fw, [s * scale for s in (30, 60, 90, 120, 150, 180, 210)],
                shutdown=True, extra=hardware, after=bench_pages)
 
     def load_runs(mnt):
@@ -367,6 +367,36 @@ if snap is not None:
     print("stability:", st.get("outcome"), {k: v["detail"] for k, v in active.items()}, st.get("warnings"))
     if not st_checks["processor, memory, GPU and drives loaded"]:
         print("parts:", st.get("parts"))
+
+    def load_report(mnt):
+        d = f"{mnt}/Fathom/reports"
+        names = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json"))
+        if not names:
+            return None
+        n = names[-1]
+        pdf_head = b""
+        if os.path.exists(f"{d}/{n}.pdf"):
+            with open(f"{d}/{n}.pdf", "rb") as f:
+                pdf_head = f.read(5)
+        return {"names": names, "json": open(f"{d}/{n}.json").read(), "html": open(f"{d}/{n}.html").read(), "pdf": pdf_head}
+
+    rep = read_data(uefi_disk, load_report) or {}
+    if rep.get("html"):
+        with open(f"{OUT}/report.html", "w") as f:
+            f.write(rep["html"])
+    # Identifiers that must not appear when serial numbers were not asked for.
+    ids = [x for x in [snap["system"].get("serial"), snap["system"].get("uuid"), snap["system"].get("board_serial")]
+           + [d.get("serial") for d in snap["storage"]] + [n.get("mac") for n in snap["network"]] if x]
+    rp_checks = {
+        "report saved (HTML, JSON)": len(rep.get("names", [])) == 1 and bool(rep.get("html")),
+        "PDF made with WeasyPrint": rep.get("pdf") == b"%PDF-",
+        "report includes the stability test and benchmarks": "Stability test" in rep.get("html", "") and "Benchmarks" in rep.get("html", ""),
+        "no serial numbers or MAC addresses in the report": bool(ids) and not any(i in rep.get("json", "") or i in rep.get("html", "") for i in ids),
+    }
+    for what, passed in rp_checks.items():
+        print(("PASS: " if passed else "FAIL: ") + what)
+        ok &= passed
+    print("report identifiers checked:", len(ids))
 
     runs = read_data(uefi_disk, load_runs) or []
     run = runs[-1] if runs else {}

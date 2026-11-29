@@ -7,14 +7,14 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: Phase 4 (stability test).** The image boots into the app and reads the
-> processor, board and firmware, memory modules with XMP/EXPO profiles, graphics,
-> displays, drives with SMART health, network adapters, every PCI and USB device,
-> and batteries. Sensors update every second with graphs, the Insights page lists
-> everything worth acting on, the Benchmarks page measures memory, cache,
-> processor, drives and the graphics card, and the Stability test puts them all
-> under checked full load. NVIDIA's own driver and newer motherboard sensor
-> drivers are included. Reports (marked "P5" in the app) come next.
+> **Status: 1.0.** The image boots into the app and reads the processor, board and
+> firmware, memory modules with XMP/EXPO profiles, graphics, displays, drives with
+> SMART health, network adapters, every PCI and USB device, and batteries. Sensors
+> update every second with graphs, the Insights page lists everything worth acting
+> on, the Benchmarks page measures memory, cache, processor, drives and the graphics
+> card, the Stability test puts them all under checked full load, and one click runs
+> a full checkup that saves a report as HTML, PDF and JSON. NVIDIA's own driver and
+> newer motherboard sensor drivers are included.
 
 ## Using it
 
@@ -150,6 +150,35 @@ memory, PCIe and drive errors).
 - It is not a formal proof: a fault that gives the same wrong answer on every core
   could pass. Memtest86+ on the boot menu remains the deep memory test.
 
+### Full checkup and reports
+
+**Run full checkup** (on the Overview or Reports page) runs every benchmark, then a
+stability test of every part, then saves a report. Pick the length each time:
+
+| Checkup | What runs | Time |
+|---|---|---|
+| Quick | Benchmarks and a 3-minute stability test | About 5 minutes |
+| Thorough | Benchmarks and a 15-minute stability test | About 20 minutes |
+
+The page shows each step as it runs; you can look at other pages meanwhile.
+**Stop** asks for a second click. **Save a report now, without tests** saves one
+from the hardware alone (with your latest benchmark and stability runs on this PC,
+if any).
+
+- **Page 1 is for anyone:** an overall result (Healthy, Needs attention or Problems
+  found), the key hardware, what was found with what to do about each item, and a
+  one-line summary of each test. Detail pages follow: processor, memory modules,
+  graphics and displays, drives with SMART, network, battery, kernel log errors,
+  every benchmark, the stability test with its temperature graph, and every device.
+- **Serial numbers are left out by default:** serials, UUIDs, MAC addresses, the
+  host name and the PC's comparison key are removed, so a report is safe to share.
+  Tick **Include serial numbers** for warranty or inventory records.
+- **Saved on the stick** in FATHOM-DATA, `Fathom\reports\`, as three files with the
+  same name (date, time and PC): `.html` opens in any browser, `.pdf` prints, `.json`
+  holds every value for scripts. The PDF is made on the stick by WeasyPrint from the
+  same HTML.
+- The Reports page lists saved reports, newest first, and opens them inside Fathom.
+
 ## Roadmap
 
 | Phase | Delivers |
@@ -159,7 +188,7 @@ memory, PCIe and drive errors).
 | 2 | Live sensors with graphs; insights engine; signed NVIDIA and sensor drivers ✔ |
 | 3 | Benchmarks: memory and cache, CPU integer/float/crypto, GPU (Vulkan), drives; saved history and PC ranking ✔ |
 | 4 | Stability test with temperature cut-offs and result verification ✔ |
-| 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 |
+| 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 ✔ |
 
 ## How it is built
 
@@ -180,7 +209,7 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   (SMBIOS tables, SPD chips, SMART, serial numbers, the kernel log) and answers the
   app over a socket only the kiosk user can open. Without it the app still works,
   with "Limited" access shown in the status bar. It writes in exactly two places:
-  FATHOM-DATA (one snapshot per boot, benchmark and stability runs), and the driver key
+  FATHOM-DATA (one snapshot per boot, benchmark and stability runs, reports), and the driver key
   request (`mokutil --import`), which does nothing until a person confirms it on
   the blue screen.
 - **Benchmarks:** `fathomd` starts `fathom-bench` as a separate process, so the
@@ -198,9 +227,10 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   emulated NVMe drive, SATA disk and Ethernet card) and again with legacy BIOS. It
   clicks through every page, saves screenshots to the `boot-screenshots` branch,
   checks that FATHOM-DATA was created, and verifies the hardware snapshot the image
-  saved there. A third boot adds `fathom.autobench fathom.autostress`, so the
-  image runs every benchmark and then a one-minute stability test by itself; the
-  test checks both saved runs. The core job also compares
+  saved there. A third boot adds `fathom.autobench fathom.autostress
+  fathom.autoreport`, so the image runs every benchmark, a one-minute stability
+  test and saves a report by itself; the test checks both saved runs and that the
+  report has its HTML, JSON and a real PDF, with no serial numbers or MAC addresses. The core job also compares
   Fathom's memory speed with an independent STREAM-style reference on the same
   machine and fails the build if Fathom reads more than 15% lower.
 

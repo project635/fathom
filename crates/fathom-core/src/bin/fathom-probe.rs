@@ -20,6 +20,18 @@ fn main() {
             "--pretty" => pretty = true,
             "--root" => root = args.next(),
             // Sample benchmark history for the UI's browser fixture.
+            // Sample report files (HTML, JSON, PDF) into a directory.
+            "--sample-report" => {
+                let dir = args.next().unwrap_or_else(|| ".".into());
+                let mut snap = fathom_core::sample::snapshot();
+                snap.insights = fathom_core::insights::analyze(&snap);
+                let r = fathom_core::report::build(snap, fathom_core::sample::bench_runs().into_iter().next(), Some(fathom_core::sample::stress_run()), false, Some("quick"));
+                match fathom_core::report::save(std::path::Path::new(&dir), &r) {
+                    Ok(s) => println!("{}", serde_json::to_string_pretty(&s).unwrap_or_default()),
+                    Err(e) => eprintln!("fathom-probe: {e}"),
+                }
+                return;
+            }
             "--sample-stress" => {
                 println!("{}", serde_json::to_string(&fathom_core::sample::stress_run()).unwrap_or_default());
                 return;

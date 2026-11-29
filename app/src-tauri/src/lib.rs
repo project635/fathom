@@ -156,6 +156,41 @@ fn stress_last() -> Result<Option<fathom_core::stress::model::StressRun>, String
     with_service(fathom_core::service::request_stress_last)
 }
 
+// --- Full checkup and reports -----------------------------------------------------
+
+#[tauri::command(async)]
+fn checkup_start(kind: String, serials: bool) -> Result<(), String> {
+    with_service(|s| fathom_core::service::request_checkup_start(s, &kind, serials))
+}
+
+#[tauri::command(async)]
+fn checkup_status() -> Result<fathom_core::report::CheckupStatus, String> {
+    with_service(fathom_core::service::request_checkup_status)
+}
+
+#[tauri::command(async)]
+fn checkup_stop() -> Result<(), String> {
+    with_service(fathom_core::service::request_checkup_stop)
+}
+
+#[tauri::command(async)]
+fn report_save(serials: bool) -> Result<fathom_core::report::ReportSummary, String> {
+    with_service(|s| fathom_core::service::request_report_save(s, serials))
+}
+
+#[tauri::command(async)]
+fn report_list() -> Result<Vec<fathom_core::report::ReportSummary>, String> {
+    if use_sample() {
+        return Ok(Vec::new());
+    }
+    with_service(fathom_core::service::request_report_list)
+}
+
+#[tauri::command(async)]
+fn report_html(name: String) -> Result<String, String> {
+    with_service(|s| fathom_core::service::request_report_html(s, &name))
+}
+
 #[cfg(target_os = "linux")]
 fn with_service<T>(f: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
     if use_sample() {
@@ -221,7 +256,13 @@ pub fn run() {
             stress_start,
             stress_status,
             stress_stop,
-            stress_last
+            stress_last,
+            checkup_start,
+            checkup_status,
+            checkup_stop,
+            report_save,
+            report_list,
+            report_html
         ])
         .setup(|app| {
             if kiosk() {

@@ -151,3 +151,17 @@ fn stability_test_over_socket() {
     assert_eq!(s.run.unwrap().outcome, StressOutcome::Stopped);
     assert!(request_stress_last(&sock).unwrap().is_none(), "nothing saved off the image");
 }
+
+#[test]
+fn reports_need_the_fathom_stick() {
+    use fathom_core::service::*;
+    let dir = tempfile::tempdir().unwrap();
+    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let _d = start(&sock);
+    // Off the image there is no FATHOM-DATA: nothing to list, saving explains why.
+    assert!(request_report_list(&sock).unwrap().is_empty());
+    assert!(request_report_save(&sock, false).unwrap_err().contains("FATHOM-DATA"));
+    assert!(request_report_html(&sock, "../etc/passwd").is_err());
+    assert!(request_checkup_start(&sock, "forever", false).is_err());
+    assert!(!request_checkup_status(&sock).unwrap().running);
+}

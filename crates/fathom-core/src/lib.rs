@@ -12,6 +12,7 @@ pub mod ids;
 pub mod insights;
 pub mod jep106;
 pub mod model;
+pub mod report;
 pub mod root;
 pub mod sample;
 pub mod sensors;

@@ -273,8 +273,10 @@ mod tests {
     #[test]
     fn bandwidth_and_latency_are_sane() {
         let ms = Duration::from_millis(60);
+        // Sanity bounds only: other tests (the stability test) may be loading
+        // memory at the same time, so the floor is deliberately low.
         let bw = bandwidth(Op::Read, &[0], 8 << 20, ms);
-        assert!(bw > 0.5 && bw < 2000.0, "read {bw} GB/s");
+        assert!(bw > 0.05 && bw < 2000.0, "read {bw} GB/s");
         for op in [Op::Write, Op::Copy] {
             assert!(bandwidth(op, &[0], 8 << 20, ms) > 0.1);
         }

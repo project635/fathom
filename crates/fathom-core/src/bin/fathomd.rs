@@ -12,7 +12,8 @@
 //!
 //! Boot option `fathom.autobench` runs every benchmark (short tries) once
 //! the boot snapshot is saved, and `fathom.autostress` then runs a one-minute
-//! stability test of every part; the CI boot test uses both.
+//! stability test of every part, and `fathom.autoreport` saves a report
+//! afterwards; the CI boot test uses all three.
 //!
 //!   fathomd [--socket PATH]
 
@@ -24,6 +25,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use fathom_core::bench::job::Jobs;
+use fathom_core::report::{CheckupStatus, CheckupStep, ReportSummary};
 use fathom_core::stress::{job::StressJobs, model::StressPart};
 use fathom_core::service::{EnrollReply, OkReply, ServiceError, SOCKET};
 
@@ -36,6 +38,8 @@ static SAMPLER: Mutex<Option<fathom_core::sensors::Sampler>> = Mutex::new(None);
 static BENCH: LazyLock<Jobs> = LazyLock::new(Jobs::new);
 /// The one stability test (never at the same time as a benchmark).
 static STRESS: LazyLock<StressJobs> = LazyLock::new(StressJobs::new);
+/// The full checkup in progress (benchmarks, stability test, report).
+static CHECKUP: LazyLock<Mutex<CheckupStatus>> = LazyLock::new(Default::default);
 
 const DATA_DIR: &str = "/var/lib/fathom/data";
 
@@ -68,6 +72,16 @@ fn main() {
                 Ok(()) => eprintln!("fathomd: fathom.autostress: one-minute stability test"),
                 Err(e) => eprintln!("fathomd: fathom.autostress: {e}"),
             }
+            std::thread::sleep(Duration::from_secs(1));
+            while STRESS.running() {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }
+        if words.contains(&"fathom.autoreport") {
+            match save_report(false, None) {
+                Ok(r) => eprintln!("fathomd: fathom.autoreport: saved {} (PDF: {})", r.name, r.has_pdf),
+                Err(e) => eprintln!("fathomd: fathom.autoreport: {e}"),
+            }
         }
     });
 
@@ -93,7 +107,8 @@ fn handle(stream: UnixStream) {
     let mut line = String::new();
     // Requests are single short words; cap the read so a client cannot
     // make the service buffer arbitrary input.
-    if BufReader::new((&stream).take(64)).read_line(&mut line).is_err() {
+    // Requests are short commands; 128 bytes fits the longest (report-get <name>).
+    if BufReader::new((&stream).take(128)).read_line(&mut line).is_err() {
         return;
     }
     let reply = match line.trim() {
@@ -123,6 +138,36 @@ fn handle(stream: UnixStream) {
             let runs = if data_mounted() { fathom_core::bench::history(Path::new(DATA_DIR)) } else { Vec::new() };
             serde_json::to_string(&runs).unwrap_or_default()
         }
+        "checkup-status" => serde_json::to_string(&*CHECKUP.lock().unwrap_or_else(|p| p.into_inner())).unwrap_or_default(),
+        "checkup-stop" => {
+            CHECKUP.lock().unwrap_or_else(|p| p.into_inner()).cancelled = true;
+            BENCH.cancel();
+            STRESS.stop();
+            serde_json::to_string(&OkReply { ok: true }).unwrap_or_default()
+        }
+        // "checkup-start quick 0" / "checkup-start thorough 1" (1 = include serials)
+        req if req.starts_with("checkup-start ") => {
+            let mut it = req["checkup-start ".len()..].split_whitespace();
+            let kind = it.next().unwrap_or("");
+            let serials = it.next() == Some("1");
+            match start_checkup(kind, serials) {
+                Ok(()) => serde_json::to_string(&OkReply { ok: true }).unwrap_or_default(),
+                Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
+            }
+        }
+        "report-list" => {
+            let list = if data_mounted() { fathom_core::report::list(&reports_dir()) } else { Vec::new() };
+            serde_json::to_string(&list).unwrap_or_default()
+        }
+        req if req.starts_with("report-get ") => match fathom_core::report::read_html(&reports_dir(), req["report-get ".len()..].trim()) {
+            Some(html) => serde_json::to_string(&serde_json::json!({ "html": html })).unwrap_or_default(),
+            None => serde_json::to_string(&ServiceError { error: "report not found".into() }).unwrap_or_default(),
+        },
+        // "report-save 0" / "report-save 1" (1 = include serials)
+        req if req.starts_with("report-save ") => match save_report(req.ends_with(" 1"), None) {
+            Ok(summary) => serde_json::to_string(&summary).unwrap_or_default(),
+            Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
+        },
         "stress-status" => serde_json::to_string(&STRESS.status()).unwrap_or_default(),
         "stress-stop" => {
             STRESS.stop();
@@ -169,6 +214,90 @@ fn start_bench(filters: &[String], quick: bool) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("fathom-bench");
     let save = data_mounted().then(|| DATA_DIR.into());
     BENCH.start(&exe, filters, quick, save)
+}
+
+fn reports_dir() -> std::path::PathBuf {
+    fathom_core::report::reports_dir(Path::new(DATA_DIR))
+}
+
+/// Read the hardware now, add this PC's newest benchmark and stability runs
+/// from FATHOM-DATA, and save the report (HTML, JSON, PDF).
+fn save_report(serials: bool, checkup: Option<&str>) -> Result<ReportSummary, String> {
+    if !data_mounted() {
+        return Err("The stick's FATHOM-DATA drive is not available, so the report cannot be saved.".into());
+    }
+    let snap = {
+        let _guard = READ_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        fathom_core::snapshot()
+    };
+    let key = snap.bench_key.clone();
+    let data = Path::new(DATA_DIR);
+    let bench = fathom_core::bench::history(data).into_iter().find(|r| Some(&r.machine.key) == key.as_ref());
+    let stress = fathom_core::stress::history(data).into_iter().find(|r| Some(&r.machine.key) == key.as_ref());
+    let report = fathom_core::report::build(snap, bench, stress, serials, checkup);
+    fathom_core::report::save(&reports_dir(), &report).map_err(|e| format!("could not save the report ({e})"))
+}
+
+/// Full checkup on its own thread: every benchmark, then the stability test
+/// (3 or 15 minutes), then a report. Stop cancels whichever step is running.
+fn start_checkup(kind: &str, serials: bool) -> Result<(), String> {
+    let minutes = match kind {
+        "quick" => 3,
+        "thorough" => 15,
+        _ => return Err("unknown checkup".into()),
+    };
+    {
+        let mut c = CHECKUP.lock().unwrap_or_else(|p| p.into_inner());
+        if c.running {
+            return Err("A checkup is already running.".into());
+        }
+        if BENCH.status().running || STRESS.running() {
+            return Err("A benchmark or stability test is running. Wait for it or stop it first.".into());
+        }
+        *c = CheckupStatus { running: true, kind: Some(kind.into()), step: Some(CheckupStep::Benchmarks), started_at: Some(now()), ..Default::default() };
+    }
+    let kind = kind.to_string();
+    std::thread::spawn(move || {
+        let set = |f: &dyn Fn(&mut CheckupStatus)| f(&mut CHECKUP.lock().unwrap_or_else(|p| p.into_inner()));
+        let cancelled = || CHECKUP.lock().unwrap_or_else(|p| p.into_inner()).cancelled;
+        let wait = |running: &dyn Fn() -> bool| {
+            while running() {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        };
+        let result = (|| -> Result<ReportSummary, String> {
+            start_bench(&["all".into()], false)?;
+            wait(&|| BENCH.status().running);
+            if cancelled() {
+                return Err(String::new());
+            }
+            set(&|c| c.step = Some(CheckupStep::Stability));
+            start_stress(&StressPart::ALL, minutes)?;
+            std::thread::sleep(Duration::from_millis(500));
+            wait(&|| STRESS.running());
+            if cancelled() {
+                return Err(String::new());
+            }
+            set(&|c| c.step = Some(CheckupStep::Report));
+            save_report(serials, Some(&kind))
+        })();
+        set(&|c| {
+            c.running = false;
+            match &result {
+                Ok(r) => {
+                    c.step = Some(CheckupStep::Done);
+                    c.report = Some(r.clone());
+                }
+                Err(e) if !e.is_empty() => c.error = Some(e.clone()),
+                Err(_) => {} // stopped by the person
+            }
+        });
+    });
+    Ok(())
+}
+
+fn now() -> String {
+    time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).unwrap_or_default()
 }
 
 /// Start the stability test (fathom-bench --stress) for `minutes` (0 = until stopped).

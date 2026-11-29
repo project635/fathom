@@ -9,6 +9,8 @@ import type { BenchStatus } from "../types/generated/BenchStatus";
 import type { StressPart } from "../types/generated/StressPart";
 import type { StressRun } from "../types/generated/StressRun";
 import type { StressStatus } from "../types/generated/StressStatus";
+import type { CheckupStatus } from "../types/generated/CheckupStatus";
+import type { ReportSummary } from "../types/generated/ReportSummary";
 
 export interface AppInfo {
   version: string;
@@ -164,4 +166,54 @@ export async function stressStatus(): Promise<StressStatus> {
       samples,
     },
   };
+}
+
+// --- Full checkup and reports ------------------------------------------------------------
+// In a plain browser the checkup is simulated (4 s per step) and the sample
+// report is used, so every state of the Reports page can be designed.
+
+let checkupSim: { started: number; kind: string; stopped: boolean } | null = null;
+const SIM_STEP_MS = 4000;
+
+export async function reportList(): Promise<ReportSummary[]> {
+  if (inTauri()) return call<ReportSummary[]>("report_list");
+  const res = await fetch("/sample/reports/index.json");
+  return res.ok ? res.json() : [];
+}
+
+export async function reportHtml(name: string): Promise<string> {
+  if (inTauri()) return call<string>("report_html", { name });
+  const res = await fetch(`/sample/reports/${name}.html`);
+  if (!res.ok) throw new Error("Report not found.");
+  return res.text();
+}
+
+export async function reportSave(serials: boolean): Promise<ReportSummary> {
+  if (inTauri()) return call<ReportSummary>("report_save", { serials });
+  await new Promise((r) => setTimeout(r, 1200));
+  const [first] = await reportList();
+  return { ...first, serials_included: serials, generated_at: new Date().toISOString() };
+}
+
+export async function checkupStart(kind: "quick" | "thorough", serials: boolean): Promise<void> {
+  if (inTauri()) return call<void>("checkup_start", { kind, serials });
+  checkupSim = { started: Date.now(), kind, stopped: false };
+}
+
+export async function checkupStop(): Promise<void> {
+  if (inTauri()) return call<void>("checkup_stop");
+  if (checkupSim) checkupSim.stopped = true;
+}
+
+export async function checkupStatus(): Promise<CheckupStatus> {
+  if (inTauri()) return call<CheckupStatus>("checkup_status");
+  const idle: CheckupStatus = { running: false, kind: null, step: null, started_at: null, report: null, cancelled: false, error: null };
+  if (!checkupSim) return idle;
+  const steps = ["benchmarks", "stability", "report"] as const;
+  const i = Math.floor((Date.now() - checkupSim.started) / SIM_STEP_MS);
+  const base = { ...idle, kind: checkupSim.kind, started_at: new Date(checkupSim.started).toISOString() };
+  if (checkupSim.stopped) return { ...base, cancelled: true, step: steps[Math.min(i, 2)] };
+  if (i < 3) return { ...base, running: true, step: steps[i] };
+  const [report] = await reportList();
+  return { ...base, step: "done", report };
 }

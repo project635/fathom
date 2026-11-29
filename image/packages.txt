@@ -59,6 +59,9 @@ rasdaemon
 # Secure Boot key enrollment for Fathom's signed drivers (Graphics page)
 mokutil
 
+# Reports: HTML to PDF (same layout as the HTML report)
+weasyprint
+
 # FATHOM-DATA partition (created on first boot)
 gdisk
 exfatprogs
