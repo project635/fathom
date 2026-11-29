@@ -39,6 +39,10 @@ jobs:
         run: cargo clippy -p fathom-core --all-targets -- -D warnings
       - name: Generated TypeScript types are committed
         run: git diff --exit-code -- app/src/types/generated
+      - name: Memory benchmark agrees with a STREAM-style reference
+        run: |
+          cargo build --release -p fathom-core --bin fathom-bench
+          crates/fathom-core/tests/reference/check-memory.sh target/release/fathom-bench
 
   ui:
     name: UI type-check and build
@@ -77,7 +81,7 @@ jobs:
         with:
           node-version: 22
       - name: Build probe and service (bundled into the .deb)
-        run: cargo build --release -p fathom-core --bin fathom-probe --bin fathomd
+        run: cargo build --release -p fathom-core --bin fathom-probe --bin fathomd --bin fathom-bench
       - name: Build app
         working-directory: app
         run: |

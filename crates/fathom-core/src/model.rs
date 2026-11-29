@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Bump when the JSON shape changes in a way older readers cannot handle.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// One complete read of the machine.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -47,6 +47,9 @@ pub struct Snapshot {
     /// Sensor readings at the time of the snapshot.
     #[serde(default)]
     pub sensors: Option<SensorFrame>,
+    /// Identifies this PC in saved benchmark runs (a hash, not a serial).
+    #[serde(default)]
+    pub bench_key: Option<String>,
     /// Fathom's own signed drivers and the Secure Boot key they need.
     /// None off the Fathom image.
     #[serde(default)]

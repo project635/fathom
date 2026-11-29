@@ -1,0 +1,360 @@
+<!-- Benchmarks. Easy: this PC's scores with context (what the hardware allows,
+     and the previous run). Pro adds a second view that ranks every PC saved
+     on the stick for one test. Runs happen in fathomd's child process. -->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { app } from "../lib/state.svelte";
+  import PageHead from "../components/PageHead.svelte";
+  import Section from "../components/Section.svelte";
+  import BenchCompare from "../components/BenchCompare.svelte";
+  import {
+    bench, loadBench, startBench, stopBench, latestFor, verdict, fmtScore, shortDate, runTarget,
+    type Latest,
+  } from "../lib/bench.svelte";
+  import type { BenchGroup } from "../types/generated/BenchGroup";
+
+  onMount(loadBench);
+
+  let view = $state<"pc" | "compare">("pc");
+  const key = $derived(app.snapshot?.bench_key ?? null);
+  const status = $derived(bench.status);
+  const running = $derived(status?.running ?? false);
+  const latest = $derived(latestFor(key, status?.run ?? null));
+  // The run that just finished in this session, for its conditions.
+  const lastRun = $derived(status?.run && !running && status.run.conditions ? status.run : null);
+  const onBattery = $derived(app.snapshot?.power?.ac_online === false);
+
+  // Display order and the tests each group has (results may be missing).
+  const GROUPS: { group: BenchGroup; title: string; meta: string; target: string }[] = [
+    { group: "memory", title: "Memory", meta: "How fast the processor reads and writes main memory, and how long one access takes.", target: "memory" },
+    { group: "cache", title: "Cache", meta: "The processor's own fast memory, level by level (all cores together).", target: "cache" },
+    { group: "cpu", title: "Processor", meta: "Typical kinds of work, on one core and on all of them at once.", target: "cpu" },
+  ];
+  const MEMORY = ["memory.read", "memory.write", "memory.copy", "memory.latency"];
+  const CACHE = [1, 2, 3].flatMap((l) => ["read", "write", "copy", "latency"].map((k) => `cache.l${l}.${k}`));
+  const CPU = ["queens", "fp32", "fp64", "aes", "sha256", "deflate"];
+  const CPU_NAMES: Record<string, string> = {
+    queens: "Integer (Queens)",
+    fp32: "Floating point, single precision",
+    fp64: "Floating point, double precision",
+    aes: "AES-256 encryption",
+    sha256: "SHA-256 hashing",
+    deflate: "Compression",
+  };
+  const NAMES: Record<string, string> = { "memory.read": "Read", "memory.write": "Write", "memory.copy": "Copy", "memory.latency": "Latency" };
+  const cacheName = (id: string) => {
+    const [, l, k] = id.split(".");
+    return `${l.toUpperCase()} ${k}`;
+  };
+  const UNITS: Record<string, string> = { latency: "ns" };
+
+  const pct = $derived(status && status.total ? Math.round((status.done / status.total) * 100) : 0);
+  const hasCache = $derived(CACHE.some((id) => latest.has(id)) || !bench.history.length);
+
+  function run(tests: string[]) {
+    if (!running) startBench(tests);
+  }
+</script>
+
+<PageHead
+  title="Benchmarks"
+  sub="How fast this PC's memory and processor are. Scores compare between Fathom runs and PCs, not with other benchmark programs."
+/>
+
+<div class="runbar" class:active={running}>
+  {#if running && status}
+    <div class="progress">
+      <p class="now">
+        <strong>Measuring {status.current ?? "…"}</strong>
+        <span class="dim">{status.done} of {status.total} done</span>
+      </p>
+      <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct} aria-label="Benchmark progress">
+        <span style:width={`${pct}%`}></span>
+      </div>
+      <p class="dim small">Leave the PC alone until it finishes, so other work does not lower the scores.</p>
+    </div>
+    <button class="secondary" onclick={stopBench}>Stop</button>
+  {:else}
+    <div>
+      <button class="primary" onclick={() => run(["all"])} disabled={!bench.loaded}>Run all benchmarks</button>
+      <p class="dim small">
+        Takes about two minutes. Fathom sets the processor to full speed for the run and back afterwards.
+      </p>
+    </div>
+  {/if}
+</div>
+
+{#if onBattery}
+  <p class="note watch" role="status">This PC is running on battery. Plug it in first: on battery, most PCs slow down and the scores come out lower.</p>
+{/if}
+{#if lastRun?.conditions.throttled}
+  <p class="note watch" role="status">
+    The processor slowed itself down from heat during this run{lastRun.conditions.max_cpu_temp_c != null
+      ? ` (it reached ${lastRun.conditions.max_cpu_temp_c.toFixed(0)} °C)`
+      : ""}. Processor scores are lower than this PC can do; check its cooling (Stability test, Sensors).
+  </p>
+{/if}
+{#if status?.error}<p class="note risk" role="alert">{status.error}</p>{/if}
+{#if bench.error}<p class="note risk" role="alert">{bench.error}</p>{/if}
+
+{#if app.mode === "pro"}
+  <div class="seg" role="radiogroup" aria-label="Benchmark view">
+    <button role="radio" aria-checked={view === "pc"} onclick={() => (view = "pc")}>This PC</button>
+    <button role="radio" aria-checked={view === "compare"} onclick={() => (view = "compare")}>Compare PCs</button>
+  </div>
+{/if}
+
+{#if app.mode === "pro" && view === "compare"}
+  <BenchCompare thisKey={key} />
+{:else}
+  {#snippet context(l: Latest | undefined)}
+    {#if l}
+      {@const v = verdict(l)}
+      {@const r = l.result}
+      {#if r.theoretical}
+        {@const share = Math.min(1, r.value / r.theoretical)}
+        <div class="bar" title={r.theoretical_note ?? ""}><span style:width={`${share * 100}%`}></span></div>
+        <p class="small">{(share * 100).toFixed(0)}% of {fmtScore(r.theoretical)} {r.unit}, the most this memory can move.</p>
+      {/if}
+      <p class="small verdict {v.tone}">{v.text}</p>
+      {#if app.mode === "pro"}
+        <p class="small dim">
+          Measured {shortDate(l.at)}{r.spread_pct != null ? `; tries within ${r.spread_pct.toFixed(1)}%` : ""}{l.previous
+            ? `; before: ${fmtScore(l.previous.value)} ${r.unit}`
+            : ""}
+        </p>
+      {/if}
+    {:else}
+      <p class="small dim">Not measured yet.</p>
+    {/if}
+  {/snippet}
+
+  {#snippet score(l: Latest | undefined, unit: string)}
+    {#if l}<span class="val">{fmtScore(l.result.value)}</span> <span class="unit">{l.result.unit}</span>
+    {:else}<span class="dim">—</span> <span class="unit">{unit}</span>{/if}
+  {/snippet}
+
+  {#each GROUPS as g (g.group)}
+    {#if g.group !== "cache" || hasCache}
+      <Section title={g.title} meta={g.meta}>
+        <div class="group-run">
+          <button class="link" onclick={() => run([g.target])} disabled={running}>Run {g.title.toLowerCase()} tests</button>
+        </div>
+        {#if g.group === "cpu"}
+          <table class="data-table bench">
+            <thead>
+              <tr><th scope="col">Test</th><th scope="col" class="num">One core</th><th scope="col" class="num">All cores</th><th scope="col">Compared with</th><th scope="col"><span class="visually-hidden">Run</span></th></tr>
+            </thead>
+            <tbody>
+              {#each CPU as k (k)}
+                {@const one = latest.get(`cpu.${k}.one`)}
+                {@const all = latest.get(`cpu.${k}.all`)}
+                <tr>
+                  <th scope="row">{CPU_NAMES[k]}</th>
+                  <td class="num">{@render score(one, "")}</td>
+                  <td class="num">{@render score(all, "")}</td>
+                  <td class="ctx">{@render context(all ?? one)}</td>
+                  <td><button class="link" onclick={() => run([`cpu.${k}`])} disabled={running} aria-label={`Run ${CPU_NAMES[k]}`}>Run</button></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {:else}
+          <table class="data-table bench">
+            <thead>
+              <tr><th scope="col">Test</th><th scope="col" class="num">Result</th><th scope="col">Compared with</th><th scope="col"><span class="visually-hidden">Run</span></th></tr>
+            </thead>
+            <tbody>
+              {#each g.group === "memory" ? MEMORY : CACHE.filter((id) => latest.has(id) || !bench.history.length) as id (id)}
+                {@const l = latest.get(id)}
+                {@const name = g.group === "memory" ? NAMES[id] : cacheName(id)}
+                <tr>
+                  <th scope="row">{name}</th>
+                  <td class="num">{@render score(l, UNITS[id.split(".").pop() ?? ""] ?? "GB/s")}</td>
+                  <td class="ctx">{@render context(l)}</td>
+                  <td><button class="link" onclick={() => run([runTarget(id)])} disabled={running} aria-label={`Run ${g.title} ${name}`}>Run</button></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </Section>
+    {/if}
+  {/each}
+  <p class="dim small foot">
+    Higher is better, except latency (lower is better). Each score is the best of three tries. Every run is saved on the
+    stick's FATHOM-DATA drive{app.mode === "easy" ? "; switch to Pro to rank it against other PCs" : ""}.
+  </p>
+{/if}
+
+<style>
+  .runbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+    margin: var(--space-4) 0 var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    max-width: 1100px;
+  }
+  .runbar p {
+    margin: var(--space-2) 0 0;
+  }
+  .progress {
+    flex: 1;
+  }
+  .now {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: 0 !important;
+  }
+  .track {
+    margin-top: var(--space-2);
+    height: 8px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .track span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+  .primary,
+  .secondary {
+    padding: 9px 18px;
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--accent);
+  }
+  .primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .primary:disabled {
+    opacity: 0.6;
+  }
+  .secondary {
+    background: transparent;
+    color: var(--text);
+    border-color: var(--line);
+  }
+  .note {
+    max-width: 1100px;
+    margin: var(--space-2) 0;
+    padding: var(--space-2) var(--space-4);
+    border-left: 3px solid var(--line);
+  }
+  .note.watch {
+    border-color: var(--warn);
+  }
+  .note.risk {
+    border-color: var(--bad);
+    font-weight: 600;
+  }
+  .seg {
+    display: inline-flex;
+    margin-top: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .seg button {
+    padding: 6px 16px;
+    background: transparent;
+    color: var(--text-2);
+    border: 0;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .seg button[aria-checked="true"] {
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .group-run {
+    margin: 0 0 var(--space-2);
+  }
+  .link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .link:disabled {
+    color: var(--text-2);
+    cursor: default;
+  }
+  .bench th[scope="row"] {
+    font-weight: 500;
+    color: var(--text);
+    font-size: inherit;
+    width: 28%;
+  }
+  .val {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    font-size: var(--t-lg);
+  }
+  .unit {
+    color: var(--text-2);
+    font-size: var(--t-sm);
+  }
+  .ctx {
+    width: 44%;
+  }
+  .ctx p {
+    margin: 0 0 2px;
+  }
+  .bar {
+    height: 6px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 6px 0 4px;
+    max-width: 320px;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  /* Text stays in the body color for contrast; the marker carries the tone. */
+  .verdict::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--line);
+    vertical-align: 1px;
+  }
+  .verdict.good::before {
+    background: var(--good);
+  }
+  .verdict.watch {
+    font-weight: 600;
+  }
+  .verdict.watch::before {
+    background: var(--warn);
+  }
+  .small {
+    font-size: var(--t-sm);
+  }
+  .dim {
+    color: var(--text-2);
+  }
+  .foot {
+    margin-top: var(--space-5);
+    max-width: 80ch;
+  }
+</style>

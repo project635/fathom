@@ -7,7 +7,7 @@ members = ["crates/fathom-core", "app/src-tauri"]
 [workspace.package]
 version = "0.3.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.89"  # AVX-512 intrinsics in the memory benchmark
 authors = ["Carlito"]
 repository = "https://github.com/project635/fathom"
 

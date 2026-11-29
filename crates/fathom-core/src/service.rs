@@ -1,14 +1,18 @@
 //! Client side of fathomd, the privileged reader.
 //!
-//! Protocol: connect to the Unix socket, send one line (`snapshot`,
-//! `sensors`, `ping` or `enroll-key`), read one JSON document, done.
-//! `enroll-key` is the only request that changes anything: it queues the
-//! Fathom driver key for the person to confirm on the next restart.
+//! Protocol: connect to the Unix socket, send one line, read one JSON
+//! document, done. Requests: `ping`, `snapshot`, `sensors`, `enroll-key`,
+//! `bench-start <tests>`, `bench-status`, `bench-cancel`, `bench-history`.
+//! `enroll-key` is the only request that changes anything outside
+//! FATHOM-DATA: it queues the Fathom driver key for the person to confirm on
+//! the next restart. Benchmarks only read drives and save results on
+//! FATHOM-DATA.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
+use crate::bench::model::{BenchRun, BenchStatus};
 use crate::model::{KeyState, SensorFrame, Snapshot};
 
 pub const SOCKET: &str = "/run/fathom/fathomd.sock";
@@ -52,6 +56,43 @@ pub fn request_enroll_key(socket: &str) -> Result<KeyState, String> {
         return Err(err.error);
     }
     serde_json::from_str::<EnrollReply>(&line).map(|r| r.key).map_err(|e| format!("unreadable answer ({e})"))
+}
+
+/// Send one request line and parse the JSON answer (or the service's error).
+fn request<T: serde::de::DeserializeOwned>(socket: &str, line: &str, timeout: Duration) -> Result<T, String> {
+    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+    stream.set_read_timeout(Some(timeout)).ok();
+    stream.set_write_timeout(Some(Duration::from_secs(2))).ok();
+    stream.write_all(format!("{line}\n").as_bytes()).map_err(|e| e.to_string())?;
+    let mut reply = String::new();
+    BufReader::new(stream).read_line(&mut reply).map_err(|e| format!("no answer from the Fathom service ({e})"))?;
+    if let Ok(err) = serde_json::from_str::<ServiceError>(&reply) {
+        return Err(err.error);
+    }
+    serde_json::from_str(&reply).map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
+}
+
+/// Start benchmarks: "all", a group ("memory") or test ids ("cpu.aes").
+pub fn request_bench_start(socket: &str, filters: &[String]) -> Result<(), String> {
+    request::<OkReply>(socket, &format!("bench-start {}", filters.join(",")), Duration::from_secs(5)).map(|_| ())
+}
+
+pub fn request_bench_status(socket: &str) -> Result<BenchStatus, String> {
+    request(socket, "bench-status", Duration::from_secs(3))
+}
+
+pub fn request_bench_cancel(socket: &str) -> Result<(), String> {
+    request::<OkReply>(socket, "bench-cancel", Duration::from_secs(3)).map(|_| ())
+}
+
+/// Every run saved on FATHOM-DATA, newest first.
+pub fn request_bench_history(socket: &str) -> Result<Vec<BenchRun>, String> {
+    request(socket, "bench-history", Duration::from_secs(10))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct OkReply {
+    pub ok: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

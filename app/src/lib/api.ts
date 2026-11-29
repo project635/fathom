@@ -4,6 +4,8 @@
 import type { Snapshot } from "../types/generated/Snapshot";
 import type { SensorFrame } from "../types/generated/SensorFrame";
 import type { KeyState } from "../types/generated/KeyState";
+import type { BenchRun } from "../types/generated/BenchRun";
+import type { BenchStatus } from "../types/generated/BenchStatus";
 
 export interface AppInfo {
   version: string;
@@ -67,4 +69,47 @@ export async function getSensors(): Promise<SensorFrame> {
   if (!sampleBase) sampleBase = (await getSnapshot()).sensors;
   if (!sampleBase) throw new Error("Sample data has no sensors");
   return drift(sampleBase, Date.now());
+}
+
+// --- Benchmarks ------------------------------------------------------------------
+// In a plain browser a run is simulated from the newest sample run, so the
+// progress and results states can be designed without the USB stick.
+
+let simulated: { started: number; tests: string[]; base: BenchRun } | null = null;
+const SIM_MS_PER_TEST = 220;
+
+export async function benchHistory(): Promise<BenchRun[]> {
+  if (inTauri()) return call<BenchRun[]>("bench_history");
+  const res = await fetch("/sample/bench-history.json");
+  return res.ok ? res.json() : [];
+}
+
+export async function benchStart(tests: string[]): Promise<void> {
+  if (inTauri()) return call<void>("bench_start", { tests });
+  const base = (await benchHistory())[0];
+  const ids = base.results.map((r) => r.id).filter((id) => tests.some((t) => t === "all" || id === t || id.startsWith(`${t}.`)));
+  simulated = { started: Date.now(), tests: ids, base };
+}
+
+export async function benchStatus(): Promise<BenchStatus> {
+  if (inTauri()) return call<BenchStatus>("bench_status");
+  if (!simulated) return { running: false, current: null, done: 0, total: 0, run: null, error: null };
+  const { started, tests, base } = simulated;
+  const done = Math.min(tests.length, Math.floor((Date.now() - started) / SIM_MS_PER_TEST));
+  const results = base.results.filter((r) => tests.slice(0, done).includes(r.id));
+  const running = done < tests.length;
+  const next = base.results.find((r) => r.id === tests[done]);
+  return {
+    running,
+    current: running && next ? next.name : null,
+    done,
+    total: tests.length,
+    run: { ...base, started_at: new Date(started).toISOString(), results },
+    error: null,
+  };
+}
+
+export async function benchCancel(): Promise<void> {
+  if (inTauri()) return call<void>("bench_cancel");
+  simulated = null;
 }

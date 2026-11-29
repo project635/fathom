@@ -1,6 +1,6 @@
 {
-  "schema_version": 3,
-  "collected_at": "2026-11-28T21:38:54.098405364Z",
+  "schema_version": 4,
+  "collected_at": "2026-11-29T00:38:54.617786788Z",
   "source": "sample",
   "system": {
     "manufacturer": "ASUS",
@@ -1177,6 +1177,7 @@
       }
     ]
   },
+  "bench_key": "44f91ecd1e81632e",
   "drivers": {
     "nvidia_version": "620.70.10-1",
     "key": "not_enrolled",

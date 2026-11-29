@@ -8,7 +8,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
-    "sample": "cargo run -q -p fathom-core --bin fathom-probe -- --sample --pretty > public/sample/snapshot.json",
+    "sample": "cargo run -q -p fathom-core --bin fathom-probe -- --sample --pretty > public/sample/snapshot.json && cargo run -q -p fathom-core --bin fathom-probe -- --sample-bench > public/sample/bench-history.json",
     "types": "cargo test -q -p fathom-core --lib export_bindings"
   },
   "dependencies": {

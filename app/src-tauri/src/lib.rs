@@ -103,6 +103,47 @@ fn enroll_via_service() -> Result<fathom_core::model::KeyState, String> {
     Err("Only available on the Fathom USB stick.".into())
 }
 
+// --- Benchmarks: fathomd runs them (as root, in a child process) --------------
+
+/// Start benchmarks: ["all"], a group (["memory"]) or test ids (["cpu.aes"]).
+#[tauri::command(async)]
+fn bench_start(tests: Vec<String>) -> Result<(), String> {
+    with_service(|s| fathom_core::service::request_bench_start(s, &tests))
+}
+
+#[tauri::command(async)]
+fn bench_status() -> Result<fathom_core::bench::model::BenchStatus, String> {
+    with_service(fathom_core::service::request_bench_status)
+}
+
+#[tauri::command(async)]
+fn bench_cancel() -> Result<(), String> {
+    with_service(fathom_core::service::request_bench_cancel)
+}
+
+/// Saved runs from FATHOM-DATA (sample runs off the image).
+#[tauri::command(async)]
+fn bench_history() -> Result<Vec<fathom_core::bench::model::BenchRun>, String> {
+    if use_sample() {
+        return Ok(fathom_core::sample::bench_runs());
+    }
+    with_service(fathom_core::service::request_bench_history)
+}
+
+#[cfg(target_os = "linux")]
+fn with_service<T>(f: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
+    if use_sample() {
+        return Err("Benchmarks run on the Fathom USB stick.".into());
+    }
+    let socket = std::env::var("FATHOM_SOCKET").unwrap_or_else(|_| fathom_core::service::SOCKET.to_string());
+    f(&socket)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn with_service<T>(_f: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
+    Err("Benchmarks run on the Fathom USB stick.".into())
+}
+
 fn kiosk() -> bool {
     std::env::var("FATHOM_KIOSK").is_ok_and(|v| v == "1")
 }
@@ -141,7 +182,17 @@ fn power(action: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(Sampler::new()))
-        .invoke_handler(tauri::generate_handler![get_snapshot, get_sensors, app_info, power, enroll_driver_key])
+        .invoke_handler(tauri::generate_handler![
+            get_snapshot,
+            get_sensors,
+            app_info,
+            power,
+            enroll_driver_key,
+            bench_start,
+            bench_status,
+            bench_cancel,
+            bench_history
+        ])
         .setup(|app| {
             if kiosk() {
                 if let Some(w) = app.get_webview_window("main") {

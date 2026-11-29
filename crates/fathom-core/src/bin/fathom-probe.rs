@@ -19,8 +19,13 @@ fn main() {
             "--text" => text = true,
             "--pretty" => pretty = true,
             "--root" => root = args.next(),
+            // Sample benchmark history for the UI's browser fixture.
+            "--sample-bench" => {
+                println!("{}", serde_json::to_string_pretty(&fathom_core::sample::bench_runs()).unwrap_or_default());
+                return;
+            }
             "-h" | "--help" => {
-                println!("usage: fathom-probe [--sample] [--text] [--pretty] [--root <dir>]");
+                println!("usage: fathom-probe [--sample] [--sample-bench] [--text] [--pretty] [--root <dir>]");
                 return;
             }
             other => {

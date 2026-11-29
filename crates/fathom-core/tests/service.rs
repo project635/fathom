@@ -68,3 +68,47 @@ fn snapshot_over_socket() {
     assert!(out.is_empty() || out.contains("unknown request"), "got {out}");
     assert_eq!(raw(&sock, b"ping\n").trim(), "\"pong\"", "still alive");
 }
+
+#[test]
+fn benchmark_job_over_socket() {
+    use fathom_core::service::*;
+    // fathomd starts fathom-bench from its own directory; make sure it is built.
+    assert!(std::path::Path::new(env!("CARGO_BIN_EXE_fathom-bench")).exists());
+    let dir = tempfile::tempdir().unwrap();
+    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let _d = start(&sock);
+
+    assert!(request_bench_start(&sock, &["no such;test".into()]).is_err(), "names are validated");
+    request_bench_start(&sock, &["cpu.queens".into()]).expect("start");
+    let again = request_bench_start(&sock, &["cpu.queens".into()]);
+    assert!(again.unwrap_err().contains("already running"));
+
+    let t = Instant::now();
+    let status = loop {
+        let s = request_bench_status(&sock).expect("status");
+        if !s.running {
+            break s;
+        }
+        assert!(t.elapsed() < Duration::from_secs(60), "benchmark did not finish");
+        std::thread::sleep(Duration::from_millis(250));
+    };
+    assert_eq!(status.error, None);
+    assert_eq!((status.done, status.total), (2, 2));
+    let run = status.run.expect("finished run");
+    assert_eq!(run.results.len(), 2);
+    assert!(run.results.iter().all(|r| r.value > 0.0 && r.spread_pct.is_some()));
+
+    // Not on the image, so nothing was saved, and history is empty, not an error.
+    assert!(request_bench_history(&sock).expect("history").is_empty());
+
+    // Cancelling stops a run without an error message.
+    request_bench_start(&sock, &["cpu".into()]).expect("start");
+    std::thread::sleep(Duration::from_millis(300));
+    request_bench_cancel(&sock).expect("cancel");
+    let t = Instant::now();
+    while request_bench_status(&sock).unwrap().running {
+        assert!(t.elapsed() < Duration::from_secs(5), "cancel did not stop the run");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(request_bench_status(&sock).unwrap().error, None);
+}

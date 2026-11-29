@@ -40,6 +40,10 @@ kernel_events: Array<KernelEvent> | null,
  */
 sensors: SensorFrame | null, 
 /**
+ * Identifies this PC in saved benchmark runs (a hash, not a serial).
+ */
+bench_key: string | null, 
+/**
  * Fathom's own signed drivers and the Secure Boot key they need.
  * None off the Fathom image.
  */

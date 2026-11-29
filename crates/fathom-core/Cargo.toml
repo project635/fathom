@@ -6,8 +6,13 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+aes = "0.8.4"
+ctr = "0.9.2"
+libc = "0.2.191"
+miniz_oxide = "0.9.1"
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10.9"
 time = { version = "0.3", features = ["formatting"] }
 # Generates the TypeScript types the UI consumes, so both sides share one schema.
 ts-rs = { version = "10", features = ["serde-compat"] }
@@ -18,3 +23,7 @@ tempfile = "3"
 [[bin]]
 name = "fathom-probe"
 path = "src/bin/fathom-probe.rs"
+
+[[bin]]
+name = "fathom-bench"
+path = "src/bin/fathom-bench.rs"

@@ -259,6 +259,7 @@ fn build() -> Snapshot {
         sensors: Some(sensors()),
         // Secure Boot on and the Fathom key not yet enrolled, so the RTX card
         // fell back to nouveau: shows the one-time key setup on Graphics.
+        bench_key: Some(crate::bench::machine_key("3f1c9a2e-5b7d-4e21-9a0c-6d2b8f4e1a77", "AMD Ryzen 9 7950X 16-Core Processor")),
         drivers: Some(DriverStatus {
             nvidia_version: Some("620.70.10-1".into()),
             key: KeyState::NotEnrolled,
@@ -441,4 +442,109 @@ pub fn sensors_at(at_ms: u64) -> SensorFrame {
     f.cpu_usage = Some((3.5 + wobble(99, 2.0)).max(0.5) as f32);
     f.cpu_power_w = Some((38.4 + wobble(98, 3.0)) as f32);
     f
+}
+
+// --- Sample benchmark history ---------------------------------------------------
+
+/// Saved benchmark runs for the sample: two on the sample desktop (so "last
+/// run" and trends show) and two other PCs for the ranked table. The numbers
+/// are illustrative, in the range such machines measure.
+pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
+    use crate::bench::model::*;
+    // (id, group, name, unit, higher is better)
+    #[rustfmt::skip]
+    const TESTS: [(&str, BenchGroup, &str, &str, bool); 28] = [
+        ("memory.read", BenchGroup::Memory, "Read", "GB/s", true),
+        ("memory.write", BenchGroup::Memory, "Write", "GB/s", true),
+        ("memory.copy", BenchGroup::Memory, "Copy", "GB/s", true),
+        ("memory.latency", BenchGroup::Memory, "Latency", "ns", false),
+        ("cache.l1.read", BenchGroup::Cache, "L1 read", "GB/s", true),
+        ("cache.l1.write", BenchGroup::Cache, "L1 write", "GB/s", true),
+        ("cache.l1.copy", BenchGroup::Cache, "L1 copy", "GB/s", true),
+        ("cache.l1.latency", BenchGroup::Cache, "L1 latency", "ns", false),
+        ("cache.l2.read", BenchGroup::Cache, "L2 read", "GB/s", true),
+        ("cache.l2.write", BenchGroup::Cache, "L2 write", "GB/s", true),
+        ("cache.l2.copy", BenchGroup::Cache, "L2 copy", "GB/s", true),
+        ("cache.l2.latency", BenchGroup::Cache, "L2 latency", "ns", false),
+        ("cache.l3.read", BenchGroup::Cache, "L3 read", "GB/s", true),
+        ("cache.l3.write", BenchGroup::Cache, "L3 write", "GB/s", true),
+        ("cache.l3.copy", BenchGroup::Cache, "L3 copy", "GB/s", true),
+        ("cache.l3.latency", BenchGroup::Cache, "L3 latency", "ns", false),
+        ("cpu.queens.one", BenchGroup::Cpu, "Integer (Queens) (one core)", "M positions/s", true),
+        ("cpu.queens.all", BenchGroup::Cpu, "Integer (Queens) (all cores)", "M positions/s", true),
+        ("cpu.fp32.one", BenchGroup::Cpu, "Floating point, single precision (one core)", "GFLOPS", true),
+        ("cpu.fp32.all", BenchGroup::Cpu, "Floating point, single precision (all cores)", "GFLOPS", true),
+        ("cpu.fp64.one", BenchGroup::Cpu, "Floating point, double precision (one core)", "GFLOPS", true),
+        ("cpu.fp64.all", BenchGroup::Cpu, "Floating point, double precision (all cores)", "GFLOPS", true),
+        ("cpu.aes.one", BenchGroup::Cpu, "AES-256 encryption (one core)", "GB/s", true),
+        ("cpu.aes.all", BenchGroup::Cpu, "AES-256 encryption (all cores)", "GB/s", true),
+        ("cpu.sha256.one", BenchGroup::Cpu, "SHA-256 hashing (one core)", "GB/s", true),
+        ("cpu.sha256.all", BenchGroup::Cpu, "SHA-256 hashing (all cores)", "GB/s", true),
+        ("cpu.deflate.one", BenchGroup::Cpu, "Compression (one core)", "MB/s", true),
+        ("cpu.deflate.all", BenchGroup::Cpu, "Compression (all cores)", "MB/s", true),
+    ];
+    #[rustfmt::skip]
+    const SAMPLE_PC: [f64; 28] = [61.2, 68.4, 58.9, 84.1, 9850.0, 5120.0, 9640.0, 0.8, 3980.0, 2410.0, 3610.0, 2.6,
+        2210.0, 1460.0, 1890.0, 10.4, 312.0, 6890.0, 118.0, 2730.0, 59.0, 1360.0, 13.8, 196.0, 2.9, 62.1, 74.0, 1580.0];
+    #[rustfmt::skip]
+    const OFFICE_PC: [f64; 28] = [38.4, 35.1, 33.9, 71.6, 2860.0, 1420.0, 2790.0, 1.0, 1160.0, 800.0, 1050.0, 3.0,
+        560.0, 410.0, 520.0, 13.1, 228.0, 2420.0, 64.0, 640.0, 32.0, 318.0, 9.7, 71.0, 1.4, 14.2, 51.0, 520.0];
+    #[rustfmt::skip]
+    const LAPTOP: [f64; 28] = [55.8, 44.2, 49.5, 112.3, 3190.0, 1600.0, 3120.0, 0.9, 1270.0, 790.0, 1150.0, 2.9,
+        720.0, 520.0, 650.0, 12.0, 255.0, 2660.0, 88.0, 820.0, 44.0, 405.0, 11.6, 88.0, 2.4, 27.3, 58.0, 590.0];
+
+    let make = |at: &str, machine: BenchMachine, values: &[f64; 28], scale: f64, theory: Option<(f64, &str)>| BenchRun {
+        schema_version: BENCH_SCHEMA_VERSION,
+        started_at: at.into(),
+        duration_ms: 131_000,
+        app_version: env!("CARGO_PKG_VERSION").into(),
+        machine,
+        conditions: BenchConditions { performance_mode: true, max_cpu_temp_c: Some(88.4), ..Default::default() },
+        results: TESTS
+            .iter()
+            .zip(values)
+            .map(|(&(id, group, name, unit, hib), &v)| {
+                let t = theory.filter(|_| id.starts_with("memory.") && hib);
+                BenchResult {
+                    id: id.into(),
+                    group,
+                    name: name.into(),
+                    unit: unit.into(),
+                    value: (v * if hib { scale } else { 2.0 - scale } * 100.0).round() / 100.0,
+                    higher_is_better: hib,
+                    theoretical: t.map(|(g, _)| g),
+                    theoretical_note: t.map(|(_, n)| n.to_string()),
+                    subject: None,
+                    spread_pct: Some(1.2),
+                }
+            })
+            .collect(),
+        skipped: Vec::new(),
+    };
+    let sample_pc = BenchMachine {
+        key: crate::bench::machine_key("3f1c9a2e-5b7d-4e21-9a0c-6d2b8f4e1a77", "AMD Ryzen 9 7950X 16-Core Processor"),
+        label: "ASUS ROG STRIX X670E-E GAMING WIFI".into(),
+        cpu: Some("AMD Ryzen 9 7950X 16-Core Processor".into()),
+        memory: Some("2 × 32 GB DDR5-4800, dual-channel".into()),
+        gpu: Some("NVIDIA GeForce RTX 4070".into()),
+    };
+    let ddr5 = Some((76.8, "dual-channel memory at 4800 MT/s × 8 bytes = 76.8 GB/s"));
+    vec![
+        make("2026-11-20T15:42:10Z", sample_pc.clone(), &SAMPLE_PC, 1.0, ddr5),
+        make("2026-11-12T19:03:55Z", sample_pc, &SAMPLE_PC, 0.985, ddr5),
+        make("2026-11-08T14:20:31Z", BenchMachine {
+            key: "office-pc-sample".into(),
+            label: "Dell OptiPlex 7090".into(),
+            cpu: Some("Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz".into()),
+            memory: Some("2 × 8 GB DDR4-2933, dual-channel".into()),
+            gpu: Some("Intel UHD Graphics 630".into()),
+        }, &OFFICE_PC, 1.0, Some((46.9, "dual-channel memory at 2933 MT/s × 8 bytes = 46.9 GB/s"))),
+        make("2026-10-30T17:11:02Z", BenchMachine {
+            key: "laptop-sample".into(),
+            label: "Lenovo ThinkPad T14 Gen 3".into(),
+            cpu: Some("AMD Ryzen 7 PRO 6850U with Radeon Graphics".into()),
+            memory: Some("32 GB LPDDR5-6400".into()),
+            gpu: Some("AMD Radeon 680M".into()),
+        }, &LAPTOP, 1.0, None),
+    ]
 }

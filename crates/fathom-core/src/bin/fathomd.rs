@@ -6,7 +6,12 @@
 //! places: its own snapshot on the FATHOM-DATA drive at startup, and the
 //! `enroll-key` request, which queues the Fathom driver certificate in the
 //! firmware's Machine Owner Key list (confirmed by a person at the keyboard
-//! on the next restart; see fathom_core::drivers).
+//! on the next restart; see fathom_core::drivers). Benchmarks run as a
+//! child `fathom-bench` process; they read drives but never write to them,
+//! and their results are saved on FATHOM-DATA.
+//!
+//! Boot option `fathom.autobench` runs every benchmark (short tries) once
+//! the boot snapshot is saved; the CI boot test uses it.
 //!
 //!   fathomd [--socket PATH]
 
@@ -14,15 +19,19 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
-use fathom_core::service::{EnrollReply, ServiceError, SOCKET};
+use fathom_core::bench::job::Jobs;
+use fathom_core::service::{EnrollReply, OkReply, ServiceError, SOCKET};
 
 /// One full hardware read at a time: SMART and SPD access should not overlap.
 static READ_LOCK: Mutex<()> = Mutex::new(());
 /// Live sensor state (previous CPU and energy counters) shared by all clients.
 static SAMPLER: Mutex<Option<fathom_core::sensors::Sampler>> = Mutex::new(None);
+
+/// The one benchmark job (started, polled and cancelled by the app).
+static BENCH: LazyLock<Jobs> = LazyLock::new(Jobs::new);
 
 const DATA_DIR: &str = "/var/lib/fathom/data";
 
@@ -37,7 +46,16 @@ fn main() {
 
     // Save one snapshot to the stick as soon as the service starts, so every
     // boot leaves a record that can be opened on another computer.
-    std::thread::spawn(save_boot_snapshot);
+    std::thread::spawn(|| {
+        save_boot_snapshot();
+        let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
+        if cmdline.split_whitespace().any(|w| w == "fathom.autobench") {
+            match start_bench(&["all".into()], true) {
+                Ok(()) => eprintln!("fathomd: fathom.autobench: running every benchmark (short tries)"),
+                Err(e) => eprintln!("fathomd: fathom.autobench: {e}"),
+            }
+        }
+    });
 
     let _ = std::fs::remove_file(&socket);
     if let Some(dir) = Path::new(&socket).parent() {
@@ -82,6 +100,22 @@ fn handle(stream: UnixStream) {
                 Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
             }
         }
+        "bench-status" => serde_json::to_string(&BENCH.status()).unwrap_or_default(),
+        "bench-cancel" => {
+            BENCH.cancel();
+            serde_json::to_string(&OkReply { ok: true }).unwrap_or_default()
+        }
+        "bench-history" => {
+            let runs = if data_mounted() { fathom_core::bench::history(Path::new(DATA_DIR)) } else { Vec::new() };
+            serde_json::to_string(&runs).unwrap_or_default()
+        }
+        req if req.starts_with("bench-start ") => {
+            let filters: Vec<String> = req["bench-start ".len()..].split(',').map(|f| f.trim().to_string()).collect();
+            match start_bench(&filters, false) {
+                Ok(()) => serde_json::to_string(&OkReply { ok: true }).unwrap_or_default(),
+                Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
+            }
+        }
         other => serde_json::to_string(&ServiceError { error: format!("unknown request {other:?}") }).unwrap_or_default(),
     };
     let mut s = &stream;
@@ -89,12 +123,23 @@ fn handle(stream: UnixStream) {
     let _ = s.write_all(b"\n");
 }
 
+/// Start fathom-bench (installed next to fathomd); results are saved on
+/// FATHOM-DATA when it is mounted.
+fn start_bench(filters: &[String], quick: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("fathom-bench");
+    let save = data_mounted().then(|| DATA_DIR.into());
+    BENCH.start(&exe, filters, quick, save)
+}
+
+fn data_mounted() -> bool {
+    std::fs::read_to_string("/proc/mounts")
+        .map(|m| m.lines().any(|l| l.split_whitespace().nth(1) == Some(DATA_DIR)))
+        .unwrap_or(false)
+}
+
 /// Write Fathom/last-snapshot.json on FATHOM-DATA, if it is mounted.
 fn save_boot_snapshot() {
-    let mounted = std::fs::read_to_string("/proc/mounts")
-        .map(|m| m.lines().any(|l| l.split_whitespace().nth(1) == Some(DATA_DIR)))
-        .unwrap_or(false);
-    if !mounted {
+    if !data_mounted() {
         eprintln!("fathomd: FATHOM-DATA not mounted; boot snapshot not saved");
         return;
     }

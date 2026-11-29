@@ -4,6 +4,7 @@
 //! clearly-labelled machine for UI work on computers that are not running the
 //! Fathom image (e.g. Windows dev boxes).
 
+pub mod bench;
 pub mod collect;
 pub mod drivers;
 pub mod edid;
@@ -80,9 +81,11 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
         kernel_events,
         sensors: Some(sensor_frame),
         drivers,
+        bench_key: None,
         insights: Vec::new(),
         notes,
     };
+    snap.bench_key = Some(bench::pc_key(&snap.system, &snap.cpu, &snap.memory));
     snap.insights = insights::analyze(&snap);
     snap
 }

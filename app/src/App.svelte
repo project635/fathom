@@ -20,6 +20,7 @@
   import Power from "./pages/Power.svelte";
   import Sensors from "./pages/Sensors.svelte";
   import Insights from "./pages/Insights.svelte";
+  import Benchmarks from "./pages/Benchmarks.svelte";
   import { live } from "./lib/live.svelte";
 
   app.load();
@@ -98,6 +99,8 @@
         <Sensors />
       {:else if app.page === "insights"}
         <Insights s={app.snapshot} />
+      {:else if app.page === "benchmarks"}
+        <Benchmarks />
       {/if}
     </main>
     <Strip />
