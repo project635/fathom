@@ -603,3 +603,48 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
         }, &LAPTOP, 1.0, None),
     ]
 }
+
+/// A finished 15-minute stability run on the sample desktop (illustrative):
+/// temperatures climb and level off, nothing fails.
+pub fn stress_run() -> crate::stress::model::StressRun {
+    use crate::stress::model::*;
+    let samples: Vec<StressSample> = (0..=180)
+        .map(|i| {
+            let t = i as f64 * 5.0;
+            let warm = 1.0 - (-t / 140.0).exp(); // heats up, then levels off
+            let wobble = ((i as f32 * 0.7).sin() + (i as f32 * 0.23).sin()) * 0.6; // smooth sensor noise
+            StressSample {
+                t_s: t,
+                cpu_temp_c: Some(42.0 + 41.0 * warm as f32 + wobble),
+                gpu_temp_c: Some(38.0 + 33.0 * warm as f32 + wobble * 0.6),
+                cpu_mhz: Some(5050 - (220.0 * warm) as u32),
+                cpu_power_w: Some(70.0 + 152.0 * warm as f32),
+                cpu_usage: Some(99.6),
+            }
+        })
+        .collect();
+    let part = |part, rounds, detail: &str, note: &str| PartStatus { part, active: true, rounds, detail: detail.into(), note: Some(note.into()) };
+    StressRun {
+        schema_version: STRESS_SCHEMA_VERSION,
+        started_at: "2026-11-21T16:05:00Z".into(),
+        planned_s: Some(900),
+        elapsed_s: 900.4,
+        outcome: StressOutcome::Passed,
+        parts: vec![
+            part(StressPart::Cpu, 2_481_220, "2,481,220 rounds checked", "32 threads, all cores"),
+            part(StressPart::Memory, 3_904, "1352.6 GB written and verified", "39.2 GB of memory, 8 threads"),
+            part(StressPart::Gpu, 4_390, "4,390 rounds checked", "NVIDIA GeForce RTX 4070"),
+            part(StressPart::Drives, 96, "312.4 GB read", "3 drives, read only"),
+        ],
+        errors: Vec::new(),
+        warnings: Vec::new(),
+        max_cpu_temp_c: Some(85.4),
+        max_gpu_temp_c: Some(72.2),
+        cpu_limit_c: crate::stress::CPU_LIMIT_C,
+        gpu_limit_c: crate::stress::GPU_LIMIT_C,
+        throttled: false,
+        machine: bench_runs()[0].machine.clone(),
+        app_version: env!("CARGO_PKG_VERSION").into(),
+        samples,
+    }
+}

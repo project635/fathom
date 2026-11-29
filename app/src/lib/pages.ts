@@ -31,7 +31,7 @@ export const PAGES: Page[] = [
   { id: "power", label: "Power and battery", group: "Hardware", blurb: "Battery health, wear and charge state." },
   { id: "sensors", label: "Sensors", group: "Tests", blurb: "Live temperatures, voltages, fans and clocks with graphs." },
   { id: "benchmarks", label: "Benchmarks", group: "Tests", blurb: "Memory, cache, processor, drive and graphics speed, saved for comparison." },
-  { id: "stability", label: "Stability test", group: "Tests", phase: 4, blurb: "Stress the system with automatic temperature cut-offs and error checks." },
+  { id: "stability", label: "Stability test", group: "Tests", blurb: "Full load on processor, memory, graphics card and drives, with checked results and heat limits." },
   { id: "reports", label: "Reports", group: "Reports", phase: 5, blurb: "Save HTML, JSON or PDF reports to the FATHOM-DATA drive." },
 ];
 

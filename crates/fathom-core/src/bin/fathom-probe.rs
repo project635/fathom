@@ -20,6 +20,10 @@ fn main() {
             "--pretty" => pretty = true,
             "--root" => root = args.next(),
             // Sample benchmark history for the UI's browser fixture.
+            "--sample-stress" => {
+                println!("{}", serde_json::to_string(&fathom_core::sample::stress_run()).unwrap_or_default());
+                return;
+            }
             "--sample-bench" => {
                 println!("{}", serde_json::to_string_pretty(&fathom_core::sample::bench_runs()).unwrap_or_default());
                 return;

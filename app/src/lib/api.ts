@@ -6,6 +6,9 @@ import type { SensorFrame } from "../types/generated/SensorFrame";
 import type { KeyState } from "../types/generated/KeyState";
 import type { BenchRun } from "../types/generated/BenchRun";
 import type { BenchStatus } from "../types/generated/BenchStatus";
+import type { StressPart } from "../types/generated/StressPart";
+import type { StressRun } from "../types/generated/StressRun";
+import type { StressStatus } from "../types/generated/StressStatus";
 
 export interface AppInfo {
   version: string;
@@ -112,4 +115,53 @@ export async function benchStatus(): Promise<BenchStatus> {
 export async function benchCancel(): Promise<void> {
   if (inTauri()) return call<void>("bench_cancel");
   simulated = null;
+}
+
+// --- Stability test ----------------------------------------------------------------
+// In a plain browser a run is simulated (one simulated minute per real
+// second) from the sample run, so the live and result states can be designed.
+
+let stressSim: { started: number; parts: StressPart[]; minutes: number; stopped: number | null } | null = null;
+
+export async function stressLast(): Promise<StressRun | null> {
+  if (inTauri()) return call<StressRun | null>("stress_last");
+  const res = await fetch("/sample/stress-last.json");
+  return res.ok ? res.json() : null;
+}
+
+export async function stressStart(parts: StressPart[], minutes: number): Promise<void> {
+  if (inTauri()) return call<void>("stress_start", { parts, minutes });
+  stressSim = { started: Date.now(), parts, minutes, stopped: null };
+}
+
+export async function stressStop(): Promise<void> {
+  if (inTauri()) return call<void>("stress_stop");
+  if (stressSim) stressSim.stopped = Date.now();
+}
+
+export async function stressStatus(): Promise<StressStatus> {
+  if (inTauri()) return call<StressStatus>("stress_status");
+  if (!stressSim) return { running: false, run: null, error: null };
+  const base = await stressLast();
+  if (!base) return { running: false, run: null, error: null };
+  const now = stressSim.stopped ?? Date.now();
+  const elapsed = ((now - stressSim.started) / 1000) * 60; // 1 s = 1 simulated minute
+  const planned = stressSim.minutes ? stressSim.minutes * 60 : null;
+  const done = planned != null && elapsed >= planned;
+  const t = planned != null ? Math.min(elapsed, planned) : elapsed;
+  const running = !done && stressSim.stopped == null;
+  const samples = base.samples.filter((x) => x.t_s <= Math.min(t, 900));
+  return {
+    running,
+    error: null,
+    run: {
+      ...base,
+      started_at: new Date(stressSim.started).toISOString(),
+      planned_s: planned,
+      elapsed_s: t,
+      outcome: running ? "running" : done ? "passed" : "stopped",
+      parts: base.parts.map((p) => ({ ...p, active: stressSim!.parts.includes(p.part), note: stressSim!.parts.includes(p.part) ? p.note : "Not selected" })),
+      samples,
+    },
+  };
 }

@@ -130,6 +130,32 @@ fn bench_history() -> Result<Vec<fathom_core::bench::model::BenchRun>, String> {
     with_service(fathom_core::service::request_bench_history)
 }
 
+// --- Stability test (fathomd runs it in a child process) -------------------------
+
+#[tauri::command(async)]
+fn stress_start(parts: Vec<fathom_core::stress::model::StressPart>, minutes: u32) -> Result<(), String> {
+    with_service(|s| fathom_core::service::request_stress_start(s, &parts, minutes))
+}
+
+#[tauri::command(async)]
+fn stress_status() -> Result<fathom_core::stress::model::StressStatus, String> {
+    with_service(fathom_core::service::request_stress_status)
+}
+
+#[tauri::command(async)]
+fn stress_stop() -> Result<(), String> {
+    with_service(fathom_core::service::request_stress_stop)
+}
+
+/// The newest saved run (a sample run off the image).
+#[tauri::command(async)]
+fn stress_last() -> Result<Option<fathom_core::stress::model::StressRun>, String> {
+    if use_sample() {
+        return Ok(Some(fathom_core::sample::stress_run()));
+    }
+    with_service(fathom_core::service::request_stress_last)
+}
+
 #[cfg(target_os = "linux")]
 fn with_service<T>(f: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
     if use_sample() {
@@ -191,7 +217,11 @@ pub fn run() {
             bench_start,
             bench_status,
             bench_cancel,
-            bench_history
+            bench_history,
+            stress_start,
+            stress_status,
+            stress_stop,
+            stress_last
         ])
         .setup(|app| {
             if kiosk() {

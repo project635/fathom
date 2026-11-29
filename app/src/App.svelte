@@ -21,6 +21,7 @@
   import Sensors from "./pages/Sensors.svelte";
   import Insights from "./pages/Insights.svelte";
   import Benchmarks from "./pages/Benchmarks.svelte";
+  import Stability from "./pages/Stability.svelte";
   import { live } from "./lib/live.svelte";
 
   app.load();
@@ -101,6 +102,8 @@
         <Insights s={app.snapshot} />
       {:else if app.page === "benchmarks"}
         <Benchmarks />
+      {:else if app.page === "stability"}
+        <Stability />
       {/if}
     </main>
     <Strip />

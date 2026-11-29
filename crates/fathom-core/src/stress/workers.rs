@@ -32,11 +32,23 @@ pub(super) fn detail(part: StressPart, rounds: u64, bytes: u64, active: bool) ->
     }
     let gb = bytes as f64 / 1e9;
     match part {
-        StressPart::Cpu => format!("{rounds} rounds checked"),
+        StressPart::Cpu | StressPart::Gpu => format!("{} rounds checked", thousands(rounds)),
         StressPart::Memory => format!("{gb:.1} GB written and verified"),
-        StressPart::Gpu => format!("{rounds} rounds checked"),
         StressPart::Drives => format!("{gb:.1} GB read"),
     }
+}
+
+/// 2481220 -> "2,481,220"
+pub(super) fn thousands(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 // --- Processor ----------------------------------------------------------------------
@@ -277,6 +289,13 @@ fn read_loop(dev: &std::path::Path, size: u64, sh: &Shared) -> std::io::Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thousands_separators() {
+        assert_eq!(thousands(0), "0");
+        assert_eq!(thousands(999), "999");
+        assert_eq!(thousands(2_481_220), "2,481,220");
+    }
 
     #[test]
     fn patterns_test_every_bit_both_ways() {

@@ -70,7 +70,7 @@ class QMP:
 PAGES = [("overview", 80, 94), ("insights", 80, 130), ("processor", 80, 201), ("board", 80, 236),
          ("memory", 80, 272), ("graphics", 80, 308), ("storage", 80, 344),
          ("displays", 80, 379), ("network", 80, 415), ("devices", 80, 451),
-         ("power", 80, 487), ("sensors", 80, 557), ("benchmarks", 80, 593)]
+         ("power", 80, 487), ("sensors", 80, 557), ("benchmarks", 80, 593), ("stability", 80, 629)]
 PRO = (990, 30)
 SCREEN = (1280, 800)
 
@@ -291,7 +291,7 @@ def enable_autobench(disk):
         subprocess.run(["sudo", "mount", f"{loop}p1", mnt], check=True)
         for cfg in ("EFI/BOOT/grub.cfg", "EFI/debian/grub.cfg"):
             # Only the default entry (the line ending in "$common").
-            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench|",
+            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench fathom.autostress|",
                             f"{mnt}/{cfg}"], check=True)
         subprocess.run(["grep", "-n", "autobench", f"{mnt}/EFI/BOOT/grub.cfg"])
         subprocess.run(["sudo", "umount", mnt], check=True)
@@ -324,16 +324,49 @@ def bench_pages(qmp):
     time.sleep(2)
     qmp.cmd("screendump", filename=f"{OUT}/bench-page-pro.png", format="png")
     print("[uefi-bench] benchmark page screenshots saved", flush=True)
+    # Stability test page: the one-minute run from fathom.autostress has ended.
+    click(qmp, 80, 629)
+    time.sleep(3)
+    qmp.cmd("screendump", filename=f"{OUT}/stability-page.png", format="png")
+    scroll_main(qmp, 8)
+    time.sleep(1)
+    qmp.cmd("screendump", filename=f"{OUT}/stability-page-2.png", format="png")
 
 
 if snap is not None:
     enable_autobench(uefi_disk)
-    ok &= boot("uefi-bench", uefi_disk, uefi_fw, [s * scale for s in (30, 60, 90)],
+    # Benchmarks (about 30 s), then the one-minute stability test.
+    ok &= boot("uefi-bench", uefi_disk, uefi_fw, [s * scale for s in (30, 60, 90, 120, 150, 180)],
                shutdown=True, extra=hardware, after=bench_pages)
 
     def load_runs(mnt):
         d = f"{mnt}/Fathom/benchmarks"
         return [json.load(open(f"{d}/{f}")) for f in sorted(os.listdir(d)) if f.endswith(".json")]
+
+    def load_stress(mnt):
+        d = f"{mnt}/Fathom/stability"
+        return [json.load(open(f"{d}/{f}")) for f in sorted(os.listdir(d)) if f.endswith(".json")]
+
+    stress = read_data(uefi_disk, load_stress) or []
+    st = stress[-1] if stress else {}
+    if st:
+        with open(f"{OUT}/stability-run.json", "w") as f:
+            json.dump(st, f, indent=2)
+    active = {p["part"]: p for p in st.get("parts", []) if p["active"]}
+    st_checks = {
+        "stability run saved on FATHOM-DATA": len(stress) == 1,
+        "stability test passed": st.get("outcome") == "passed",
+        "no stability errors": st.get("errors") == [],
+        "processor, memory, GPU and drives loaded": set(active) == {"cpu", "memory", "gpu", "drives"},
+        "every part did checked work": bool(active) and all(p["rounds"] > 0 for p in active.values()),
+        "temperature graph recorded": len(st.get("samples", [])) >= 50,
+    }
+    for what, passed in st_checks.items():
+        print(("PASS: " if passed else "FAIL: ") + what)
+        ok &= passed
+    print("stability:", st.get("outcome"), {k: v["detail"] for k, v in active.items()}, st.get("warnings"))
+    if not st_checks["processor, memory, GPU and drives loaded"]:
+        print("parts:", st.get("parts"))
 
     runs = read_data(uefi_disk, load_runs) or []
     run = runs[-1] if runs else {}

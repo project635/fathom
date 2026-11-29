@@ -45,6 +45,8 @@
   --warn: #e8b34a;
   --bad: #ff6b6b;
   --focus: #7fd3ff;
+  /* Second data series in charts (the first is --accent). */
+  --series-2: #6cc4ff;
 }
 
 /* Chart paper */
@@ -62,4 +64,5 @@
   --warn: #8a5a00;
   --bad: #b3261e;
   --focus: #0a66c2;
+  --series-2: #1565a8;
 }
