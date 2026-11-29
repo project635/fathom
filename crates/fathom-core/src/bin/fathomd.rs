@@ -11,7 +11,8 @@
 //! and their results are saved on FATHOM-DATA.
 //!
 //! Boot option `fathom.autobench` runs every benchmark (short tries) once
-//! the boot snapshot is saved; the CI boot test uses it.
+//! the boot snapshot is saved, and `fathom.autostress` then runs a one-minute
+//! stability test of every part; the CI boot test uses both.
 //!
 //!   fathomd [--socket PATH]
 
@@ -23,6 +24,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use fathom_core::bench::job::Jobs;
+use fathom_core::stress::{job::StressJobs, model::StressPart};
 use fathom_core::service::{EnrollReply, OkReply, ServiceError, SOCKET};
 
 /// One full hardware read at a time: SMART and SPD access should not overlap.
@@ -32,6 +34,8 @@ static SAMPLER: Mutex<Option<fathom_core::sensors::Sampler>> = Mutex::new(None);
 
 /// The one benchmark job (started, polled and cancelled by the app).
 static BENCH: LazyLock<Jobs> = LazyLock::new(Jobs::new);
+/// The one stability test (never at the same time as a benchmark).
+static STRESS: LazyLock<StressJobs> = LazyLock::new(StressJobs::new);
 
 const DATA_DIR: &str = "/var/lib/fathom/data";
 
@@ -49,10 +53,20 @@ fn main() {
     std::thread::spawn(|| {
         save_boot_snapshot();
         let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
-        if cmdline.split_whitespace().any(|w| w == "fathom.autobench") {
+        let words: Vec<&str> = cmdline.split_whitespace().collect();
+        if words.contains(&"fathom.autobench") {
             match start_bench(&["all".into()], true) {
                 Ok(()) => eprintln!("fathomd: fathom.autobench: running every benchmark (short tries)"),
                 Err(e) => eprintln!("fathomd: fathom.autobench: {e}"),
+            }
+            while BENCH.status().running {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }
+        if words.contains(&"fathom.autostress") {
+            match start_stress(&StressPart::ALL, 1) {
+                Ok(()) => eprintln!("fathomd: fathom.autostress: one-minute stability test"),
+                Err(e) => eprintln!("fathomd: fathom.autostress: {e}"),
             }
         }
     });
@@ -109,6 +123,29 @@ fn handle(stream: UnixStream) {
             let runs = if data_mounted() { fathom_core::bench::history(Path::new(DATA_DIR)) } else { Vec::new() };
             serde_json::to_string(&runs).unwrap_or_default()
         }
+        "stress-status" => serde_json::to_string(&STRESS.status()).unwrap_or_default(),
+        "stress-stop" => {
+            STRESS.stop();
+            serde_json::to_string(&OkReply { ok: true }).unwrap_or_default()
+        }
+        "stress-last" => {
+            let last = if data_mounted() { fathom_core::stress::history(Path::new(DATA_DIR)).into_iter().next() } else { None };
+            serde_json::to_string(&last).unwrap_or_default()
+        }
+        // "stress-start cpu,memory,gpu,drives 15" (minutes; 0 = until stopped)
+        req if req.starts_with("stress-start ") => {
+            let mut it = req["stress-start ".len()..].split_whitespace();
+            let parts: Vec<StressPart> = it.next().unwrap_or("").split(',').filter_map(StressPart::from_key).collect();
+            let minutes = it.next().and_then(|m| m.parse::<u32>().ok()).filter(|m| *m <= 24 * 60);
+            let reply = match minutes {
+                Some(m) => start_stress(&parts, m),
+                None => Err("invalid test length".into()),
+            };
+            match reply {
+                Ok(()) => serde_json::to_string(&OkReply { ok: true }).unwrap_or_default(),
+                Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
+            }
+        }
         req if req.starts_with("bench-start ") => {
             let filters: Vec<String> = req["bench-start ".len()..].split(',').map(|f| f.trim().to_string()).collect();
             match start_bench(&filters, false) {
@@ -126,9 +163,22 @@ fn handle(stream: UnixStream) {
 /// Start fathom-bench (installed next to fathomd); results are saved on
 /// FATHOM-DATA when it is mounted.
 fn start_bench(filters: &[String], quick: bool) -> Result<(), String> {
+    if STRESS.running() {
+        return Err("The stability test is running. Stop it first.".into());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("fathom-bench");
     let save = data_mounted().then(|| DATA_DIR.into());
     BENCH.start(&exe, filters, quick, save)
+}
+
+/// Start the stability test (fathom-bench --stress) for `minutes` (0 = until stopped).
+fn start_stress(parts: &[StressPart], minutes: u32) -> Result<(), String> {
+    if BENCH.status().running {
+        return Err("A benchmark is running. Wait for it to finish or stop it first.".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("fathom-bench");
+    let save = data_mounted().then(|| DATA_DIR.into());
+    STRESS.start(&exe, parts, minutes, save)
 }
 
 fn data_mounted() -> bool {

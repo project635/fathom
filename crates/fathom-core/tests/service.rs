@@ -112,3 +112,42 @@ fn benchmark_job_over_socket() {
     }
     assert_eq!(request_bench_status(&sock).unwrap().error, None);
 }
+
+#[test]
+fn stability_test_over_socket() {
+    use fathom_core::service::*;
+    use fathom_core::stress::model::{StressOutcome, StressPart};
+    let dir = tempfile::tempdir().unwrap();
+    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let _d = start(&sock);
+
+    assert!(request_stress_start(&sock, &[], 1).is_err(), "needs a part");
+    request_stress_start(&sock, &[StressPart::Cpu], 0).expect("start");
+    assert!(request_stress_start(&sock, &[StressPart::Cpu], 0).unwrap_err().contains("already running"));
+    assert!(request_bench_start(&sock, &["cpu".into()]).unwrap_err().contains("stability test is running"));
+
+    // Live updates arrive while it runs.
+    let t = Instant::now();
+    loop {
+        let s = request_stress_status(&sock).unwrap();
+        if s.run.as_ref().is_some_and(|r| r.parts[0].rounds > 0) {
+            break;
+        }
+        assert!(t.elapsed() < Duration::from_secs(20), "no progress: {s:?}");
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    // Stop is graceful: the run ends as "Stopped", not as a crash.
+    request_stress_stop(&sock).unwrap();
+    let t = Instant::now();
+    let s = loop {
+        let s = request_stress_status(&sock).unwrap();
+        if !s.running {
+            break s;
+        }
+        assert!(t.elapsed() < Duration::from_secs(15), "did not stop");
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    assert_eq!(s.error, None);
+    assert_eq!(s.run.unwrap().outcome, StressOutcome::Stopped);
+    assert!(request_stress_last(&sock).unwrap().is_none(), "nothing saved off the image");
+}

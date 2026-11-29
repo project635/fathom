@@ -16,6 +16,7 @@ pub mod root;
 pub mod sample;
 pub mod sensors;
 pub mod service;
+pub mod stress;
 pub mod smbios;
 pub mod spd;
 pub mod text;

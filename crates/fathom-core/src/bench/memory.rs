@@ -32,6 +32,11 @@ unsafe impl Send for Buf {}
 
 impl Buf {
     pub fn new(bytes: usize) -> Buf {
+        Buf::try_new(bytes).unwrap_or_else(|| panic!("out of memory allocating {bytes} bytes"))
+    }
+
+    /// None when the memory cannot be mapped.
+    pub fn try_new(bytes: usize) -> Option<Buf> {
         let words = (bytes / 64).max(1) * 8; // whole cache lines
         let len = words * 8;
         // SAFETY: anonymous private mapping; checked for MAP_FAILED below.
@@ -39,7 +44,9 @@ impl Buf {
             libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE,
                 libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0)
         };
-        assert!(p != libc::MAP_FAILED, "out of memory allocating {len} bytes");
+        if p == libc::MAP_FAILED {
+            return None;
+        }
         // SAFETY: p/len is the mapping we just made. Hints only; errors ignored.
         unsafe {
             libc::madvise(p, len, libc::MADV_HUGEPAGE);
@@ -47,7 +54,7 @@ impl Buf {
         let mut b = Buf { ptr: p as *mut u64, words };
         // Touch every page so page faults are not timed.
         b.slice_mut().fill(1);
-        b
+        Some(b)
     }
     pub fn slice(&self) -> &[u64] {
         // SAFETY: ptr/words describe our live mapping.

@@ -81,7 +81,7 @@ impl Drop for PerformanceMode {
 }
 
 /// Intel's per-core thermal throttle event counters (absent on AMD).
-fn throttle_events(root: &Root) -> u64 {
+pub fn throttle_events(root: &Root) -> u64 {
     root.list("/sys/devices/system/cpu")
         .iter()
         .filter(|n| n.starts_with("cpu") && n[3..].chars().all(|c| c.is_ascii_digit()))

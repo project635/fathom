@@ -177,6 +177,11 @@ impl Device {
 
     /// A storage buffer in device-local memory.
     fn buffer(&self, bytes: u64) -> Result<(vk::Buffer, vk::DeviceMemory), String> {
+        self.buffer_with(bytes, vk::MemoryPropertyFlags::DEVICE_LOCAL)
+    }
+
+    /// A storage buffer in memory with `want` properties (any memory if none has them).
+    fn buffer_with(&self, bytes: u64, want: vk::MemoryPropertyFlags) -> Result<(vk::Buffer, vk::DeviceMemory), String> {
         let info = vk::BufferCreateInfo::default().size(bytes).usage(vk::BufferUsageFlags::STORAGE_BUFFER);
         // SAFETY: valid create info.
         let buf = unsafe { self.dev.create_buffer(&info, None) }.map_err(|e| e.to_string())?;
@@ -185,9 +190,15 @@ impl Device {
         let mt = (0..self.mem_props.memory_type_count)
             .find(|&i| {
                 req.memory_type_bits & (1 << i) != 0
-                    && self.mem_props.memory_types[i as usize].property_flags.contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
+                    && self.mem_props.memory_types[i as usize].property_flags.contains(want)
             })
-            .or_else(|| (0..self.mem_props.memory_type_count).find(|&i| req.memory_type_bits & (1 << i) != 0))
+            .or_else(|| {
+                // Host access is required for readback; any memory will do otherwise.
+                if want.contains(vk::MemoryPropertyFlags::HOST_VISIBLE) {
+                    return None;
+                }
+                (0..self.mem_props.memory_type_count).find(|&i| req.memory_type_bits & (1 << i) != 0)
+            })
             .ok_or("no memory type for the buffer")?;
         let ainfo = vk::MemoryAllocateInfo::default().allocation_size(req.size).memory_type_index(mt);
         // SAFETY: valid allocation info; bound immediately below.
@@ -332,6 +343,98 @@ impl Device {
     }
 }
 
+/// Continuous GPU load for the stability test: the FP32 shader, with its
+/// output read back after each round and compared with the first round.
+/// Same inputs must give bit-identical outputs; a difference means the GPU
+/// computed something wrong (unstable clocks, overheating, failing memory).
+pub struct Load {
+    // Field order = drop order: GPU objects before the instance.
+    dev: Device,
+    pipe: Option<Pipe>,
+    out: (vk::Buffer, vk::DeviceMemory),
+    ptr: *const u32,
+    words: usize,
+    groups: u32,
+    iters: u32,
+    reference: Option<u64>,
+    _vk: Vk,
+}
+
+// The handles are used from one thread at a time (moved into the worker).
+unsafe impl Send for Load {}
+
+impl Load {
+    /// Prepare GPU `index`; one round is sized to about `round`.
+    pub fn new(index: usize, round: Duration) -> Result<Load, String> {
+        let v = Vk::new()?;
+        // SAFETY: as in list().
+        let pd = *unsafe { v.instance.enumerate_physical_devices() }.map_err(|e| e.to_string())?.get(index).ok_or("GPU not found")?;
+        let dev = Device::new(&v, pd, false)?;
+        let groups = 2048u32;
+        let words = (groups * GROUP) as usize;
+        let flags = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
+        let out = dev.buffer_with(words as u64 * 4, flags)?;
+        // SAFETY: host-visible memory, mapped once for the life of the load.
+        let ptr = unsafe { dev.dev.map_memory(out.1, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty()) }.map_err(|e| e.to_string())? as *const u32;
+        let pipe = dev.pipeline(FP32_SPV, 1)?;
+        dev.bind(&pipe, &[out.0]);
+        let mut load = Load { dev, pipe: Some(pipe), out, ptr, words, groups, iters: 256, reference: None, _vk: v };
+        // Size the loop so a round takes about `round`.
+        let mut t = load.dispatch()?;
+        while t < round / 4 && load.iters < (1 << 22) {
+            load.iters *= 2;
+            t = load.dispatch()?;
+        }
+        Ok(load)
+    }
+
+    fn dispatch(&self) -> Result<Duration, String> {
+        let push = [self.iters.to_le_bytes(), 0.999_f32.to_le_bytes(), 0.001_f32.to_le_bytes()].concat();
+        self.dev.dispatch(self.pipe.as_ref().expect("pipeline lives until drop"), self.groups, 1, &push)
+    }
+
+    /// One round: dispatch, then check the output. Err describes a fault.
+    pub fn round(&mut self) -> Result<(), String> {
+        self.dispatch()?;
+        // SAFETY: the dispatch has finished (fence waited); coherent memory.
+        let data = unsafe { std::slice::from_raw_parts(self.ptr, self.words) };
+        let sum = data.iter().fold(0u64, |a, &w| a.rotate_left(1) ^ w as u64);
+        match self.reference {
+            None => self.reference = Some(sum),
+            Some(r) if r != sum => {
+                let bad = data.iter().filter(|w| !w.is_finite_bits()).count();
+                return Err(format!("the graphics card returned different results for the same work (checksum {sum:016x}, expected {r:016x}; {bad} invalid values)"));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+/// f32 bit patterns that are NaN or infinite (for the error message).
+trait FiniteBits {
+    fn is_finite_bits(&self) -> bool;
+}
+impl FiniteBits for u32 {
+    fn is_finite_bits(&self) -> bool {
+        f32::from_bits(*self).is_finite()
+    }
+}
+
+impl Drop for Load {
+    fn drop(&mut self) {
+        // SAFETY: idle device (every dispatch waits); unmap before freeing.
+        unsafe {
+            let _ = self.dev.dev.device_wait_idle();
+            self.dev.dev.unmap_memory(self.out.1);
+        }
+        if let Some(p) = self.pipe.take() {
+            p.destroy(&self.dev.dev);
+        }
+        self.dev.free(self.out.0, self.out.1);
+    }
+}
+
 impl Drop for Device {
     fn drop(&mut self) {
         // SAFETY: all work finished; children destroyed before the device.
@@ -373,6 +476,15 @@ mod tests {
         assert_eq!(slug("NVIDIA GeForce RTX 4070"), "nvidia-geforce-rtx-4070");
         assert_eq!(slug("llvmpipe (LLVM 19.1.7, 256 bits)"), "llvmpipe-llvm-19-1-7-256-bits");
         assert!(slug("AMD Radeon RX 7900 XTX (RADV NAVI31) with a very long name").len() <= 32);
+    }
+
+    #[test]
+    fn load_rounds_agree() {
+        let Some(g) = list().into_iter().next() else { return };
+        let mut l = Load::new(g.index, Duration::from_millis(40)).unwrap();
+        for _ in 0..3 {
+            l.round().unwrap();
+        }
     }
 
     /// Runs where a Vulkan driver exists (Mesa's software renderer is enough).

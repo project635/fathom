@@ -2,7 +2,8 @@
 //!
 //! Protocol: connect to the Unix socket, send one line, read one JSON
 //! document, done. Requests: `ping`, `snapshot`, `sensors`, `enroll-key`,
-//! `bench-start <tests>`, `bench-status`, `bench-cancel`, `bench-history`.
+//! `bench-start <tests>`, `bench-status`, `bench-cancel`, `bench-history`,
+//! `stress-start <parts> <minutes>`, `stress-status`, `stress-stop`, `stress-last`.
 //! `enroll-key` is the only request that changes anything outside
 //! FATHOM-DATA: it queues the Fathom driver key for the person to confirm on
 //! the next restart. Benchmarks only read drives and save results on
@@ -13,6 +14,7 @@ use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 use crate::bench::model::{BenchRun, BenchStatus};
+use crate::stress::model::{StressPart, StressRun, StressStatus};
 use crate::model::{KeyState, SensorFrame, Snapshot};
 
 pub const SOCKET: &str = "/run/fathom/fathomd.sock";
@@ -88,6 +90,26 @@ pub fn request_bench_cancel(socket: &str) -> Result<(), String> {
 /// Every run saved on FATHOM-DATA, newest first.
 pub fn request_bench_history(socket: &str) -> Result<Vec<BenchRun>, String> {
     request(socket, "bench-history", Duration::from_secs(10))
+}
+
+/// Start the stability test: parts ("cpu", "memory", "gpu", "drives") for
+/// `minutes` (0 = until stopped).
+pub fn request_stress_start(socket: &str, parts: &[StressPart], minutes: u32) -> Result<(), String> {
+    let keys: Vec<&str> = parts.iter().map(|p| p.key()).collect();
+    request::<OkReply>(socket, &format!("stress-start {} {minutes}", keys.join(",")), Duration::from_secs(30)).map(|_| ())
+}
+
+pub fn request_stress_status(socket: &str) -> Result<StressStatus, String> {
+    request(socket, "stress-status", Duration::from_secs(3))
+}
+
+pub fn request_stress_stop(socket: &str) -> Result<(), String> {
+    request::<OkReply>(socket, "stress-stop", Duration::from_secs(3)).map(|_| ())
+}
+
+/// The newest saved stability run, if any.
+pub fn request_stress_last(socket: &str) -> Result<Option<StressRun>, String> {
+    request(socket, "stress-last", Duration::from_secs(10))
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

@@ -79,8 +79,8 @@ impl Work {
     fn step(&mut self) -> f64 {
         match self.kernel {
             Kernel::Queens => queens(11) as f64,
-            Kernel::Fp32 => mandel_f32() as f64,
-            Kernel::Fp64 => mandel_f64() as f64,
+            Kernel::Fp32 => mandel_f32().0 as f64,
+            Kernel::Fp64 => mandel_f64().0 as f64,
             Kernel::Aes => {
                 use aes::cipher::{KeyIvInit, StreamCipher};
                 let mut c = ctr::Ctr128BE::<aes::Aes256>::new(&[7u8; 32].into(), &[3u8; 16].into());
@@ -145,7 +145,7 @@ pub fn queens(n: u32) -> u64 {
 }
 
 /// Bitmask backtracking search: (positions examined, solutions).
-fn queens_count(n: u32) -> (u64, u64) {
+pub fn queens_count(n: u32) -> (u64, u64) {
     fn go(all: u32, cols: u32, d1: u32, d2: u32, nodes: &mut u64, sols: &mut u64) {
         if cols == all {
             *sols += 1;
@@ -177,12 +177,14 @@ macro_rules! mandel {
         /// Mandelbrot over a 128×128 grid, a row block of pixels at a time
         /// with branch-free lanes. The block is four 512-bit vectors wide, so
         /// four independent chains hide FMA latency (one vector alone was
-        /// latency-bound). Returns lane-iterations executed (each is
-        /// FLOPS_PER_ITER).
+        /// latency-bound). Returns (lane-iterations executed, each
+        /// FLOPS_PER_ITER; checksum of every final z), the checksum being
+        /// what the stability test compares between cores and rounds.
         #[inline(always)]
-        fn $body() -> u64 {
+        fn $body() -> (u64, u64) {
             const LANES: usize = $lanes;
             let mut iters = 0u64;
+            let mut chk = 0u64;
             for y in 0..SIDE {
                 let ci = black_box(-1.2 + 2.4 * y as $t / SIDE as $t);
                 for x0 in (0..SIDE).step_by(LANES) {
@@ -208,18 +210,20 @@ macro_rules! mandel {
                             break;
                         }
                     }
-                    black_box(&zr);
+                    for l in 0..LANES {
+                        chk = chk.rotate_left(5) ^ (zr[l].to_bits() as u64) ^ ((zi[l].to_bits() as u64) << 1);
+                    }
                 }
             }
-            iters
+            (iters, chk)
         }
-        fn $name() -> u64 {
+        pub fn $name() -> (u64, u64) {
             #[cfg(target_arch = "x86_64")]
             {
                 #[target_feature(enable = "avx512f")]
-                unsafe fn v512() -> u64 { $body() }
+                unsafe fn v512() -> (u64, u64) { $body() }
                 #[target_feature(enable = "avx2,fma")]
-                unsafe fn v256() -> u64 { $body() }
+                unsafe fn v256() -> (u64, u64) { $body() }
                 if std::arch::is_x86_feature_detected!("avx512f") {
                     // SAFETY: feature checked at runtime.
                     return unsafe { v512() };
@@ -239,7 +243,7 @@ mandel!(mandel_f64, mandel_f64_body, f64, 32);
 // --- Data -------------------------------------------------------------------
 
 /// Deterministic text-like bytes: words from a small vocabulary with digits.
-fn sample_text(len: usize) -> Vec<u8> {
+pub fn sample_text(len: usize) -> Vec<u8> {
     const WORDS: [&str; 16] = ["memory", "cache", "drive", "sensor", "fathom", "the", "and", "of", "error", "voltage",
         "fan", "core", "thread", "speed", "board", "report"];
     let mut out = Vec::with_capacity(len + 16);
