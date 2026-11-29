@@ -67,6 +67,17 @@
     ["rand1", "Random 4K read, one at a time"],
     ["write", "Write (FATHOM-DATA)"],
   ];
+  // GPUs that have results, keyed by the id slug (from the Vulkan name).
+  const gpus = $derived.by(() => {
+    const out = new Map<string, string>();
+    for (const [id, l] of latest) if (id.startsWith("gpu.")) out.set(id.split(".")[1], l.result.subject ?? id.split(".")[1]);
+    return [...out.entries()];
+  });
+  const GPU_TESTS = [
+    ["fp32", "Compute, single precision", "GFLOPS"],
+    ["fp64", "Compute, double precision", "GFLOPS"],
+    ["mem", "Video memory copy", "GB/s"],
+  ];
   const skipped = $derived(status?.run?.skipped ?? []);
 
   const pct = $derived(status && status.total ? Math.round((status.done / status.total) * 100) : 0);
@@ -79,7 +90,7 @@
 
 <PageHead
   title="Benchmarks"
-  sub="How fast this PC's memory, processor and drives are. Scores compare between Fathom runs and PCs, not with other benchmark programs."
+  sub="How fast this PC's memory, processor, drives and graphics card are. Scores compare between Fathom runs and PCs, not with other benchmark programs."
 />
 
 <div class="runbar" class:active={running}>
@@ -241,8 +252,39 @@
     {/each}
   </Section>
 
+  <Section title="Graphics" meta="The graphics card's compute speed and video memory, measured through Vulkan.">
+    <div class="group-run">
+      <button class="link" onclick={() => run(["gpu"])} disabled={running}>Run graphics tests</button>
+    </div>
+    {#each gpus as [slug, label] (slug)}
+      <h3 class="drive">
+        {label}
+        <button class="link" onclick={() => run([`gpu.${slug}`])} disabled={running} aria-label={`Run tests for ${label}`}>Run</button>
+      </h3>
+      <table class="data-table bench">
+        <thead>
+          <tr><th scope="col">Test</th><th scope="col" class="num">Result</th><th scope="col">Compared with</th><th scope="col"><span class="visually-hidden">Run</span></th></tr>
+        </thead>
+        <tbody>
+          {#each GPU_TESTS as [k, name, unit] (k)}
+            {@const l = latest.get(`gpu.${slug}.${k}`)}
+            <tr>
+              <th scope="row">{name}</th>
+              <td class="num">{@render score(l, unit)}</td>
+              <td class="ctx">{@render context(l)}</td>
+              <td><button class="link" onclick={() => run([`gpu.${slug}.${k}`])} disabled={running} aria-label={`Run ${name} on ${label}`}>Run</button></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {:else}
+      <p class="dim">Not measured yet. Run the graphics tests to measure this PC's graphics card.</p>
+    {/each}
+  </Section>
+
   <p class="dim small foot">
-    Higher is better, except latency (lower is better). Each score is the best of three tries. Every run is saved on the
+    Higher is better, except latency (lower is better). Memory, cache and processor scores are the best of three tries;
+    drive and graphics tests run once, for longer. Every run is saved on the
     stick's FATHOM-DATA drive{app.mode === "easy" ? "; switch to Pro to rank it against other PCs" : ""}.
   </p>
 {/if}

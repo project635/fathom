@@ -1,0 +1,20 @@
+#version 450
+// FP64 throughput, same shape as fp32.comp with double precision.
+// Most consumer GPUs run FP64 at 1/16 to 1/64 of their FP32 rate.
+#extension GL_ARB_gpu_shader_fp64 : require
+layout(local_size_x = 256) in;
+layout(std430, binding = 0) writeonly buffer Out { double data[]; };
+layout(push_constant) uniform P { uint iters; float a; float b; } pc;
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    dvec4 a = dvec4(pc.a), b = dvec4(pc.b);
+    dvec4 x0 = dvec4(double(id) * 1e-7), x1 = x0 + 0.1, x2 = x0 + 0.2, x3 = x0 + 0.3;
+    dvec4 x4 = x0 + 0.4, x5 = x0 + 0.5, x6 = x0 + 0.6, x7 = x0 + 0.7;
+    for (uint i = 0; i < pc.iters; i++) {
+        x0 = fma(x0, a, b); x1 = fma(x1, a, b); x2 = fma(x2, a, b); x3 = fma(x3, a, b);
+        x4 = fma(x4, a, b); x5 = fma(x5, a, b); x6 = fma(x6, a, b); x7 = fma(x7, a, b);
+    }
+    dvec4 s = x0 + x1 + x2 + x3 + x4 + x5 + x6 + x7;
+    data[id] = s.x + s.y + s.z + s.w;
+}

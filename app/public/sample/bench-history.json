@@ -474,6 +474,42 @@
         "theoretical_note": null,
         "subject": "SanDisk Ultra Fit (sdb)",
         "spread_pct": null
+      },
+      {
+        "id": "gpu.nvidia-geforce-rtx-4070.fp32",
+        "group": "gpu",
+        "name": "Compute, single precision",
+        "unit": "GFLOPS",
+        "value": 24600.0,
+        "higher_is_better": true,
+        "theoretical": null,
+        "theoretical_note": null,
+        "subject": "NVIDIA GeForce RTX 4070",
+        "spread_pct": null
+      },
+      {
+        "id": "gpu.nvidia-geforce-rtx-4070.fp64",
+        "group": "gpu",
+        "name": "Compute, double precision",
+        "unit": "GFLOPS",
+        "value": 402.0,
+        "higher_is_better": true,
+        "theoretical": null,
+        "theoretical_note": null,
+        "subject": "NVIDIA GeForce RTX 4070",
+        "spread_pct": null
+      },
+      {
+        "id": "gpu.nvidia-geforce-rtx-4070.mem",
+        "group": "gpu",
+        "name": "Video memory copy",
+        "unit": "GB/s",
+        "value": 431.0,
+        "higher_is_better": true,
+        "theoretical": null,
+        "theoretical_note": null,
+        "subject": "NVIDIA GeForce RTX 4070",
+        "spread_pct": null
       }
     ],
     "skipped": []
@@ -952,6 +988,42 @@
         "theoretical": null,
         "theoretical_note": null,
         "subject": "SanDisk Ultra Fit (sdb)",
+        "spread_pct": null
+      },
+      {
+        "id": "gpu.nvidia-geforce-rtx-4070.fp32",
+        "group": "gpu",
+        "name": "Compute, single precision",
+        "unit": "GFLOPS",
+        "value": 24354.0,
+        "higher_is_better": true,
+        "theoretical": null,
+        "theoretical_note": null,
+        "subject": "NVIDIA GeForce RTX 4070",
+        "spread_pct": null
+      },
+      {
+        "id": "gpu.nvidia-geforce-rtx-4070.fp64",
+        "group": "gpu",
+        "name": "Compute, double precision",
+        "unit": "GFLOPS",
+        "value": 397.98,
+        "higher_is_better": true,
+        "theoretical": null,
+        "theoretical_note": null,
+        "subject": "NVIDIA GeForce RTX 4070",
+        "spread_pct": null
+      },
+      {
+        "id": "gpu.nvidia-geforce-rtx-4070.mem",
+        "group": "gpu",
+        "name": "Video memory copy",
+        "unit": "GB/s",
+        "value": 426.69,
+        "higher_is_better": true,
+        "theoretical": null,
+        "theoretical_note": null,
+        "subject": "NVIDIA GeForce RTX 4070",
         "spread_pct": null
       }
     ],

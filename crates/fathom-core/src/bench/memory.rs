@@ -75,8 +75,8 @@ impl Drop for Buf {
 #[inline(always)]
 fn sum_body(s: &[u64]) -> u64 {
     let mut acc = [0u64; 8];
-    let chunks = s.chunks_exact(8);
-    let tail = chunks.remainder().iter().fold(0u64, |a, b| a.wrapping_add(*b));
+    let (chunks, rest) = s.as_chunks::<8>();
+    let tail = rest.iter().fold(0u64, |a, b| a.wrapping_add(*b));
     for c in chunks {
         for i in 0..8 {
             acc[i] = acc[i].wrapping_add(c[i]);

@@ -561,8 +561,27 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
             })
             .collect()
     };
+    // The sample desktop's graphics card (Vulkan compute).
+    let gpu = |scale: f64| -> Vec<BenchResult> {
+        [("fp32", "Compute, single precision", "GFLOPS", 24_600.0), ("fp64", "Compute, double precision", "GFLOPS", 402.0), ("mem", "Video memory copy", "GB/s", 431.0)]
+            .iter()
+            .map(|&(k, name, unit, v)| BenchResult {
+                id: format!("gpu.nvidia-geforce-rtx-4070.{k}"),
+                group: BenchGroup::Gpu,
+                name: name.into(),
+                unit: unit.into(),
+                value: (v * scale * 100.0).round() / 100.0,
+                higher_is_better: true,
+                theoretical: None,
+                theoretical_note: None,
+                subject: Some("NVIDIA GeForce RTX 4070".into()),
+                spread_pct: None,
+            })
+            .collect()
+    };
     let with_drives = |mut run: BenchRun, scale: f64| {
         run.results.extend(drives(scale));
+        run.results.extend(gpu(scale));
         run
     };
     vec![

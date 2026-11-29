@@ -9,6 +9,7 @@
 #   GSP firmware + kernel support   needed by the open kernel modules
 #   NVML                            temperatures, clocks and power (nvidia-smi)
 #   EGL / GBM / GLES                hardware rendering for the cage kiosk
+#   Vulkan ICD + SPIR-V compiler    the GPU compute benchmark
 set -euo pipefail
 ROOT=${1:?usage: install-drivers.sh <root> <drivers.tar>}
 TAR=${2:?drivers tar}
@@ -27,8 +28,14 @@ tar -C "$ROOT" --no-same-owner --keep-directory-symlink --no-overwrite-dir -xf "
 
 chroot "$ROOT" apt-get update -qq
 pkgs=()
+# NVIDIA's Vulkan driver: package names differ between repository layouts,
+# so take whichever of the known names this repository offers.
+all_names=$(chroot "$ROOT" apt-cache pkgnames)
+vulkan=$(grep -xE 'nvidia-vulkan-icd|libnvidia-glvkspirv|libglx-nvidia0|libnvidia-vulkan1?' <<<"$all_names" | tr '\n' ' ' || true)
+echo "NVIDIA Vulkan packages offered: ${vulkan:-none}"
+# shellcheck disable=SC2086  # word-splitting the list is intended
 for p in nvidia-kernel-support nvidia-modprobe firmware-nvidia-gsp libnvidia-ml1 \
-         libegl-nvidia0 nvidia-egl-icd libnvidia-egl-gbm1 libnvidia-egl-wayland21 libgles-nvidia2; do
+         libegl-nvidia0 nvidia-egl-icd libnvidia-egl-gbm1 libnvidia-egl-wayland21 libgles-nvidia2 $vulkan; do
   # Pin NVIDIA's own packages to the module version; the EGL platform
   # libraries (gbm, wayland) are versioned separately.
   # Capture first: `| grep -q` under pipefail fails when apt-cache gets SIGPIPE.
@@ -43,3 +50,5 @@ echo "Installing NVIDIA userspace: ${pkgs[*]}"
 chroot "$ROOT" env DEBIAN_FRONTEND=noninteractive \
   apt-get install -y --no-install-recommends "${pkgs[@]}"
 chroot "$ROOT" depmod "$FATHOM_KVER"
+echo "Vulkan drivers in the image:"
+grep -l . "$ROOT"/usr/share/vulkan/icd.d/*.json "$ROOT"/etc/vulkan/icd.d/*.json 2>/dev/null | sed 's|^|  |' || true

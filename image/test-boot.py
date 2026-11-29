@@ -346,7 +346,7 @@ if snap is not None:
     nvme = next((d["name"] for d in snap["storage"] if d["interface"] == "NVMe"), "?")
     checks = {
         "benchmark run saved on FATHOM-DATA": len(runs) == 1,
-        "memory, cache, processor and drive results": {"memory", "cache", "cpu", "drive"} <= groups,
+        "memory, cache, processor, drive and GPU results": {"memory", "cache", "cpu", "drive", "gpu"} <= groups,
         "every result is a positive number": bool(res) and all(r["value"] > 0 for r in res.values()),
         "NVMe drive read": f"drive.{nvme}.seq" in res and f"drive.{nvme}.rand32" in res,
         "stick write test on FATHOM-DATA": f"drive.{stick}.write" in res,

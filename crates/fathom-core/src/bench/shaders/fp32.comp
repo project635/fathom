@@ -1,0 +1,21 @@
+#version 450
+// FP32 throughput: 8 independent vec4 FMA chains per invocation, so the GPU
+// is limited by arithmetic, not by latency or memory.
+// FLOPs per invocation = iters * 8 chains * 4 lanes * 2 (multiply + add).
+layout(local_size_x = 256) in;
+layout(std430, binding = 0) writeonly buffer Out { float data[]; };
+layout(push_constant) uniform P { uint iters; float a; float b; } pc;
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    vec4 x0 = vec4(float(id) * 1e-7), x1 = x0 + 0.1, x2 = x0 + 0.2, x3 = x0 + 0.3;
+    vec4 x4 = x0 + 0.4, x5 = x0 + 0.5, x6 = x0 + 0.6, x7 = x0 + 0.7;
+    for (uint i = 0; i < pc.iters; i++) {
+        x0 = fma(x0, vec4(pc.a), vec4(pc.b)); x1 = fma(x1, vec4(pc.a), vec4(pc.b));
+        x2 = fma(x2, vec4(pc.a), vec4(pc.b)); x3 = fma(x3, vec4(pc.a), vec4(pc.b));
+        x4 = fma(x4, vec4(pc.a), vec4(pc.b)); x5 = fma(x5, vec4(pc.a), vec4(pc.b));
+        x6 = fma(x6, vec4(pc.a), vec4(pc.b)); x7 = fma(x7, vec4(pc.a), vec4(pc.b));
+    }
+    vec4 s = x0 + x1 + x2 + x3 + x4 + x5 + x6 + x7;
+    data[id] = s.x + s.y + s.z + s.w; // keep the work alive
+}

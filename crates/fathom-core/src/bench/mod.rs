@@ -1,4 +1,4 @@
-//! Benchmarks: memory, cache, processor and drives (GPU follows). `run()` measures the selected tests, best of three tries,
+//! Benchmarks: memory, cache, processor, drives and GPU compute. `run()` measures the selected tests, best of three tries,
 //! with the CPU in maximum-performance mode, and reports each result through
 //! a callback as it lands. Runs are saved as JSON on FATHOM-DATA.
 //!
@@ -7,6 +7,7 @@
 
 pub mod cpu;
 pub mod disk;
+pub mod gpu;
 pub mod job;
 pub mod memory;
 pub mod model;
@@ -42,7 +43,8 @@ impl Options {
 
 /// A filter must be short, plain ids: "all", "memory", "cpu.aes", "drive:nvme0n1".
 pub fn valid_filter(f: &str) -> bool {
-    !f.is_empty() && f.len() <= 40 && f.chars().all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
+    // fathomd reads at most 64 bytes per request ("bench-start " + filters).
+    !f.is_empty() && f.len() <= 50 && f.chars().all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +57,8 @@ enum Kind {
     /// Index into Ctx::drives.
     DriveRead(usize, disk::Pattern),
     DriveWrite,
+    /// Index into Ctx::gpus.
+    Gpu(usize, gpu::Test),
 }
 
 struct Test {
@@ -76,6 +80,7 @@ struct Ctx {
     available: u64,
     drives: Vec<crate::model::DriveInfo>,
     data_dir: Option<PathBuf>,
+    gpus: Vec<gpu::Gpu>,
 }
 
 impl Ctx {
@@ -92,6 +97,7 @@ impl Ctx {
             Vec::new()
         };
         Ctx {
+            gpus: if o.wants_group("gpu") { gpu::list() } else { Vec::new() },
             drives,
             data_dir: o.data_dir.clone(),
             cores: sys::one_per_core(root, &cpus),
@@ -162,6 +168,22 @@ fn plan(ctx: &Ctx, o: &Options) -> (Vec<Test>, Vec<String>) {
             add(format!("drive.{}.write", d.name), BenchGroup::Drive, "Write (FATHOM-DATA)".into(), "MB/s", true, Kind::DriveWrite, &subject);
         }
     }
+    if o.wants_group("gpu") && ctx.gpus.is_empty() {
+        skipped.push("Graphics: no Vulkan driver is available, so the GPU could not be tested.".into());
+    }
+    for (i, g) in ctx.gpus.iter().enumerate() {
+        subject = Some(if g.software { format!("{} (software renderer, no GPU driver)", g.name) } else { g.name.clone() });
+        for test in gpu::Test::ALL {
+            let id = format!("gpu.{}.{}", g.slug, test.key());
+            if test == gpu::Test::Fp64 && !g.fp64 {
+                if o.wants(&id) {
+                    skipped.push(format!("{}: double precision is not supported by its driver.", g.name));
+                }
+                continue;
+            }
+            add(id, BenchGroup::Gpu, test.name().into(), test.unit(), true, Kind::Gpu(i, test), &subject);
+        }
+    }
     (t, skipped)
 }
 
@@ -214,6 +236,10 @@ fn measure(ctx: &Ctx, kind: Kind, quick: bool) -> Result<f64, String> {
             let (max, dur) = if quick { (16 << 20, 500) } else { (256 << 20, 4000) };
             return disk::write(dir, max, Duration::from_millis(dur)).map_err(|e| e.to_string());
         }
+        Kind::Gpu(i, test) => {
+            let dur = Duration::from_millis(if quick { 200 } else { 1500 });
+            return gpu::run(ctx.gpus[i].index, test, dur);
+        }
         Kind::Cpu(k, all) => {
             let one = [ctx.cores[0]];
             cpu::run(k, if all { &ctx.cpus } else { &one }, Duration::from_millis(if quick { 200 } else { 900 }))
@@ -244,7 +270,8 @@ pub fn run(o: &Options, mut on_event: impl FnMut(BenchEvent)) -> BenchRun {
         on_event(BenchEvent::Test { name: format!("{}: {}", group_name(t.group), t.name), done: i as u32 });
         // Drive tests run once, for longer: the drive's own cache makes
         // repeats unrepresentative, and three tries would triple the time.
-        let n = if matches!(t.kind, Kind::DriveRead(..) | Kind::DriveWrite) { 1 } else { tries };
+        // GPU tests calibrate their own length; one long try is steadier.
+        let n = if matches!(t.kind, Kind::DriveRead(..) | Kind::DriveWrite | Kind::Gpu(..)) { 1 } else { tries };
         let vals = match (0..n).map(|_| measure(&ctx, t.kind, o.quick)).collect::<Result<Vec<f64>, String>>() {
             Ok(v) => v,
             Err(e) => {
