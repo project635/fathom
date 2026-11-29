@@ -530,9 +530,11 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
     };
     let ddr5 = Some((76.8, "dual-channel memory at 4800 MT/s × 8 bytes = 76.8 GB/s"));
     // The sample desktop's drives: NVMe, a hard disk and the Fathom stick.
+    // (device, subject, test, name, MB/s, link limit and note)
+    type DriveRow = (&'static str, &'static str, &'static str, &'static str, f64, Option<(f64, &'static str)>);
     let drives = |scale: f64| -> Vec<BenchResult> {
         #[rustfmt::skip]
-        let rows: [(&str, &str, &str, &str, f64, Option<(f64, &str)>); 10] = [
+        let rows: [DriveRow; 10] = [
             ("nvme0n1", "Samsung SSD 990 PRO 2TB (nvme0n1)", "seq", "Sequential read", 7050.0, Some((7877.0, "PCIe 4.0 ×4 connection: up to 7877 MB/s"))),
             ("nvme0n1", "Samsung SSD 990 PRO 2TB (nvme0n1)", "rand32", "Random 4K read, 32 at once", 1850.0, None),
             ("nvme0n1", "Samsung SSD 990 PRO 2TB (nvme0n1)", "rand1", "Random 4K read, one at a time", 78.4, None),
