@@ -7,12 +7,14 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: Phase 2 (live sensors and insights).** The image boots into the app and
-> reads the processor, board and firmware, memory modules with XMP/EXPO profiles,
-> graphics, displays, drives with SMART health, network adapters, every PCI and USB
-> device, and batteries. Sensors update every second with graphs, and the Insights
-> page lists everything worth acting on. NVIDIA's own driver and newer motherboard
-> sensor drivers are included. Pages still to come are marked "P3" to "P5" in the app.
+> **Status: Phase 3 (benchmarks).** The image boots into the app and reads the
+> processor, board and firmware, memory modules with XMP/EXPO profiles, graphics,
+> displays, drives with SMART health, network adapters, every PCI and USB device,
+> and batteries. Sensors update every second with graphs, the Insights page lists
+> everything worth acting on, and the Benchmarks page measures memory, cache,
+> processor, drives and the graphics card. NVIDIA's own driver and newer
+> motherboard sensor drivers are included. Pages still to come are marked "P4" and
+> "P5" in the app.
 
 ## Using it
 
@@ -90,6 +92,34 @@ since Fathom started.
 Easy mode explains each value; Pro mode shows every field, timing tables, IDs and
 the read notes (what could not be read on this machine, and why).
 
+### Benchmarks
+
+**Run all benchmarks** takes about two minutes; each group, drive, graphics card
+and single test also has its own **Run** button. Leave the PC alone while it runs.
+
+| Group | Tests |
+|---|---|
+| Memory | Read, write and copy speed (GB/s), latency (ns) |
+| Cache | The same for L1, L2 and L3 (all cores together) |
+| Processor | Integer (Queens), floating point (single and double precision), AES-256, SHA-256, compression; one core and all cores |
+| Drives | Sequential read, random 4K read 32 at once and one at a time (MB/s); write speed on the stick's FATHOM-DATA only |
+| Graphics | Compute speed (single and double precision, GFLOPS) and video memory copy (GB/s), through Vulkan |
+
+- **Context:** each score is shown against what the hardware allows where that can
+  be worked out (memory: channels × speed × 8 bytes; drives: the PCIe or SATA link)
+  and against this PC's previous run.
+- **Safe for drives:** drives are only read (opened read-only), never written.
+  Drives that already report failing health are skipped, so a dying drive is not
+  pushed harder.
+- **Fair numbers:** Fathom sets the processor to maximum performance for the run and
+  back afterwards, warms it up first, and takes the best of three tries (drive and
+  graphics tests run once, for longer). It notes when the processor throttled from
+  heat or the PC was on battery.
+- **History:** every run is saved on FATHOM-DATA (`Fathom/benchmarks/`). In Pro mode,
+  **Compare PCs** ranks every PC tested with the same stick, test by test.
+- Scores compare between Fathom runs and PCs, not with AIDA64 or other programs
+  (different test code).
+
 ## Roadmap
 
 | Phase | Delivers |
@@ -97,7 +127,7 @@ the read notes (what could not be read on this machine, and why).
 | 0 | Image, kiosk, CI, boot test; processor, board, firmware, memory totals ✔ |
 | 1 | Privileged reader; memory modules (SPD, XMP/EXPO), GPU, storage and SMART, displays (EDID), network, PCI/USB devices, battery ✔ |
 | 2 | Live sensors with graphs; insights engine; signed NVIDIA and sensor drivers ✔ |
-| 3 | Benchmarks: memory and cache, CPU integer/float/crypto, GPU (Vulkan), disk; saved history |
+| 3 | Benchmarks: memory and cache, CPU integer/float/crypto, GPU (Vulkan), drives; saved history and PC ranking ✔ |
 | 4 | Stability test with temperature cut-offs and result verification |
 | 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 |
 
@@ -105,7 +135,8 @@ the read notes (what could not be read on this machine, and why).
 
 ```
 crates/fathom-core   Rust hardware engine (reads /proc, /sys, SMBIOS, SPD, EDID, SMART),
-                     fathom-probe CLI and fathomd (privileged reader service)
+                     benchmarks, fathom-probe CLI, fathomd (privileged service) and
+                     fathom-bench (benchmark runner)
 app/                 Tauri 2 shell + Svelte 5 UI
 image/               Debian 13 live image recipe, boot menus, first-boot services
 .github/workflows    CI: tests, .deb, signed drivers, image, QEMU boot test, release
@@ -119,8 +150,13 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   (SMBIOS tables, SPD chips, SMART, serial numbers, the kernel log) and answers the
   app over a socket only the kiosk user can open. Without it the app still works,
   with "Limited" access shown in the status bar. It writes in exactly two places:
-  one snapshot per boot on FATHOM-DATA, and the driver key request (`mokutil
-  --import`), which does nothing until a person confirms it on the blue screen.
+  FATHOM-DATA (one snapshot per boot, and benchmark runs), and the driver key
+  request (`mokutil --import`), which does nothing until a person confirms it on
+  the blue screen.
+- **Benchmarks:** `fathomd` starts `fathom-bench` as a separate process, so the
+  measurements stay out of the app and Stop is a clean kill. Memory reads use
+  explicit AVX2/AVX-512 loads; GPU tests are Vulkan compute shaders
+  (`crates/fathom-core/src/bench/shaders/`), on any vendor's driver.
 - **Signed drivers:** the CI job `drivers` builds NVIDIA's open kernel modules
   (from NVIDIA's Debian 13 repository), `it87` and `nct6687` for the image's kernel
   in a throwaway container, and signs them with the Fathom key. The image receives
@@ -132,7 +168,10 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   emulated NVMe drive, SATA disk and Ethernet card) and again with legacy BIOS. It
   clicks through every page, saves screenshots to the `boot-screenshots` branch,
   checks that FATHOM-DATA was created, and verifies the hardware snapshot the image
-  saved there.
+  saved there. A third boot adds `fathom.autobench`, so the image runs every
+  benchmark by itself, and checks the saved run. The core job also compares
+  Fathom's memory speed with an independent STREAM-style reference on the same
+  machine and fails the build if Fathom reads more than 15% lower.
 
 ## Development
 

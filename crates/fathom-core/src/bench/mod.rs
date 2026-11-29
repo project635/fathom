@@ -422,7 +422,7 @@ pub fn machine_key(ident: &str, cpu: &str) -> String {
 }
 
 /// The key for this PC from its SMBIOS identity (UUID, else a serial, else
-/// the board and memory size). The snapshot carries the same key so the UI
+/// the product, board and memory modules). The snapshot carries the same key so the UI
 /// can find this PC's earlier runs.
 pub fn pc_key(sys: &crate::model::SystemInfo, cpu: &CpuInfo, memory: &MemorySummary) -> String {
     let ident = [sys.uuid.as_deref(), sys.board_serial.as_deref(), sys.serial.as_deref()]
@@ -430,7 +430,17 @@ pub fn pc_key(sys: &crate::model::SystemInfo, cpu: &CpuInfo, memory: &MemorySumm
         .flatten()
         .next()
         .map(str::to_string)
-        .unwrap_or_else(|| format!("{:?}{:?}{:?}", sys.board_vendor, sys.board_name, memory.total_bytes));
+        .unwrap_or_else(|| {
+            // No serials (virtual machines, some white-box boards): use what
+            // stays the same between boots. Not MemTotal, which the kernel
+            // can report a little differently from one boot to the next.
+            let modules: Vec<String> = memory
+                .modules
+                .iter()
+                .map(|m| format!("{}:{}", m.size_bytes.unwrap_or(0), m.serial.as_deref().unwrap_or("")))
+                .collect();
+            format!("{:?}|{:?}|{:?}|{:?}|{}", sys.manufacturer, sys.product, sys.board_vendor, sys.board_name, modules.join(","))
+        });
     machine_key(&ident, cpu.brand.as_deref().unwrap_or(""))
 }
 
@@ -551,6 +561,22 @@ mod tests {
             ..Default::default()
         };
         assert!(memory_theoretical(&m).is_none());
+    }
+
+    #[test]
+    fn pc_key_is_stable_without_serials() {
+        use crate::model::{MemoryModule, SystemInfo};
+        let sys = SystemInfo { manufacturer: Some("QEMU".into()), product: Some("Standard PC".into()), ..Default::default() };
+        let cpu = CpuInfo { brand: Some("Xeon".into()), ..Default::default() };
+        let mem = |total| MemorySummary {
+            total_bytes: Some(total),
+            modules: vec![MemoryModule { size_bytes: Some(4 << 30), ..Default::default() }],
+            ..Default::default()
+        };
+        // MemTotal moves a little between boots; the key must not.
+        assert_eq!(pc_key(&sys, &cpu, &mem(4_065_603_584)), pc_key(&sys, &cpu, &mem(4_065_607_680)));
+        let other = SystemInfo { uuid: Some("abc".into()), ..sys.clone() };
+        assert_ne!(pc_key(&sys, &cpu, &mem(1)), pc_key(&other, &cpu, &mem(1)));
     }
 
     #[test]

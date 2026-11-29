@@ -130,6 +130,10 @@
   main {
     flex: 1;
     overflow-y: auto;
+    /* Contain absolutely positioned children (e.g. .visually-hidden table
+       headers): without it they sit relative to the page and make the whole
+       window scroll, dragging the sidebar and status strip with it. */
+    position: relative;
     padding: var(--space-5) var(--space-7) var(--space-7);
   }
   .state {
