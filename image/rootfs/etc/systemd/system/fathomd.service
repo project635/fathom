@@ -2,7 +2,9 @@
 # Root is needed for the SMBIOS table, SPD chips, SMART and serial numbers.
 # The socket (/run/fathom/fathomd.sock) is root:fathom 0660, so only the
 # kiosk user can ask for data. The filesystem is read-only to the service
-# except FATHOM-DATA, where it saves one snapshot per boot.
+# except FATHOM-DATA, where it saves one snapshot per boot and benchmark
+# runs. Benchmarks (child fathom-bench) read drives O_RDONLY and switch the
+# CPU governor to performance for the run (/sys stays writable for that).
 [Unit]
 Description=Fathom hardware reader
 After=fathom-data.service systemd-udevd.service systemd-modules-load.service

@@ -70,7 +70,7 @@ class QMP:
 PAGES = [("overview", 80, 94), ("insights", 80, 130), ("processor", 80, 201), ("board", 80, 236),
          ("memory", 80, 272), ("graphics", 80, 308), ("storage", 80, 344),
          ("displays", 80, 379), ("network", 80, 415), ("devices", 80, 451),
-         ("power", 80, 487), ("sensors", 80, 557)]
+         ("power", 80, 487), ("sensors", 80, 557), ("benchmarks", 80, 593)]
 PRO = (990, 30)
 SCREEN = (1280, 800)
 
@@ -105,7 +105,7 @@ def tour(qmp, label):
             print(f"[{label}] page {mode}/{name} -> {path}", flush=True)
 
 
-def boot(label, disk, firmware_args, shots, shutdown, extra=(), pages=False):
+def boot(label, disk, firmware_args, shots, shutdown, extra=(), pages=False, after=None):
     sock = f"/tmp/qmp-{label}.sock"
     if os.path.exists(sock):
         os.unlink(sock)
@@ -141,6 +141,8 @@ def boot(label, disk, firmware_args, shots, shutdown, extra=(), pages=False):
         print(f"[{label}] {t}s screenshot -> {path} {r.get('error', '')}", flush=True)
     if pages:
         tour(qmp, label)
+    if after:
+        after(qmp)
     if shutdown:
         qmp.cmd("system_powerdown")
         try:
@@ -201,6 +203,25 @@ else:
 
 # The privileged service saves a snapshot to FATHOM-DATA at boot. Mount the
 # stick copy's data partition and check what was detected.
+def read_data(disk, fn):
+    """Mount FATHOM-DATA (partition 2) read-only and return fn(mount point)."""
+    loop = subprocess.run(["sudo", "losetup", "-fP", "--show", disk],
+                          capture_output=True, text=True).stdout.strip()
+    mnt = "/tmp/fathom-data"
+    os.makedirs(mnt, exist_ok=True)
+    try:
+        subprocess.run(["sudo", "mount", "-o", "ro", f"{loop}p2", mnt], check=True)
+        try:
+            return fn(mnt)
+        finally:
+            subprocess.run(["sudo", "umount", mnt])
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as e:
+        print(f"could not read FATHOM-DATA: {e}")
+        return None
+    finally:
+        subprocess.run(["sudo", "losetup", "-d", loop])
+
+
 def read_saved_snapshot(disk):
     loop = subprocess.run(["sudo", "losetup", "-fP", "--show", disk],
                           capture_output=True, text=True).stdout.strip()
@@ -259,7 +280,86 @@ else:
     print("kernel events:", snap.get("kernel_events"))
     print("drivers:", snap.get("drivers"))
 
-# 2. Legacy BIOS
+# 2. Benchmarks: boot the same stick again with fathom.autobench added to
+# the boot menu, so fathomd runs every benchmark (short tries) by itself.
+def enable_autobench(disk):
+    loop = subprocess.run(["sudo", "losetup", "-fP", "--show", disk],
+                          capture_output=True, text=True).stdout.strip()
+    mnt = "/tmp/fathom-esp"
+    os.makedirs(mnt, exist_ok=True)
+    try:
+        subprocess.run(["sudo", "mount", f"{loop}p1", mnt], check=True)
+        for cfg in ("EFI/BOOT/grub.cfg", "EFI/debian/grub.cfg"):
+            # Only the default entry (the line ending in "$common").
+            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench|",
+                            f"{mnt}/{cfg}"], check=True)
+        subprocess.run(["grep", "-n", "autobench", f"{mnt}/EFI/BOOT/grub.cfg"])
+        subprocess.run(["sudo", "umount", mnt], check=True)
+    finally:
+        subprocess.run(["sudo", "losetup", "-d", loop])
+
+
+def scroll_main(qmp, notches):
+    """Mouse wheel over the page content (not the sidebar)."""
+    qmp.cmd("input-send-event", events=[
+        {"type": "abs", "data": {"axis": "x", "value": int(700 * 32767 / (SCREEN[0] - 1))}},
+        {"type": "abs", "data": {"axis": "y", "value": int(450 * 32767 / (SCREEN[1] - 1))}},
+    ])
+    for _ in range(notches):
+        for down in (True, False):
+            qmp.cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "wheel-down"}}])
+        time.sleep(0.05)
+
+
+def bench_pages(qmp):
+    """Benchmarks page once the run is done: Easy, scrolled through, then Pro."""
+    click(qmp, 80, 593)
+    time.sleep(3)
+    qmp.cmd("screendump", filename=f"{OUT}/bench-page-easy-0.png", format="png")
+    for i in range(1, 5):
+        scroll_main(qmp, 6)
+        time.sleep(1)
+        qmp.cmd("screendump", filename=f"{OUT}/bench-page-easy-{i}.png", format="png")
+    click(qmp, *PRO)
+    time.sleep(2)
+    qmp.cmd("screendump", filename=f"{OUT}/bench-page-pro.png", format="png")
+    print("[uefi-bench] benchmark page screenshots saved", flush=True)
+
+
+if snap is not None:
+    enable_autobench(uefi_disk)
+    ok &= boot("uefi-bench", uefi_disk, uefi_fw, [s * scale for s in (30, 60, 90)],
+               shutdown=True, extra=hardware, after=bench_pages)
+
+    def load_runs(mnt):
+        d = f"{mnt}/Fathom/benchmarks"
+        return [json.load(open(f"{d}/{f}")) for f in sorted(os.listdir(d)) if f.endswith(".json")]
+
+    runs = read_data(uefi_disk, load_runs) or []
+    run = runs[-1] if runs else {}
+    if run:
+        with open(f"{OUT}/bench-run.json", "w") as f:
+            json.dump(run, f, indent=2)
+    res = {r["id"]: r for r in run.get("results", [])}
+    groups = {r["group"] for r in res.values()}
+    stick = next((d["name"] for d in snap["storage"] if d["boot_medium"]), "?")
+    nvme = next((d["name"] for d in snap["storage"] if d["interface"] == "NVMe"), "?")
+    checks = {
+        "benchmark run saved on FATHOM-DATA": len(runs) == 1,
+        "memory, cache, processor and drive results": {"memory", "cache", "cpu", "drive"} <= groups,
+        "every result is a positive number": bool(res) and all(r["value"] > 0 for r in res.values()),
+        "NVMe drive read": f"drive.{nvme}.seq" in res and f"drive.{nvme}.rand32" in res,
+        "stick write test on FATHOM-DATA": f"drive.{stick}.write" in res,
+        "same PC key as the snapshot": run.get("machine", {}).get("key") == snap.get("bench_key"),
+        "nothing skipped": run.get("skipped") == [],
+    }
+    for what, passed in checks.items():
+        print(("PASS: " if passed else "FAIL: ") + what)
+        ok &= passed
+    print("benchmark:", {k: (v["value"], v["unit"]) for k, v in res.items()})
+    print("skipped:", run.get("skipped"))
+
+# 3. Legacy BIOS
 bios_disk = stick_copy("bios")
 ok &= boot("legacy-bios", bios_disk, [], [s * scale for s in (5, 40, 90)], shutdown=False)
 
