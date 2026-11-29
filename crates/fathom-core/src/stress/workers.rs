@@ -182,7 +182,7 @@ fn start_memory(sh: &Arc<Shared>, cpus: &[usize], parts: &[StressPart], availabl
         }));
     }
     let gib = (per * n) as f64 / (1u64 << 30) as f64;
-    Ok((handles, format!("{gib:.1} GB of memory, {n} threads")))
+    Ok((handles, format!("{gib:.1} GB of memory, {n} thread{}", if n == 1 { "" } else { "s" })))
 }
 
 // --- Graphics -----------------------------------------------------------------------

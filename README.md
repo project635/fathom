@@ -7,14 +7,14 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: Phase 3 (benchmarks).** The image boots into the app and reads the
+> **Status: Phase 4 (stability test).** The image boots into the app and reads the
 > processor, board and firmware, memory modules with XMP/EXPO profiles, graphics,
 > displays, drives with SMART health, network adapters, every PCI and USB device,
 > and batteries. Sensors update every second with graphs, the Insights page lists
-> everything worth acting on, and the Benchmarks page measures memory, cache,
-> processor, drives and the graphics card. NVIDIA's own driver and newer
-> motherboard sensor drivers are included. Pages still to come are marked "P4" and
-> "P5" in the app.
+> everything worth acting on, the Benchmarks page measures memory, cache,
+> processor, drives and the graphics card, and the Stability test puts them all
+> under checked full load. NVIDIA's own driver and newer motherboard sensor
+> drivers are included. Reports (marked "P5" in the app) come next.
 
 ## Using it
 
@@ -120,6 +120,36 @@ and single test also has its own **Run** button. Leave the PC alone while it run
 - Scores compare between Fathom runs and PCs, not with AIDA64 or other programs
   (different test code).
 
+### Stability test
+
+Puts the processor, memory and cache, graphics card and drives under full load at
+the same time and checks every result. Choose the parts (all are ticked by default)
+and a length: 15 minutes, 1 hour, 4 hours, or until you stop it.
+
+| Part | Load | How results are checked |
+|---|---|---|
+| Processor | Math on every core (floating point, integer, hashing) | Every answer must match a reference worked out at the start on two different cores |
+| Memory and cache | About 70% of free memory, plus a cache-sized block | Patterns and their exact inverse are written and read back, so every bit is tested as 0 and 1 |
+| Graphics card | Vulkan compute | The same work must give bit-identical output every round |
+| Drives | Reads every drive end to end; nothing is written | Read errors fail the test; some blocks are read twice and must match |
+
+The kernel log is watched at the same time for hardware errors (machine checks,
+memory, PCIe and drive errors).
+
+- **Stops at the first error**, with what failed and when, plus advice (for example:
+  turn off XMP/EXPO and test again, then Memtest86+ from the boot menu).
+- **Stops when a part gets too hot:** the processor at 95 °C, the graphics card at
+  90 °C (its core temperature). The result reads "Stopped: overheating". The
+  graphics heat limit needs a temperature reading from its driver; without one,
+  the page says the graphics card ran without a heat limit.
+- **Live view:** elapsed time, temperatures with the stop limits on a graph,
+  processor clock and power, and what each part has checked so far. **Stop**
+  asks for a second click.
+- Results are saved on FATHOM-DATA (`Fathom/stability/`) and the last one is shown
+  when you open the page.
+- It is not a formal proof: a fault that gives the same wrong answer on every core
+  could pass. Memtest86+ on the boot menu remains the deep memory test.
+
 ## Roadmap
 
 | Phase | Delivers |
@@ -128,15 +158,15 @@ and single test also has its own **Run** button. Leave the PC alone while it run
 | 1 | Privileged reader; memory modules (SPD, XMP/EXPO), GPU, storage and SMART, displays (EDID), network, PCI/USB devices, battery ✔ |
 | 2 | Live sensors with graphs; insights engine; signed NVIDIA and sensor drivers ✔ |
 | 3 | Benchmarks: memory and cache, CPU integer/float/crypto, GPU (Vulkan), drives; saved history and PC ranking ✔ |
-| 4 | Stability test with temperature cut-offs and result verification |
+| 4 | Stability test with temperature cut-offs and result verification ✔ |
 | 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 |
 
 ## How it is built
 
 ```
 crates/fathom-core   Rust hardware engine (reads /proc, /sys, SMBIOS, SPD, EDID, SMART),
-                     benchmarks, fathom-probe CLI, fathomd (privileged service) and
-                     fathom-bench (benchmark runner)
+                     benchmarks, stability test, fathom-probe CLI, fathomd (privileged
+                     service) and fathom-bench (benchmark and stability runner)
 app/                 Tauri 2 shell + Svelte 5 UI
 image/               Debian 13 live image recipe, boot menus, first-boot services
 .github/workflows    CI: tests, .deb, signed drivers, image, QEMU boot test, release
@@ -150,7 +180,7 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   (SMBIOS tables, SPD chips, SMART, serial numbers, the kernel log) and answers the
   app over a socket only the kiosk user can open. Without it the app still works,
   with "Limited" access shown in the status bar. It writes in exactly two places:
-  FATHOM-DATA (one snapshot per boot, and benchmark runs), and the driver key
+  FATHOM-DATA (one snapshot per boot, benchmark and stability runs), and the driver key
   request (`mokutil --import`), which does nothing until a person confirms it on
   the blue screen.
 - **Benchmarks:** `fathomd` starts `fathom-bench` as a separate process, so the
@@ -168,8 +198,9 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   emulated NVMe drive, SATA disk and Ethernet card) and again with legacy BIOS. It
   clicks through every page, saves screenshots to the `boot-screenshots` branch,
   checks that FATHOM-DATA was created, and verifies the hardware snapshot the image
-  saved there. A third boot adds `fathom.autobench`, so the image runs every
-  benchmark by itself, and checks the saved run. The core job also compares
+  saved there. A third boot adds `fathom.autobench fathom.autostress`, so the
+  image runs every benchmark and then a one-minute stability test by itself; the
+  test checks both saved runs. The core job also compares
   Fathom's memory speed with an independent STREAM-style reference on the same
   machine and fails the build if Fathom reads more than 15% lower.
 

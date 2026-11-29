@@ -202,6 +202,9 @@
   {/if}
 
   <Section title="Temperatures" meta={running ? "Live, updated every second." : "During the test."}>
+    {#if !run.samples.some((x) => x.cpu_temp_c != null || x.gpu_temp_c != null)}
+      <p class="dim">This PC reported no processor or graphics temperature, so there is nothing to draw and no heat limit could apply.</p>
+    {/if}
     <StressChart samples={run.samples} span={running ? (run.planned_s ?? Math.max(run.elapsed_s, 300)) : Math.max(run.elapsed_s, 60)} cpuLimit={run.cpu_limit_c} gpuLimit={run.gpu_limit_c} />
     <p class="small">
       Highest: processor {run.max_cpu_temp_c != null ? `${run.max_cpu_temp_c.toFixed(0)} °C` : "not reported"}, graphics card
@@ -390,6 +393,12 @@
   }
   .bad-text {
     color: var(--bad);
+  }
+  td {
+    white-space: nowrap;
+  }
+  td:last-child {
+    white-space: normal;
   }
   .note {
     max-width: 1100px;
