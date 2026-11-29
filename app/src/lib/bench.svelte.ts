@@ -106,14 +106,14 @@ export function verdict(l: Latest): { text: string; tone: Tone } {
 
 export function shortDate(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** Numbers to 3 significant digits, with thousands separators. */
 export function fmtScore(v: number): string {
   const a = Math.abs(v);
   const digits = a >= 100 ? 0 : a >= 10 ? 1 : 2;
-  return v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /** Group of a test id that runs together with its siblings: "cpu.aes.one" -> "cpu.aes". */
