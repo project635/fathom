@@ -174,6 +174,12 @@ fn slug(s: &str) -> String {
     out.trim_matches('-').chars().take(40).collect::<String>().trim_end_matches('-').to_string()
 }
 
+/// "2026-11-29_14-58_asus-rog-strix" from a timestamp and a PC label.
+pub fn file_name(at: &str, label: &str) -> String {
+    let stamp: String = at.chars().take(16).map(|c| if c == 'T' { '_' } else if c == ':' { '-' } else { c }).collect();
+    format!("{stamp}_{}", if label.is_empty() { "pc".into() } else { slug(label) })
+}
+
 pub fn pc_label(s: &Snapshot) -> String {
     let sys = &s.system;
     let generic = |p: &str| {
@@ -189,9 +195,8 @@ pub fn pc_label(s: &Snapshot) -> String {
 /// Write <dir>/<name>.json, .html and (if WeasyPrint works) .pdf. Returns the summary.
 pub fn save(dir: &Path, r: &Report) -> std::io::Result<ReportSummary> {
     std::fs::create_dir_all(dir)?;
-    let stamp: String = r.generated_at.chars().take(16).map(|c| if c == 'T' { '_' } else if c == ':' { '-' } else { c }).collect();
     let label = pc_label(&r.snapshot);
-    let name = format!("{stamp}_{}", if label.is_empty() { "pc".into() } else { slug(&label) });
+    let name = file_name(&r.generated_at, &label);
     let html = to_html(r);
     let write = |ext: &str, bytes: &[u8]| -> std::io::Result<()> {
         let p = dir.join(format!("{name}.{ext}"));

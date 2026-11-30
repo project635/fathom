@@ -48,8 +48,15 @@ pub fn classify<'a>(messages: impl Iterator<Item = &'a str>) -> Vec<KernelEvent>
     by_kind.into_values().collect()
 }
 
+/// No kernel log off Linux.
+#[cfg(not(unix))]
+fn read_kmsg_live() -> Option<Vec<String>> {
+    None
+}
+
 /// /dev/kmsg returns one record per read: "pri,seq,usec,flags;message".
 /// Opened non-blocking so the read stops at the end of the buffer.
+#[cfg(unix)]
 fn read_kmsg_live() -> Option<Vec<String>> {
     use std::os::unix::fs::OpenOptionsExt;
     const O_NONBLOCK: i32 = 0o4000; // Linux x86-64 / aarch64

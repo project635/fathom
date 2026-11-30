@@ -6,27 +6,33 @@
 
 use std::sync::Mutex;
 
+mod viewer;
+
 use fathom_core::model::{SensorFrame, Snapshot};
 use fathom_core::sensors::Sampler;
 use tauri::Manager;
 
 /// True when the app should serve sample data instead of reading hardware.
 fn use_sample() -> bool {
-    std::env::var("FATHOM_SAMPLE").is_ok_and(|v| v == "1") || !cfg!(target_os = "linux")
+    std::env::var("FATHOM_SAMPLE").is_ok_and(|v| v == "1")
 }
 
 /// Full hardware read. Runs on a worker thread so the UI never blocks.
+/// In viewer mode: the newest saved hardware record (an error if none).
 #[tauri::command]
-async fn get_snapshot() -> Snapshot {
-    tauri::async_runtime::spawn_blocking(|| {
+async fn get_snapshot(app: tauri::AppHandle) -> Result<Snapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
         if use_sample() {
-            fathom_core::sample::snapshot()
+            Ok(fathom_core::sample::snapshot())
+        } else if viewer::active() {
+            viewer::newest_snapshot(&app.state::<viewer::ViewerState>())
+                .ok_or_else(|| "No saved hardware record yet.".to_string())
         } else {
-            read_hardware()
+            Ok(read_hardware())
         }
     })
     .await
-    .unwrap_or_else(|_| fathom_core::sample::snapshot())
+    .map_err(|e| e.to_string())?
 }
 
 /// Prefer fathomd (privileged: memory modules, SPD, SMART, serials); fall
@@ -62,6 +68,10 @@ fn get_sensors(sampler: tauri::State<'_, Mutex<Sampler>>) -> SensorFrame {
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
         return fathom_core::sample::sensors_at(now);
+    }
+    if viewer::active() {
+        // Nothing live to read; the UI shows the saved record's readings.
+        return SensorFrame::default();
     }
     if let Some(f) = sensors_from_service() {
         return f;
@@ -113,6 +123,9 @@ fn bench_start(tests: Vec<String>) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn bench_status() -> Result<fathom_core::bench::model::BenchStatus, String> {
+    if viewer::active() {
+        return Ok(Default::default()); // nothing runs in Fathom for Windows
+    }
     with_service(fathom_core::service::request_bench_status)
 }
 
@@ -123,9 +136,12 @@ fn bench_cancel() -> Result<(), String> {
 
 /// Saved runs from FATHOM-DATA (sample runs off the image).
 #[tauri::command(async)]
-fn bench_history() -> Result<Vec<fathom_core::bench::model::BenchRun>, String> {
+fn bench_history(app: tauri::AppHandle) -> Result<Vec<fathom_core::bench::model::BenchRun>, String> {
     if use_sample() {
         return Ok(fathom_core::sample::bench_runs());
+    }
+    if viewer::active() {
+        return Ok(viewer::bench_runs(&app.state::<viewer::ViewerState>()));
     }
     with_service(fathom_core::service::request_bench_history)
 }
@@ -139,6 +155,9 @@ fn stress_start(parts: Vec<fathom_core::stress::model::StressPart>, minutes: u32
 
 #[tauri::command(async)]
 fn stress_status() -> Result<fathom_core::stress::model::StressStatus, String> {
+    if viewer::active() {
+        return Ok(Default::default()); // nothing runs in Fathom for Windows
+    }
     with_service(fathom_core::service::request_stress_status)
 }
 
@@ -149,9 +168,12 @@ fn stress_stop() -> Result<(), String> {
 
 /// The newest saved run (a sample run off the image).
 #[tauri::command(async)]
-fn stress_last() -> Result<Option<fathom_core::stress::model::StressRun>, String> {
+fn stress_last(app: tauri::AppHandle) -> Result<Option<fathom_core::stress::model::StressRun>, String> {
     if use_sample() {
         return Ok(Some(fathom_core::sample::stress_run()));
+    }
+    if viewer::active() {
+        return Ok(viewer::newest_stability(&app.state::<viewer::ViewerState>()));
     }
     with_service(fathom_core::service::request_stress_last)
 }
@@ -165,6 +187,9 @@ fn checkup_start(kind: String, serials: bool) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn checkup_status() -> Result<fathom_core::report::CheckupStatus, String> {
+    if viewer::active() {
+        return Ok(Default::default()); // nothing runs in Fathom for Windows
+    }
     with_service(fathom_core::service::request_checkup_status)
 }
 
@@ -180,7 +205,7 @@ fn report_save(serials: bool) -> Result<fathom_core::report::ReportSummary, Stri
 
 #[tauri::command(async)]
 fn report_list() -> Result<Vec<fathom_core::report::ReportSummary>, String> {
-    if use_sample() {
+    if use_sample() || viewer::active() {
         return Ok(Vec::new());
     }
     with_service(fathom_core::service::request_report_list)
@@ -191,9 +216,18 @@ fn report_html(name: String) -> Result<String, String> {
     with_service(|s| fathom_core::service::request_report_html(s, &name))
 }
 
+/// Free space on the stick's FATHOM-DATA (fathomd reads it; None off the stick).
+#[tauri::command(async)]
+fn stick_space() -> Option<fathom_core::library::Space> {
+    if use_sample() || viewer::active() {
+        return None;
+    }
+    with_service(fathom_core::service::request_space).ok().flatten()
+}
+
 #[cfg(target_os = "linux")]
 fn with_service<T>(f: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
-    if use_sample() {
+    if use_sample() || viewer::active() {
         return Err("Benchmarks run on the Fathom USB stick.".into());
     }
     let socket = std::env::var("FATHOM_SOCKET").unwrap_or_else(|_| fathom_core::service::SOCKET.to_string());
@@ -214,12 +248,14 @@ struct AppInfo {
     version: &'static str,
     kiosk: bool,
     sample: bool,
+    /// Running inside Windows: saved results only, no tests.
+    viewer: bool,
 }
 
 /// Lets the UI pick defaults (e.g. dark theme in the kiosk) and label sample data.
 #[tauri::command]
 fn app_info() -> AppInfo {
-    AppInfo { version: env!("CARGO_PKG_VERSION"), kiosk: kiosk(), sample: use_sample() }
+    AppInfo { version: env!("CARGO_PKG_VERSION"), kiosk: kiosk(), sample: use_sample(), viewer: viewer::active() && !use_sample() }
 }
 
 /// Power actions for the kiosk (there is no desktop to log out to).
@@ -242,6 +278,7 @@ fn power(action: String) -> Result<(), String> {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(Sampler::new()))
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
@@ -262,9 +299,18 @@ pub fn run() {
             checkup_stop,
             report_save,
             report_list,
-            report_html
+            report_html,
+            stick_space,
+            viewer::library_list,
+            viewer::library_move,
+            viewer::library_snapshot,
+            viewer::library_stability,
+            viewer::library_report_html,
+            viewer::choose_pc_folder,
+            viewer::open_pc_folder
         ])
         .setup(|app| {
+            app.manage(viewer::ViewerState::load(app.handle()));
             if kiosk() {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.set_fullscreen(true);

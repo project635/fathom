@@ -5,7 +5,7 @@ export type PageId =
   | "overview" | "insights"
   | "cpu" | "board" | "memory" | "graphics" | "storage" | "displays" | "network" | "devices" | "power"
   | "sensors" | "benchmarks" | "stability"
-  | "reports";
+  | "reports" | "results";
 
 export interface Page {
   id: PageId;
@@ -15,9 +15,12 @@ export interface Page {
   phase?: number;
   /** One line for the placeholder and the search index. */
   blurb: string;
+  /** Shown only in Fathom for Windows ("viewer") or only on the stick. */
+  only?: "viewer" | "stick";
 }
 
 export const PAGES: Page[] = [
+  { id: "results", label: "Saved results", group: "Overview", only: "viewer", blurb: "Everything the Fathom stick recorded, on the stick and on this PC. Move results off the stick to free space." },
   { id: "overview", label: "Overview", group: "Overview", blurb: "The whole machine at a glance." },
   { id: "insights", label: "Insights", group: "Overview", blurb: "Problems Fathom found, in plain English, with what to do about each." },
   { id: "cpu", label: "Processor", group: "Hardware", blurb: "Model, cores, clocks, caches and instruction sets." },
@@ -32,7 +35,10 @@ export const PAGES: Page[] = [
   { id: "sensors", label: "Sensors", group: "Tests", blurb: "Live temperatures, voltages, fans and clocks with graphs." },
   { id: "benchmarks", label: "Benchmarks", group: "Tests", blurb: "Memory, cache, processor, drive and graphics speed, saved for comparison." },
   { id: "stability", label: "Stability test", group: "Tests", blurb: "Full load on processor, memory, graphics card and drives, with checked results and heat limits." },
-  { id: "reports", label: "Reports", group: "Reports", blurb: "One-click full checkup, and saved reports as HTML, PDF and JSON." },
+  { id: "reports", label: "Reports", group: "Reports", only: "stick", blurb: "One-click full checkup, and saved reports as HTML, PDF and JSON." },
 ];
+
+/** Pages for this build: Fathom for Windows has no tests to run. */
+export const pagesFor = (viewer: boolean): Page[] => PAGES.filter((p) => !p.only || p.only === (viewer ? "viewer" : "stick"));
 
 export const pageById = (id: PageId): Page => PAGES.find((p) => p.id === id)!;

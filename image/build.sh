@@ -5,6 +5,8 @@
 #
 # DRIVERS=<fathom-drivers.tar> (from drivers.sh) adds NVIDIA's driver and the
 # extra sensor drivers; without it the image uses only in-kernel drivers.
+# WINDOWS_EXE=<Fathom.exe> adds Fathom for Windows; the stick copies it to
+# FATHOM-DATA on boot (Windows does not show the boot partition).
 #
 # Runs as root on Debian 13 (CI uses a privileged debian:trixie container).
 # Produces, in out-dir:
@@ -131,12 +133,21 @@ for m in menu.c32 libutil.c32 libcom32.c32 reboot.c32 poweroff.c32; do
 done
 sed "s/@VERSION@/$VERSION/g" "$HERE/boot/syslinux.cfg" >"$ESP/syslinux/syslinux.cfg"
 
+WINDOWS_EXE=${WINDOWS_EXE:+$(realpath "$WINDOWS_EXE")}
+if [[ -n $WINDOWS_EXE ]]; then
+  mkdir -p "$ESP/windows"
+  cp "$WINDOWS_EXE" "$ESP/windows/Fathom.exe"
+else
+  echo "No WINDOWS_EXE: building without Fathom for Windows"
+fi
+
 cat >"$ESP/README.txt" <<EOF
 Fathom $VERSION - bootable hardware diagnostics
 https://github.com/project635/fathom
 
 Boot this stick (UEFI with Secure Boot, or legacy BIOS).
 Reports are saved to the FATHOM-DATA drive, created on first boot.
+To see and move results in Windows, open Fathom.exe on the FATHOM-DATA drive.
 EOF
 
 # --- 4. Assemble the disk image ----------------------------------------------

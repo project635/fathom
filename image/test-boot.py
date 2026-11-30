@@ -241,6 +241,27 @@ def read_saved_snapshot(disk):
         subprocess.run(["sudo", "losetup", "-d", loop])
 
 
+# Fathom for Windows: the stick copies Fathom.exe from the boot partition to
+# FATHOM-DATA (the drive Windows shows), and saves a dated hardware record
+# each boot for the Saved results page.
+def load_windows_side(mnt):
+    exe = f"{mnt}/Fathom.exe"
+    head = b""
+    if os.path.exists(exe):
+        with open(exe, "rb") as f:
+            head = f.read(2)
+    recs = sorted(os.listdir(f"{mnt}/Fathom/snapshots")) if os.path.isdir(f"{mnt}/Fathom/snapshots") else []
+    return {"exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs}
+
+win = (read_data(uefi_disk, load_windows_side) if "FATHOM-DATA" in table else None) or {}
+for what, passed in {
+    "Fathom.exe copied to FATHOM-DATA for Windows": win.get("exe_head") == b"MZ" and win.get("exe_size", 0) > 1_000_000,
+    "dated hardware record saved in Fathom/snapshots": any(r.endswith(".json") for r in win.get("records", [])),
+}.items():
+    print(("PASS: " if passed else "FAIL: ") + what)
+    ok &= passed
+print("hardware records:", win.get("records"))
+
 snap = read_saved_snapshot(uefi_disk) if "FATHOM-DATA" in table else None
 if snap is None:
     print("FAIL: no saved snapshot on FATHOM-DATA")

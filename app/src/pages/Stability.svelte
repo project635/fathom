@@ -6,7 +6,7 @@
   import PageHead from "../components/PageHead.svelte";
   import Section from "../components/Section.svelte";
   import StressChart from "../components/StressChart.svelte";
-  import { stressLast, stressStart, stressStatus, stressStop } from "../lib/api";
+  import { libraryStability, stressLast, stressStart, stressStatus, stressStop } from "../lib/api";
   import type { StressPart } from "../types/generated/StressPart";
   import type { StressRun } from "../types/generated/StressRun";
   import type { StressStatus } from "../types/generated/StressStatus";
@@ -52,6 +52,15 @@
   }
 
   onMount(async () => {
+    if (app.viewer) {
+      // Fathom for Windows: show the run opened from Saved results, or the newest.
+      try {
+        last = app.stabilityId ? await libraryStability(app.stabilityId) : await stressLast();
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      }
+      return;
+    }
     last = await stressLast().catch(() => null);
     await refresh();
   });
@@ -126,13 +135,17 @@
   sub="Loads the processor, memory, graphics card and drives together and checks every result. It stops at the first error, or if a part gets too hot."
 />
 
-{#if onBattery && !running}
+{#if onBattery && !running && !app.viewer}
   <p class="note watch" role="status">This PC is running on battery. Plug it in first: the test needs full power, and it drains a battery quickly.</p>
 {/if}
 {#if error}<p class="note bad" role="alert">{error}</p>{/if}
 {#if status?.error}<p class="note bad" role="alert">{status.error}</p>{/if}
 
-{#if !running}
+{#if app.viewer}
+  <p class="note" role="status">
+    {run ? `Saved stability test of ${run.machine.label}.` : "No stability test saved yet."} The test runs on the Fathom stick.
+  </p>
+{:else if !running}
   <section class="card setup" aria-labelledby="setup-title">
     <h2 id="setup-title" class="visually-hidden">Set up the test</h2>
     <fieldset>

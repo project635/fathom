@@ -101,6 +101,7 @@
   <button onclick={() => app.go("insights")}>See insights</button>
 </section>
 
+{#if !app.viewer}
 <section class="checkup" aria-labelledby="checkup-h">
   <div>
     <h2 id="checkup-h">Full checkup</h2>
@@ -111,6 +112,7 @@
   </div>
   <button onclick={() => app.go("reports")}>Run full checkup</button>
 </section>
+{/if}
 
 <div class="cols">
   <section>

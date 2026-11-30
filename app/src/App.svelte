@@ -23,11 +23,11 @@
   import Benchmarks from "./pages/Benchmarks.svelte";
   import Stability from "./pages/Stability.svelte";
   import Reports from "./pages/Reports.svelte";
-  import { live } from "./lib/live.svelte";
+  import Results from "./pages/Results.svelte";
 
+  // Starts live sensors on the stick (the status strip shows them everywhere);
+  // Fathom for Windows shows the saved record's readings instead.
   app.load();
-  // Live sensors run for the whole session: the status strip shows them everywhere.
-  live.start();
 
   // Theme lives on <html> so every token switches at once.
   $effect(() => {
@@ -42,6 +42,15 @@
   }
 
   const page = $derived(pageById(app.page));
+  // Viewer banner: which saved record is on screen.
+  const recordPc = $derived.by(() => {
+    const sys = app.snapshot?.system;
+    const label = [sys?.manufacturer, sys?.product].filter(Boolean).join(" ");
+    return app.record?.pc || label || "this PC";
+  });
+  const recordDate = $derived(
+    app.snapshot ? new Date(app.snapshot.collected_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "",
+  );
   let main: HTMLElement | undefined = $state();
   // New page starts at the top.
   $effect(() => {
@@ -56,9 +65,21 @@
   <Rail />
   <div class="col">
     <TopBar />
-    {#if app.snapshot?.source === "sample"}
+    {#if app.spaceLow && app.space}
+      <div class="banner" role="status">
+        The stick is nearly full: {(app.space.free / 1024 ** 3).toFixed(1)} GB free on FATHOM-DATA. Plug it into a Windows PC and open
+        Fathom.exe from the stick, then use Saved results to move results off it.
+      </div>
+    {:else if app.snapshot?.source === "sample" && !app.viewer}
       <div class="banner" role="status">
         Sample data. This is not your computer. Boot Fathom from the USB stick to read real hardware.
+      </div>
+    {:else if app.viewer && app.snapshot && app.page !== "results"}
+      <div class="banner record" role="status">
+        <span>
+          Saved hardware record of <strong>{recordPc}</strong>, {recordDate}. These are the readings the stick took, not this PC live.
+        </span>
+        <button onclick={() => app.go("results")}>Open another</button>
       </div>
     {/if}
     <main bind:this={main}>
@@ -67,6 +88,21 @@
           <h1>Fathom could not read this machine</h1>
           <p>{app.error}</p>
           <button onclick={() => app.load()}>Try again</button>
+        </div>
+      {:else if app.page === "results"}
+        <Results />
+      {:else if app.viewer && !app.snapshot && app.page === "benchmarks"}
+        <Benchmarks />
+      {:else if app.viewer && !app.snapshot && app.page === "stability"}
+        <Stability />
+      {:else if app.viewer && app.noRecord}
+        <div class="state">
+          <h1>No hardware record yet</h1>
+          <p>
+            The Fathom stick saves a record of the hardware each time it starts a PC. Plug the stick in, then open a
+            record from Saved results.
+          </p>
+          <button onclick={() => app.go("results")}>Go to Saved results</button>
         </div>
       {:else if !app.snapshot}
         <div class="state"><p>Reading hardware…</p></div>
@@ -109,7 +145,8 @@
         <Reports />
       {/if}
     </main>
-    <Strip />
+    <!-- Live readings; a saved record has none to show live. -->
+    {#if !app.viewer}<Strip />{/if}
   </div>
 </div>
 <Search />
@@ -132,6 +169,27 @@
     color: #3a2600;
     font-weight: 600;
     font-size: var(--t-sm);
+  }
+  .banner.record {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 400;
+    border-bottom: 1px solid var(--line);
+  }
+  .banner.record button {
+    flex: none;
+    padding: 4px 12px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
   main {
     flex: 1;

@@ -11,12 +11,23 @@ import type { StressRun } from "../types/generated/StressRun";
 import type { StressStatus } from "../types/generated/StressStatus";
 import type { CheckupStatus } from "../types/generated/CheckupStatus";
 import type { ReportSummary } from "../types/generated/ReportSummary";
+import type { Item } from "../types/generated/Item";
+import type { Stick } from "../types/generated/Stick";
+import type { Space } from "../types/generated/Space";
+import type { MoveReport } from "../types/generated/MoveReport";
 
 export interface AppInfo {
   version: string;
   kiosk: boolean;
   sample: boolean;
+  /** Fathom running inside Windows: saved results only, no tests. */
+  viewer: boolean;
 }
+
+/** Browser preview of viewer mode: open the dev server with ?viewer
+ *  (?viewer=empty for a PC with no stick and no results). */
+const browserViewer = (): string | null =>
+  typeof location !== "undefined" ? new URLSearchParams(location.search).get("viewer") : null;
 
 export const inTauri = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -28,6 +39,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 export async function getSnapshot(): Promise<Snapshot> {
   if (inTauri()) return call<Snapshot>("get_snapshot");
+  if (browserViewer() === "empty") throw new Error("No saved hardware record yet.");
   const res = await fetch("/sample/snapshot.json");
   if (!res.ok) throw new Error(`Sample data missing (HTTP ${res.status}). Run: npm run sample`);
   return res.json();
@@ -35,7 +47,8 @@ export async function getSnapshot(): Promise<Snapshot> {
 
 export async function getAppInfo(): Promise<AppInfo> {
   if (inTauri()) return call<AppInfo>("app_info");
-  return { version: "dev", kiosk: false, sample: true };
+  const viewer = browserViewer() != null;
+  return { version: "dev", kiosk: false, sample: !viewer, viewer };
 }
 
 export async function power(action: "reboot" | "poweroff"): Promise<void> {
@@ -216,4 +229,105 @@ export async function checkupStatus(): Promise<CheckupStatus> {
   if (i < 3) return { ...base, running: true, step: steps[i] };
   const [report] = await reportList();
   return { ...base, step: "done", report };
+}
+
+// --- Saved results (viewer mode: Fathom inside Windows) ------------------------------------
+// In a plain browser (?viewer) the library is simulated from the sample files,
+// including the verified move, so every state of the page can be designed.
+
+export interface Library {
+  sticks: Stick[];
+  stick: Stick | null;
+  pc_folder: string;
+  items: Item[];
+}
+
+let simLib: Library | null = null;
+async function sampleLibrary(): Promise<Library> {
+  if (simLib) return simLib;
+  if (browserViewer() === "empty") {
+    simLib = { sticks: [], stick: null, pc_folder: "C:\\Users\\you\\Documents\\Fathom", items: [] };
+    return simLib;
+  }
+  const snap = await getSnapshot();
+  const runs = await benchHistory();
+  const stress = await stressLast();
+  const [rep] = await reportList();
+  const item = (kind: Item["kind"], place: Item["place"], name: string, pc: string, date: string, summary: string, bytes: number, files: string[]): Item => ({
+    id: `${place}/${kind === "report" ? "reports" : kind === "benchmark" ? "benchmarks" : kind === "stability" ? "stability" : "snapshots"}/${name}`,
+    kind, place, name, pc, pc_key: null, date, summary, files, bytes, readable: true,
+  });
+  const pcName = rep?.pc_label ?? "Sample PC";
+  const items: Item[] = [
+    item("report", "stick", "2026-11-29_15-20_sample", pcName, rep?.generated_at ?? "2026-11-29T15:20:00Z", "Needs attention", 146_000, ["a.html", "a.json", "a.pdf"]),
+    item("stability", "stick", "20261129T1505-3f1c", pcName, stress?.started_at ?? "2026-11-29T15:05:00Z", "Passed, 15 min", 21_564, ["a.json"]),
+    item("snapshot", "stick", "2026-11-29_15-01_sample", pcName, snap.collected_at, snap.cpu.brand ?? "", 28_176, ["a.json"]),
+    ...runs.map((r, i) =>
+      item("benchmark", i < 2 ? "stick" : "pc", `run-${i}`, r.machine.label, r.started_at, `${r.results.length} results`, 12_000, ["a.json"]),
+    ),
+    item("snapshot", "pc", "2026-10-02_18-44_office", "Dell OptiPlex 7090", "2026-10-02T18:44:00Z", "Intel Core i7-11700", 26_002, ["a.json"]),
+  ];
+  for (let i = 0; i < runs.length; i++) items[3 + i].pc_key = runs[i].machine.key;
+  items.sort((a, b) => b.date.localeCompare(a.date));
+  const stick: Stick = { path: "E:\\Fathom", drive: "E:", space: { total: 29_880 * 2 ** 20, free: 2_150 * 2 ** 20 } };
+  simLib = { sticks: [stick], stick, pc_folder: "C:\\Users\\you\\Documents\\Fathom", items };
+  return simLib;
+}
+
+export async function libraryList(): Promise<Library> {
+  if (inTauri()) return call<Library>("library_list");
+  return structuredClone(await sampleLibrary());
+}
+
+/** Verified move of stick results to the PC folder. */
+export async function libraryMove(ids: string[]): Promise<MoveReport> {
+  if (inTauri()) return call<MoveReport>("library_move", { ids });
+  const lib = await sampleLibrary();
+  await new Promise((r) => setTimeout(r, 900));
+  let bytes = 0;
+  let moved = 0;
+  for (const it of lib.items) {
+    if (it.place === "stick" && ids.includes(it.id)) {
+      it.place = "pc";
+      it.id = it.id.replace(/^stick\//, "pc/");
+      bytes += it.bytes;
+      moved++;
+    }
+  }
+  if (lib.stick?.space) lib.stick.space.free += bytes;
+  return { moved, bytes, failed: [], space: lib.stick?.space ?? null };
+}
+
+export async function librarySnapshot(id: string): Promise<Snapshot> {
+  if (inTauri()) return call<Snapshot>("library_snapshot", { id });
+  return getSnapshot();
+}
+
+export async function libraryStability(id: string): Promise<StressRun> {
+  if (inTauri()) return call<StressRun>("library_stability", { id });
+  const r = await stressLast();
+  if (!r) throw new Error("That result is no longer available.");
+  return r;
+}
+
+export async function libraryReportHtml(id: string): Promise<string> {
+  if (inTauri()) return call<string>("library_report_html", { id });
+  return reportHtml("sample");
+}
+
+/** Pick the folder moved results go to; null if cancelled. */
+export async function choosePcFolder(): Promise<string | null> {
+  if (inTauri()) return call<string | null>("choose_pc_folder");
+  return null;
+}
+
+export async function openPcFolder(): Promise<void> {
+  if (inTauri()) return call<void>("open_pc_folder");
+}
+
+/** Free space on the stick's FATHOM-DATA (on the stick only). */
+export async function stickSpace(): Promise<Space | null> {
+  if (inTauri()) return call<Space | null>("stick_space");
+  const low = typeof location !== "undefined" && new URLSearchParams(location.search).has("lowspace");
+  return low ? { total: 29_880 * 2 ** 20, free: 900 * 2 ** 20 } : null;
 }

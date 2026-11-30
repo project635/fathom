@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-29T14:46:58.348525145Z",
-  "app_version": "1.0.0",
+  "generated_at": "2026-11-30T15:10:25.989320943Z",
+  "app_version": "1.1.0",
   "checkup": "quick",
   "serials_included": false,
   "verdict": "needs_attention",
   "snapshot": {
     "schema_version": 4,
-    "collected_at": "2026-11-29T14:46:58.348010734Z",
+    "collected_at": "2026-11-30T15:10:25.988941789Z",
     "source": "sample",
     "system": {
       "manufacturer": "ASUS",
@@ -1241,7 +1241,7 @@
     "schema_version": 1,
     "started_at": "2026-11-20T15:42:10Z",
     "duration_ms": 131000,
-    "app_version": "1.0.0",
+    "app_version": "1.1.0",
     "machine": {
       "key": "",
       "label": "ASUS ROG STRIX X670E-E GAMING WIFI",
@@ -3252,6 +3252,6 @@
       "memory": "2 × 32 GB DDR5-4800, dual-channel",
       "gpu": "NVIDIA GeForce RTX 4070"
     },
-    "app_version": "1.0.0"
+    "app_version": "1.1.0"
   }
 }

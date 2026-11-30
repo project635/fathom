@@ -3,7 +3,7 @@
     "schema_version": 1,
     "started_at": "2026-11-20T15:42:10Z",
     "duration_ms": 131000,
-    "app_version": "1.0.0",
+    "app_version": "1.1.0",
     "machine": {
       "key": "44f91ecd1e81632e",
       "label": "ASUS ROG STRIX X670E-E GAMING WIFI",
@@ -518,7 +518,7 @@
     "schema_version": 1,
     "started_at": "2026-11-12T19:03:55Z",
     "duration_ms": 131000,
-    "app_version": "1.0.0",
+    "app_version": "1.1.0",
     "machine": {
       "key": "44f91ecd1e81632e",
       "label": "ASUS ROG STRIX X670E-E GAMING WIFI",
@@ -1033,7 +1033,7 @@
     "schema_version": 1,
     "started_at": "2026-11-08T14:20:31Z",
     "duration_ms": 131000,
-    "app_version": "1.0.0",
+    "app_version": "1.1.0",
     "machine": {
       "key": "office-pc-sample",
       "label": "Dell OptiPlex 7090",
@@ -1392,7 +1392,7 @@
     "schema_version": 1,
     "started_at": "2026-10-30T17:11:02Z",
     "duration_ms": 131000,
-    "app_version": "1.0.0",
+    "app_version": "1.1.0",
     "machine": {
       "key": "laptop-sample",
       "label": "Lenovo ThinkPad T14 Gen 3",

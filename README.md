@@ -7,14 +7,15 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: 1.0.** The image boots into the app and reads the processor, board and
+> **Status: 1.1.** The image boots into the app and reads the processor, board and
 > firmware, memory modules with XMP/EXPO profiles, graphics, displays, drives with
 > SMART health, network adapters, every PCI and USB device, and batteries. Sensors
 > update every second with graphs, the Insights page lists everything worth acting
 > on, the Benchmarks page measures memory, cache, processor, drives and the graphics
 > card, the Stability test puts them all under checked full load, and one click runs
 > a full checkup that saves a report as HTML, PDF and JSON. NVIDIA's own driver and
-> newer motherboard sensor drivers are included.
+> newer motherboard sensor drivers are included. **Fathom for Windows** opens the
+> stick's saved results inside Windows and moves them to the PC to free space.
 
 ## Using it
 
@@ -179,6 +180,35 @@ if any).
   same HTML.
 - The Reports page lists saved reports, newest first, and opens them inside Fathom.
 
+### Fathom for Windows
+
+Plug the stick into a Windows PC and open **`Fathom.exe`** on its **FATHOM-DATA**
+drive. The stick puts it there the first time it starts a PC; it is also on the
+release page as a portable `.exe` and as an installer.
+
+- **Saved results** lists every report, benchmark run, stability test and hardware
+  record (the stick saves one each time it starts a PC), whether it is still on the
+  stick or already moved to this PC. Each one is marked **On stick** or **On this
+  PC**, and opens inside Fathom: reports in a viewer, hardware records on the
+  hardware pages, benchmark and stability runs on their own pages.
+- **Move all to this PC** (or tick some and **Move selected**) frees space on the
+  stick. Each file is copied to the PC folder, flushed to disk, read back and
+  compared byte for byte (SHA-256) with the original. Only when every file of a
+  result matches is it deleted from the stick, so an unplugged stick or a full PC
+  drive never loses a result. A file with the same name but different contents
+  is kept, and the new one is saved as `name-2`.
+- **The PC folder** is `Documents\Fathom` unless you choose another with **Change
+  folder**; it uses the same layout as the stick (`reports`, `benchmarks`,
+  `stability`, `snapshots`), so the files are easy to find and back up.
+- **When the stick is nearly full** (under 10% or 1 GB free on FATHOM-DATA), Fathom
+  on the stick shows a banner saying so.
+- Fathom for Windows asks for **administrator rights** when it opens. It is not
+  code-signed yet, so the first time SmartScreen says "Windows protected your PC":
+  choose **More info**, then **Run anyway**.
+- Benchmarks and the stability test run only on the stick: inside Windows the
+  numbers would measure Windows' background work too. Reading this PC's own
+  hardware live inside Windows comes in 1.2.
+
 ## Roadmap
 
 | Phase | Delivers |
@@ -189,14 +219,16 @@ if any).
 | 3 | Benchmarks: memory and cache, CPU integer/float/crypto, GPU (Vulkan), drives; saved history and PC ranking ✔ |
 | 4 | Stability test with temperature cut-offs and result verification ✔ |
 | 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 ✔ |
+| 6 | Fathom for Windows: saved results and verified move off the stick (1.1) ✔; this PC's hardware live inside Windows (1.2) |
 
 ## How it is built
 
 ```
 crates/fathom-core   Rust hardware engine (reads /proc, /sys, SMBIOS, SPD, EDID, SMART),
-                     benchmarks, stability test, fathom-probe CLI, fathomd (privileged
-                     service) and fathom-bench (benchmark and stability runner)
-app/                 Tauri 2 shell + Svelte 5 UI
+                     benchmarks, stability test, results library (list, verified move),
+                     fathom-probe CLI, fathomd (privileged service) and fathom-bench
+                     (benchmark and stability runner)
+app/                 Tauri 2 shell + Svelte 5 UI (the stick's app and Fathom for Windows)
 image/               Debian 13 live image recipe, boot menus, first-boot services
 .github/workflows    CI: tests, .deb, signed drivers, image, QEMU boot test, release
 ```
@@ -209,13 +241,21 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   (SMBIOS tables, SPD chips, SMART, serial numbers, the kernel log) and answers the
   app over a socket only the kiosk user can open. Without it the app still works,
   with "Limited" access shown in the status bar. It writes in exactly two places:
-  FATHOM-DATA (one snapshot per boot, benchmark and stability runs, reports), and the driver key
+  FATHOM-DATA (a hardware record per boot, benchmark and stability runs, reports), and the driver key
   request (`mokutil --import`), which does nothing until a person confirms it on
   the blue screen.
 - **Benchmarks:** `fathomd` starts `fathom-bench` as a separate process, so the
   measurements stay out of the app and Stop is a clean kill. Memory reads use
   explicit AVX2/AVX-512 loads; GPU tests are Vulkan compute shaders
   (`crates/fathom-core/src/bench/shaders/`), on any vendor's driver.
+- **Fathom for Windows:** the same app, built for Windows in CI, in viewer mode:
+  no `fathomd`, no tests. The Linux-only parts of `fathom-core` (hardware readers,
+  benchmark and stability runners, the `fathomd` client) are compiled only where
+  the `fathom_live` flag is set (Linux); `FATHOM_PORTABLE=1` checks the Windows
+  subset on Linux. The image carries `Fathom.exe` on its boot partition, which
+  Windows does not show, and `fathom-data.service` copies it to FATHOM-DATA.
+  `FATHOM_VIEWER=1 FATHOM_STICK=<folder> FATHOM_PC_FOLDER=<folder>` runs viewer
+  mode on Linux against test folders.
 - **Signed drivers:** the CI job `drivers` builds NVIDIA's open kernel modules
   (from NVIDIA's Debian 13 repository), `it87` and `nct6687` for the image's kernel
   in a throwaway container, and signs them with the Fathom key. The image receives
@@ -230,7 +270,11 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   saved there. A third boot adds `fathom.autobench fathom.autostress
   fathom.autoreport`, so the image runs every benchmark, a one-minute stability
   test and saves a report by itself; the test checks both saved runs and that the
-  report has its HTML, JSON and a real PDF, with no serial numbers or MAC addresses. The core job also compares
+  report has its HTML, JSON and a real PDF, with no serial numbers or MAC addresses.
+  It also checks that `Fathom.exe` reached FATHOM-DATA and a dated hardware record
+  was saved. The Windows job runs the library tests on Windows (including the
+  verified move), builds the portable `.exe` and the installer, and checks that
+  `Fathom.exe` starts. The core job also compares
   Fathom's memory speed with an independent STREAM-style reference on the same
   machine and fails the build if Fathom reads more than 15% lower.
 
@@ -248,8 +292,9 @@ cd app
 npm install
 npm run sample        # regenerate public/sample/snapshot.json
 npm run dev           # http://localhost:1420
+                      # add ?viewer for Fathom for Windows (?viewer=empty: no stick)
 
-# Desktop window (Windows shows sample data; Linux reads real hardware)
+# Desktop window (Windows: Fathom for Windows; Linux reads real hardware)
 npx tauri dev
 ```
 

@@ -11,11 +11,13 @@ pub mod edid;
 pub mod ids;
 pub mod insights;
 pub mod jep106;
+pub mod library;
 pub mod model;
 pub mod report;
 pub mod root;
 pub mod sample;
 pub mod sensors;
+#[cfg(fathom_live)]
 pub mod service;
 pub mod stress;
 pub mod smbios;

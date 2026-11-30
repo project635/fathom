@@ -1,7 +1,7 @@
 <!-- Left navigation. Planned pages stay visible (so the map of the tool is
      honest) but are marked with the phase that delivers them. -->
 <script lang="ts">
-  import { PAGES } from "../lib/pages";
+  import { pagesFor } from "../lib/pages";
   import { app } from "../lib/state.svelte";
   import { counts } from "../lib/insights";
 
@@ -22,11 +22,11 @@
     <span>Fathom</span>
   </div>
 
-  {#each groups as g}
+  {#each groups.filter((g) => pagesFor(app.viewer).some((p) => p.group === g)) as g}
     <div class="group">
       {#if g !== "Overview"}<h2>{g}</h2>{/if}
       <ul>
-        {#each PAGES.filter((p) => p.group === g) as p (p.id)}
+        {#each pagesFor(app.viewer).filter((p) => p.group === g) as p (p.id)}
           <li>
             <button
               class:active={app.page === p.id}

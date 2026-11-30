@@ -1,4 +1,4 @@
-# Fathom CI: test -> app .deb + signed drivers -> USB image -> QEMU boot test -> release.
+# Fathom CI: test -> app .deb + signed drivers + Windows app -> USB image -> QEMU boot test -> release.
 name: build
 
 on:
@@ -39,6 +39,8 @@ jobs:
         run: cargo test -p fathom-core
       - name: Clippy
         run: cargo clippy -p fathom-core --all-targets -- -D warnings
+      - name: The Windows subset builds without Linux-only code
+        run: FATHOM_PORTABLE=1 cargo clippy -p fathom-core --lib -- -D warnings
       - name: Generated TypeScript types are committed
         run: git diff --exit-code -- app/src/types/generated
       - name: Memory benchmark agrees with a STREAM-style reference
@@ -97,6 +99,53 @@ jobs:
           path: target/release/bundle/deb/*.deb
           retention-days: 7
 
+  # Fathom for Windows: the same app in viewer mode (saved results, verified
+  # move off the stick). Portable Fathom.exe goes on the stick and the release;
+  # the NSIS installer goes on the release.
+  windows:
+    name: Fathom for Windows (.exe, installer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Test the Windows build of fathom-core (library, verified move, reports)
+        run: cargo test -p fathom-core --lib
+      - name: Clippy (Windows)
+        run: cargo clippy -p fathom-core -p fathom --lib -- -D warnings
+      - name: Build app and installer
+        working-directory: app
+        run: |
+          npm ci
+          npx tauri build --bundles nsis
+      - name: Starts and keeps running (WebView2, admin manifest)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath target\release\fathom.exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { throw "Fathom.exe exited with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+          Write-Host "Fathom.exe ran for 15 s"
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item target\release\fathom.exe out\Fathom.exe
+          Copy-Item target\release\bundle\nsis\*-setup.exe out\
+          Get-ChildItem out | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fathom-windows
+          path: out/*.exe
+          retention-days: 7
+
   drivers:
     name: Signed drivers (NVIDIA, sensors)
     runs-on: ubuntu-24.04
@@ -119,7 +168,7 @@ jobs:
 
   image:
     name: USB image
-    needs: [app, drivers]
+    needs: [app, drivers, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -131,6 +180,10 @@ jobs:
         with:
           name: fathom-drivers
           path: drivers
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-windows
+          path: windows
       - name: Version
         id: v
         run: |
@@ -149,7 +202,7 @@ jobs:
               apt-get install -y -qq --no-install-recommends \
                 mmdebstrap squashfs-tools dosfstools mtools gdisk \
                 syslinux syslinux-common xz-utils ca-certificates >/dev/null
-              DRIVERS=drivers/fathom-drivers.tar image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
+              DRIVERS=drivers/fathom-drivers.tar WINDOWS_EXE=windows/Fathom.exe image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
             '
           sudo chown -R "$(id -u):$(id -g)" out
       - uses: actions/upload-artifact@v4
@@ -235,6 +288,15 @@ jobs:
         with:
           name: fathom-deb
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: fathom-windows
+          path: win
+      - name: Name the Windows files by version
+        run: |
+          v="${{ inputs.release_version }}"; v="${v:-${GITHUB_REF_NAME#v}}"
+          mv win/Fathom.exe "out/Fathom-${v}-portable.exe"
+          mv win/*-setup.exe out/
       - name: Tag name
         id: tag
         run: |
@@ -255,9 +317,12 @@ jobs:
             - **balenaEtcher:** select the `.img.xz` and the stick, then Flash.
 
             Boot the PC from the stick (UEFI with Secure Boot, or legacy BIOS). `.sha256` has checksums; `.packages` lists every Debian package inside.
+
+            **Fathom for Windows** shows the stick's saved results and moves them to your PC to free space. After the stick has started a PC once, open `Fathom.exe` on its FATHOM-DATA drive, or use `Fathom-…-portable.exe` or the `…-setup.exe` installer below. It asks for administrator rights, and Windows SmartScreen may warn that it is unsigned: choose **More info → Run anyway**.
           files: |
             out/*.img.xz
             out/*.sha256
             out/*.packages
             out/*.deb
+            out/*.exe
           generate_release_notes: true

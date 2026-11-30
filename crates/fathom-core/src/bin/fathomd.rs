@@ -129,6 +129,11 @@ fn handle(stream: UnixStream) {
                 Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
             }
         }
+        // Free space on FATHOM-DATA, for the "stick nearly full" warning (null if not mounted).
+        "space" => {
+            let space = data_mounted().then(|| fathom_core::library::space(Path::new(DATA_DIR))).flatten();
+            serde_json::to_string(&space).unwrap_or_default()
+        }
         "bench-status" => serde_json::to_string(&BENCH.status()).unwrap_or_default(),
         "bench-cancel" => {
             BENCH.cancel();
@@ -316,7 +321,8 @@ fn data_mounted() -> bool {
         .unwrap_or(false)
 }
 
-/// Write Fathom/last-snapshot.json on FATHOM-DATA, if it is mounted.
+/// Write Fathom/last-snapshot.json and snapshots/<date>_<pc>.json on
+/// FATHOM-DATA, if it is mounted.
 fn save_boot_snapshot() {
     if !data_mounted() {
         eprintln!("fathomd: FATHOM-DATA not mounted; boot snapshot not saved");
@@ -335,5 +341,11 @@ fn save_boot_snapshot() {
     match result {
         Ok(()) => eprintln!("fathomd: saved {dst}"),
         Err(e) => eprintln!("fathomd: could not save boot snapshot: {e}"),
+    }
+    // Plus a dated copy per boot: the hardware record Fathom for Windows lists
+    // and can move off the stick.
+    match fathom_core::library::save_snapshot(Path::new(&dir), &snap) {
+        Ok(p) => eprintln!("fathomd: saved {}", p.display()),
+        Err(e) => eprintln!("fathomd: could not save the hardware record: {e}"),
     }
 }

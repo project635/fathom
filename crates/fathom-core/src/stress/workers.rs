@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::model::StressPart;
+use crate::stress::model::StressPart;
 use super::{idx, Shared};
 use crate::bench::{cpu, disk, gpu, memory::Buf, sys};
 

@@ -15,12 +15,29 @@ log() { echo "fathom-data: $*"; }
 MOUNT=/var/lib/fathom/data
 mkdir -p "$MOUNT"
 
+# Fathom for Windows: the image carries Fathom.exe on the boot partition,
+# which Windows does not show (it is an EFI system partition). Put a copy at
+# the top of FATHOM-DATA, the drive Windows does show, and refresh it when
+# the image carries a different version.
+install_windows_app() {
+  local src=/run/live/medium/windows/Fathom.exe dst=$MOUNT/Fathom.exe
+  [[ -f "$src" ]] || return 0
+  cmp -s "$src" "$dst" && return 0
+  if cp "$src" "$dst.tmp" && mv -f "$dst.tmp" "$dst"; then
+    log "copied Fathom.exe to FATHOM-DATA for Windows"
+  else
+    rm -f "$dst.tmp"
+    log "could not copy Fathom.exe to FATHOM-DATA"
+  fi
+}
+
 mount_data() {
   local dev=$1
   local uid gid
   uid=$(id -u fathom) gid=$(id -g fathom)
   if mount -t exfat -o "uid=$uid,gid=$gid,umask=022" "$dev" "$MOUNT"; then
     log "mounted $dev at $MOUNT"
+    install_windows_app
   else
     log "could not mount $dev; reports will stay in memory this session"
   fi

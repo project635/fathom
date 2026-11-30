@@ -2,7 +2,7 @@
      match; arrow keys move through results. -->
 <script lang="ts">
   import { app } from "../lib/state.svelte";
-  import { PAGES, pageById, type PageId } from "../lib/pages";
+  import { pagesFor, pageById, type PageId } from "../lib/pages";
   import { searchIndex } from "../lib/fields";
 
   interface Hit {
@@ -25,8 +25,8 @@
 
   const hits = $derived.by((): Hit[] => {
     const q = query.trim().toLowerCase();
-    if (!q) return PAGES.map((p) => ({ page: p.id, title: p.label, detail: p.blurb }));
-    const pageHits = PAGES.filter((p) => `${p.label} ${p.blurb}`.toLowerCase().includes(q)).map(
+    if (!q) return pagesFor(app.viewer).map((p) => ({ page: p.id, title: p.label, detail: p.blurb }));
+    const pageHits = pagesFor(app.viewer).filter((p) => `${p.label} ${p.blurb}`.toLowerCase().includes(q)).map(
       (p) => ({ page: p.id, title: p.label, detail: p.blurb }),
     );
     const fieldHits = app.snapshot

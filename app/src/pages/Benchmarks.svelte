@@ -16,7 +16,9 @@
   onMount(loadBench);
 
   let view = $state<"pc" | "compare">("pc");
-  const key = $derived(app.snapshot?.bench_key ?? null);
+  // Fathom for Windows shows the PC opened from Saved results (or the open record's).
+  const key = $derived(app.focusKey ?? app.snapshot?.bench_key ?? null);
+  const canRun = $derived(!app.viewer);
   const status = $derived(bench.status);
   const running = $derived(status?.running ?? false);
   const latest = $derived(latestFor(key, status?.run ?? null));
@@ -83,6 +85,9 @@
   const pct = $derived(status && status.total ? Math.round((status.done / status.total) * 100) : 0);
   const hasCache = $derived(CACHE.some((id) => latest.has(id)) || !bench.history.length);
 
+  // PC label of the results shown (viewer mode).
+  const latestPc = $derived(bench.history.find((r) => r.machine.key === key)?.machine.label ?? null);
+
   function run(tests: string[]) {
     if (!running) startBench(tests);
   }
@@ -93,6 +98,11 @@
   sub="How fast this PC's memory, processor, drives and graphics card are. Scores compare between Fathom runs and PCs, not with other benchmark programs."
 />
 
+{#if !canRun}
+  <p class="note viewer-note" role="status">
+    Saved results{latestPc ? ` for ${latestPc}` : ""}. Benchmarks run on the Fathom stick; use Compare PCs (Pro view) to see every PC.
+  </p>
+{:else}
 <div class="runbar" class:active={running}>
   {#if running && status}
     <div class="progress">
@@ -115,8 +125,9 @@
     </div>
   {/if}
 </div>
+{/if}
 
-{#if onBattery}
+{#if onBattery && canRun}
   <p class="note watch" role="status">This PC is running on battery. Plug it in first: on battery, most PCs slow down and the scores come out lower.</p>
 {/if}
 {#if lastRun?.conditions.throttled}
@@ -178,7 +189,7 @@
     {#if g.group !== "cache" || hasCache}
       <Section title={g.title} meta={g.meta}>
         <div class="group-run">
-          <button class="link" onclick={() => run([g.target])} disabled={running}>Run {g.title.toLowerCase()} tests</button>
+          {#if canRun}<button class="link" onclick={() => run([g.target])} disabled={running}>Run {g.title.toLowerCase()} tests</button>{/if}
         </div>
         {#if g.group === "cpu"}
           <table class="data-table bench">
@@ -194,7 +205,7 @@
                   <td class="num">{@render score(one, "")}</td>
                   <td class="num">{@render score(all, "")}</td>
                   <td class="ctx">{@render context(all ?? one)}</td>
-                  <td><button class="link" onclick={() => run([`cpu.${k}`])} disabled={running} aria-label={`Run ${CPU_NAMES[k]}`}>Run</button></td>
+                  <td>{#if canRun}<button class="link" onclick={() => run([`cpu.${k}`])} disabled={running} aria-label={`Run ${CPU_NAMES[k]}`}>Run</button>{/if}</td>
                 </tr>
               {/each}
             </tbody>
@@ -212,7 +223,7 @@
                   <th scope="row">{name}</th>
                   <td class="num">{@render score(l, UNITS[id.split(".").pop() ?? ""] ?? "GB/s")}</td>
                   <td class="ctx">{@render context(l)}</td>
-                  <td><button class="link" onclick={() => run([runTarget(id)])} disabled={running} aria-label={`Run ${g.title} ${name}`}>Run</button></td>
+                  <td>{#if canRun}<button class="link" onclick={() => run([runTarget(id)])} disabled={running} aria-label={`Run ${g.title} ${name}`}>Run</button>{/if}</td>
                 </tr>
               {/each}
             </tbody>
@@ -223,13 +234,13 @@
   {/each}
   <Section title="Drives" meta="Read speed of every drive; nothing on them is written or changed. Write speed is tested only on the Fathom stick.">
     <div class="group-run">
-      <button class="link" onclick={() => run(["drive"])} disabled={running}>Run drive tests</button>
+      {#if canRun}<button class="link" onclick={() => run(["drive"])} disabled={running}>Run drive tests</button>{/if}
     </div>
     {#each drives as [dev, label] (dev)}
       {@const tests = DRIVE_TESTS.filter(([k]) => k !== "write" || latest.has(`drive.${dev}.write`) || app.snapshot?.storage.find((d) => d.name === dev)?.boot_medium)}
       <h3 class="drive">
         {label}
-        <button class="link" onclick={() => run([`drive.${dev}`])} disabled={running} aria-label={`Run tests for ${label}`}>Run</button>
+        {#if canRun}<button class="link" onclick={() => run([`drive.${dev}`])} disabled={running} aria-label={`Run tests for ${label}`}>Run</button>{/if}
       </h3>
       <table class="data-table bench">
         <thead>
@@ -242,7 +253,7 @@
               <th scope="row">{name}</th>
               <td class="num">{@render score(l, "MB/s")}</td>
               <td class="ctx">{@render context(l)}</td>
-              <td><button class="link" onclick={() => run([`drive.${dev}.${k}`])} disabled={running} aria-label={`Run ${name} on ${label}`}>Run</button></td>
+              <td>{#if canRun}<button class="link" onclick={() => run([`drive.${dev}.${k}`])} disabled={running} aria-label={`Run ${name} on ${label}`}>Run</button>{/if}</td>
             </tr>
           {/each}
         </tbody>
@@ -254,12 +265,12 @@
 
   <Section title="Graphics" meta="The graphics card's compute speed and video memory, measured through Vulkan.">
     <div class="group-run">
-      <button class="link" onclick={() => run(["gpu"])} disabled={running}>Run graphics tests</button>
+      {#if canRun}<button class="link" onclick={() => run(["gpu"])} disabled={running}>Run graphics tests</button>{/if}
     </div>
     {#each gpus as [slug, label] (slug)}
       <h3 class="drive">
         {label}
-        <button class="link" onclick={() => run([`gpu.${slug}`])} disabled={running} aria-label={`Run tests for ${label}`}>Run</button>
+        {#if canRun}<button class="link" onclick={() => run([`gpu.${slug}`])} disabled={running} aria-label={`Run tests for ${label}`}>Run</button>{/if}
       </h3>
       <table class="data-table bench">
         <thead>
@@ -272,7 +283,7 @@
               <th scope="row">{name}</th>
               <td class="num">{@render score(l, unit)}</td>
               <td class="ctx">{@render context(l)}</td>
-              <td><button class="link" onclick={() => run([`gpu.${slug}.${k}`])} disabled={running} aria-label={`Run ${name} on ${label}`}>Run</button></td>
+              <td>{#if canRun}<button class="link" onclick={() => run([`gpu.${slug}.${k}`])} disabled={running} aria-label={`Run ${name} on ${label}`}>Run</button>{/if}</td>
             </tr>
           {/each}
         </tbody>

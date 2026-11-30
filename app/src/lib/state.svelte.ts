@@ -1,7 +1,10 @@
 // App-wide state (Svelte 5 runes). One object so components share it.
 
 import type { Snapshot } from "../types/generated/Snapshot";
-import { getAppInfo, getSnapshot, type AppInfo } from "./api";
+import type { Item } from "../types/generated/Item";
+import type { Space } from "../types/generated/Space";
+import { getAppInfo, getSnapshot, librarySnapshot, stickSpace, type AppInfo } from "./api";
+import { live } from "./live.svelte";
 import type { PageId } from "./pages";
 
 export type Mode = "easy" | "pro";
@@ -35,16 +38,64 @@ class AppState {
   mode = $state<Mode>(stored(MODE_KEY, ["easy", "pro"]) ?? "easy");
   theme = $state<Theme>("dark");
   searchOpen = $state(false);
+  /** Viewer mode: the saved hardware record on screen (null = newest). */
+  record = $state<Item | null>(null);
+  /** Viewer mode: no hardware record exists yet. */
+  noRecord = $state(false);
+  /** Viewer mode: the benchmark PC and stability run opened from Saved results. */
+  focusKey = $state<string | null>(null);
+  stabilityId = $state<string | null>(null);
+  /** On the stick: FATHOM-DATA space, checked every minute for the "nearly full" banner. */
+  space = $state<Space | null>(null);
+
+  /** Under 10% (or 1 GB) free, a stability test or report may not fit. */
+  get spaceLow(): boolean {
+    const sp = this.space;
+    return sp != null && (sp.free < sp.total * 0.1 || sp.free < 1024 ** 3);
+  }
+
+  /** Fathom for Windows: saved results only. */
+  get viewer(): boolean {
+    return this.info?.viewer ?? false;
+  }
 
   async load() {
     try {
       this.info = await getAppInfo();
       this.theme = stored(THEME_KEY, ["dark", "light"]) ?? this.defaultTheme();
-      this.snapshot = await getSnapshot();
+      if (this.viewer) {
+        // A saved record has no live sensors: show its readings instead.
+        live.stop();
+        if (this.page === "overview") this.page = "results";
+        try {
+          this.snapshot = await getSnapshot();
+          this.noRecord = false;
+          live.frame = this.snapshot.sensors;
+        } catch {
+          this.snapshot = null;
+          this.noRecord = true;
+        }
+      } else {
+        this.snapshot = await getSnapshot();
+        live.start();
+        const check = () => stickSpace().then((sp) => (this.space = sp)).catch(() => {});
+        void check();
+        setInterval(check, 60_000);
+      }
       this.error = null;
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     }
+  }
+
+  /** Viewer mode: show a saved hardware record on every hardware page. */
+  async openRecord(item: Item) {
+    this.snapshot = await librarySnapshot(item.id);
+    this.record = item;
+    this.noRecord = false;
+    live.frame = this.snapshot.sensors;
+    live.stats = {};
+    this.go("overview");
   }
 
   /** The kiosk has no OS theme to follow, so it starts dark. Elsewhere,

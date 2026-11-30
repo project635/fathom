@@ -133,6 +133,11 @@ pub fn request_report_save(socket: &str, serials: bool) -> Result<ReportSummary,
     request(socket, &format!("report-save {}", serials as u8), Duration::from_secs(90))
 }
 
+/// Total and free space on the stick's FATHOM-DATA (None if it is not mounted).
+pub fn request_space(socket: &str) -> Result<Option<crate::library::Space>, String> {
+    request(socket, "space", Duration::from_secs(5))
+}
+
 pub fn request_report_list(socket: &str) -> Result<Vec<ReportSummary>, String> {
     request(socket, "report-list", Duration::from_secs(10))
 }
