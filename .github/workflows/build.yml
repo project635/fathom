@@ -97,7 +97,7 @@ jobs:
         with:
           name: fathom-deb
           path: target/release/bundle/deb/*.deb
-          retention-days: 7
+          retention-days: 3
 
   # Fathom for Windows: the same app in viewer mode (saved results, verified
   # move off the stick). Portable Fathom.exe goes on the stick and the release;
@@ -144,7 +144,7 @@ jobs:
         with:
           name: fathom-windows
           path: out/*.exe
-          retention-days: 7
+          retention-days: 3
 
   drivers:
     name: Signed drivers (NVIDIA, sensors)
@@ -212,7 +212,9 @@ jobs:
             out/*.img.xz
             out/*.sha256
             out/*.packages
-          retention-days: 7
+          # Only the release job of the same run needs it; published downloads
+          # live on the release page. ~800 MB per run, so keep it one day.
+          retention-days: 1
           compression-level: 0
       # The raw image is handed to the boot test without re-compressing.
       - uses: actions/upload-artifact@v4
