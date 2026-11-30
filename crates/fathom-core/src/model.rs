@@ -528,6 +528,14 @@ pub struct Sensor {
     pub chip: String,
     /// True when the label is a real name rather than a numbered input.
     pub labelled: bool,
+    /// Motherboard voltages: the rail's expected value (12.0 for +12V), when
+    /// Fathom knows the board. Absent in records saved before 1.2.
+    #[serde(default)]
+    pub nominal: Option<f64>,
+    /// Motherboard voltage input shown as the chip reads it, because the
+    /// board's wiring (which rail, which divider) is not known.
+    #[serde(default)]
+    pub unscaled: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

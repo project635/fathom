@@ -20,6 +20,8 @@ pub struct Sampler {
     /// hwmon device names are resolved once (they need several sysfs reads).
     names: HashMap<String, (String, String)>, // hwmon dir -> (chip, device label)
     nvidia_smi: Option<bool>,
+    /// DMI board vendor and name, read once, for motherboard voltage names.
+    board: Option<(String, String)>,
 }
 
 impl Sampler {
@@ -101,7 +103,17 @@ impl Sampler {
             if matches!(chip.as_str(), "BAT0" | "BAT1" | "ADP1" | "AC" | "ucsi_source_psy_USBC000:001") {
                 continue; // batteries live on the Power page
             }
-            out.extend(read_chip(root, &base, &chip, &device));
+            let mut chip_sensors = read_chip(root, &base, &chip, &device);
+            if crate::voltages::is_board_chip(&chip) {
+                // Name and scale the board's voltage inputs (or mark them unscaled).
+                let (vendor, product) = self.board.get_or_insert_with(|| {
+                    let dmi = |f: &str| root.value(&format!("/sys/class/dmi/id/{f}")).unwrap_or_default();
+                    (dmi("board_vendor"), dmi("board_name"))
+                });
+                let layout = crate::voltages::board_for(crate::voltages::BOARDS, vendor, product, &chip);
+                crate::voltages::apply(&mut chip_sensors, layout);
+            }
+            out.extend(chip_sensors);
         }
         out
     }
@@ -244,6 +256,8 @@ fn read_chip(root: &Root, base: &str, chip: &str, device: &str) -> Vec<Sensor> {
             crit: limit("crit"),
             chip: chip.to_string(),
             labelled,
+            nominal: None,
+            unscaled: false,
         });
     }
     // power*_average is what amdgpu exposes instead of power*_input.
@@ -264,6 +278,8 @@ fn read_chip(root: &Root, base: &str, chip: &str, device: &str) -> Vec<Sensor> {
                 crit: None,
                 chip: chip.to_string(),
                 labelled: true,
+                nominal: None,
+                unscaled: false,
             });
         }
     }
@@ -343,6 +359,8 @@ pub fn parse_nvidia_smi(csv: &str) -> Vec<Sensor> {
                     crit: None,
                     chip: "nvidia".into(),
                     labelled: true,
+                    nominal: None,
+                    unscaled: false,
                 });
             }
         };

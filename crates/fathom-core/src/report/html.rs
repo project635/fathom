@@ -416,6 +416,7 @@ fn detail_other(o: &mut String, s: &Snapshot, serials: bool) {
             ],
         );
     }
+    detail_voltages(o, s);
     if let Some(ev) = s.kernel_events.as_ref().filter(|v| !v.is_empty()) {
         o.push_str("<h2>Hardware messages in the kernel log</h2><table class=grid><thead><tr><th>Kind</th><th>Count</th><th>Example</th></tr></thead><tbody>");
         for k in ev {
@@ -423,6 +424,36 @@ fn detail_other(o: &mut String, s: &Snapshot, serials: bool) {
         }
         o.push_str("</tbody></table>");
     }
+}
+
+/// Motherboard rails at the moment the hardware was read: named and checked
+/// against nominal when the board is known, raw and marked otherwise.
+fn detail_voltages(o: &mut String, s: &Snapshot) {
+    use crate::model::SensorKind;
+    use crate::voltages::{deviation_pct, ATX_TOLERANCE_PCT, CMOS_BATTERY, CMOS_BATTERY_LOW_V};
+    let Some(f) = &s.sensors else { return };
+    let rails: Vec<_> = f.sensors.iter().filter(|x| x.kind == SensorKind::Voltage && x.device == "Motherboard").collect();
+    if rails.is_empty() {
+        return;
+    }
+    o.push_str("<h2>Motherboard voltages</h2>");
+    if rails.iter().any(|r| r.unscaled) {
+        o.push_str("<p class=dim>Fathom does not know how this board wires its voltage inputs, so inputs marked <em>unscaled</em> are the sensor chip's raw readings, not rail voltages.</p>");
+    }
+    o.push_str("<table class=grid><thead><tr><th>Rail</th><th class=num>Reading</th><th class=num>Expected</th><th>Within spec</th></tr></thead><tbody>");
+    for r in rails {
+        let (expected, verdict) = if r.label == CMOS_BATTERY {
+            ("3.0 V".to_string(), if r.value < CMOS_BATTERY_LOW_V { "Low, replace the coin cell".to_string() } else { format!("Yes, above {CMOS_BATTERY_LOW_V} V") })
+        } else if let (Some(n), Some(d)) = (r.nominal, deviation_pct(r)) {
+            (format!("{n} V"), format!("{}, {d:+.1}%", if d.abs() > ATX_TOLERANCE_PCT { "No" } else { "Yes" }))
+        } else if r.unscaled {
+            ("—".into(), "Unknown (unscaled)".into())
+        } else {
+            ("—".into(), "Varies by setting".into())
+        };
+        let _ = write!(o, "<tr><td>{}</td><td class=num>{:.3} V</td><td class=num>{expected}</td><td>{}</td></tr>", e(&r.label), r.value, e(&verdict));
+    }
+    let _ = write!(o, "</tbody></table><p class=dim>ATX power supplies keep the +12V, +5V and +3.3V rails within ±{ATX_TOLERANCE_PCT:.0}% of their rated value.</p>");
 }
 
 fn detail_bench(o: &mut String, b: &BenchRun) {

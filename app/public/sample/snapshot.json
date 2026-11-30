@@ -1,6 +1,6 @@
 {
   "schema_version": 4,
-  "collected_at": "2026-11-30T15:10:25.499076206Z",
+  "collected_at": "2026-11-30T22:11:52.408189869Z",
   "source": "sample",
   "system": {
     "manufacturer": "ASUS",
@@ -975,7 +975,9 @@
         "max": null,
         "crit": null,
         "chip": "k10temp",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "k10temp/temp3",
@@ -986,7 +988,9 @@
         "max": null,
         "crit": null,
         "chip": "k10temp",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "k10temp/temp4",
@@ -997,7 +1001,9 @@
         "max": null,
         "crit": null,
         "chip": "k10temp",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nct6799/temp1",
@@ -1008,7 +1014,9 @@
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nct6799/temp2",
@@ -1019,7 +1027,9 @@
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nct6799/fan1",
@@ -1030,7 +1040,9 @@
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nct6799/fan2",
@@ -1041,7 +1053,9 @@
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": false
+        "labelled": false,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nct6799/fan4",
@@ -1052,29 +1066,100 @@
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": false
+        "labelled": false,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nct6799/in0",
         "device": "Motherboard",
-        "label": "Vcore",
+        "label": "CPU core",
         "kind": "voltage",
         "value": 1.02,
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
+      },
+      {
+        "id": "nct6799/in4",
+        "device": "Motherboard",
+        "label": "+12V",
+        "kind": "voltage",
+        "value": 12.096,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true,
+        "nominal": 12.0,
+        "unscaled": false
       },
       {
         "id": "nct6799/in1",
         "device": "Motherboard",
-        "label": "Voltage input 1",
+        "label": "+5V",
         "kind": "voltage",
-        "value": 1.016,
+        "value": 5.04,
         "max": null,
         "crit": null,
         "chip": "nct6799",
-        "labelled": false
+        "labelled": true,
+        "nominal": 5.0,
+        "unscaled": false
+      },
+      {
+        "id": "nct6799/in3",
+        "device": "Motherboard",
+        "label": "+3.3V",
+        "kind": "voltage",
+        "value": 3.344,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true,
+        "nominal": 3.3,
+        "unscaled": false
+      },
+      {
+        "id": "nct6799/in7",
+        "device": "Motherboard",
+        "label": "+3.3V standby",
+        "kind": "voltage",
+        "value": 3.36,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true,
+        "nominal": 3.3,
+        "unscaled": false
+      },
+      {
+        "id": "nct6799/in9",
+        "device": "Motherboard",
+        "label": "DRAM",
+        "kind": "voltage",
+        "value": 1.352,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
+      },
+      {
+        "id": "nct6799/in8",
+        "device": "Motherboard",
+        "label": "CMOS battery",
+        "kind": "voltage",
+        "value": 3.12,
+        "max": null,
+        "crit": null,
+        "chip": "nct6799",
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nvme/temp1",
@@ -1085,7 +1170,9 @@
         "max": 81.85,
         "crit": 84.85,
         "chip": "nvme",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "drivetemp/temp1",
@@ -1096,7 +1183,9 @@
         "max": 60.0,
         "crit": null,
         "chip": "drivetemp",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "spd5118-1-0051/temp1",
@@ -1107,7 +1196,9 @@
         "max": 55.0,
         "crit": 85.0,
         "chip": "spd5118",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "spd5118-1-0053/temp1",
@@ -1118,7 +1209,9 @@
         "max": 55.0,
         "crit": 85.0,
         "chip": "spd5118",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nvidia0/temp",
@@ -1129,7 +1222,9 @@
         "max": null,
         "crit": null,
         "chip": "nvidia",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nvidia0/fan",
@@ -1140,7 +1235,9 @@
         "max": null,
         "crit": null,
         "chip": "nvidia",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nvidia0/power",
@@ -1151,7 +1248,9 @@
         "max": null,
         "crit": null,
         "chip": "nvidia",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nvidia0/clock_gr",
@@ -1162,7 +1261,9 @@
         "max": null,
         "crit": null,
         "chip": "nvidia",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       },
       {
         "id": "nvidia0/load",
@@ -1173,7 +1274,9 @@
         "max": null,
         "crit": null,
         "chip": "nvidia",
-        "labelled": true
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
       }
     ]
   },

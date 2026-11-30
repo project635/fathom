@@ -12,8 +12,26 @@
   const f = $derived(live.frame);
   const KIND_ORDER = ["temperature", "fan", "power", "clock", "percent", "voltage", "current"];
 
+  // Motherboard voltages get their own panel (named rails, or raw inputs marked unscaled).
+  const isRail = (s: Sensor) => s.kind === "voltage" && s.device === "Motherboard";
   const shown = (s: Sensor) =>
-    app.mode === "pro" || (s.labelled || s.kind === "temperature") && !(s.kind === "fan" && s.value === 0 && !s.labelled);
+    !isRail(s) &&
+    (app.mode === "pro" || ((s.labelled || s.kind === "temperature") && !(s.kind === "fan" && s.value === 0 && !s.labelled)));
+  // Known rails in the order people expect; raw inputs by number.
+  const RAIL_ORDER = ["CPU core", "+12V", "+5V", "+3.3V", "+3.3V standby", "+5V standby", "DRAM", "SoC", "CMOS battery"];
+  const inputNo = (s: Sensor) => Number(s.id.match(/in(\d+)$/)?.[1] ?? 99);
+  const railRank = (s: Sensor) => (s.unscaled ? 100 + inputNo(s) : RAIL_ORDER.indexOf(s.label) >= 0 ? RAIL_ORDER.indexOf(s.label) : 50 + inputNo(s));
+  const rails = $derived((f?.sensors ?? []).filter(isRail).sort((a, b) => railRank(a) - railRank(b)));
+  /** Coin cell: a floor, not a tolerance (see voltages.rs). */
+  const CMOS = "CMOS battery";
+  const CMOS_LOW_V = 2.8;
+  const unscaled = $derived(rails.filter((r) => r.unscaled));
+  const board = $derived(
+    [app.snapshot?.system.board_vendor, app.snapshot?.system.board_name].filter(Boolean).join(" ") || "this motherboard",
+  );
+  /** ±% from nominal, for rails with a known nominal value. */
+  const dev = (r: Sensor) => (r.nominal ? ((r.value - r.nominal) / r.nominal) * 100 : null);
+  const ATX_PCT = 5;
 
   const groups = $derived.by(() => {
     const by = new Map<string, Sensor[]>();
@@ -28,7 +46,7 @@
       .map(([device, list]) => ({ device, list: list.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)) }));
   });
 
-  const hidden = $derived((f?.sensors.length ?? 0) - (f?.sensors.filter(shown).length ?? 0));
+  const hidden = $derived((f?.sensors.length ?? 0) - (f?.sensors.filter(shown).length ?? 0) - rails.length);
   const near = (s: Sensor) => (s.crit != null && s.value >= s.crit - 5) || (s.max != null && s.value >= s.max);
   const t = $derived(cpuTemp(f));
 </script>
@@ -63,6 +81,59 @@
       <dd>{t != null ? `${t.toFixed(0)} °C` : "—"}</dd>
     </div>
   </dl>
+
+  {#if rails.length}
+    <section aria-labelledby="rails-title">
+      <h2 id="rails-title">Motherboard voltages</h2>
+      {#if unscaled.length}
+        <p class="dim">
+          Fathom does not yet know how {board} wires its voltage inputs, so {unscaled.length === rails.length ? "these are" : "some are"} the
+          sensor chip's raw readings, marked <em>unscaled</em>. The +12V and +5V rails reach the chip through dividers, so a raw value
+          is not the rail voltage.
+        </p>
+      {/if}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Rail</th>
+            <th scope="col" class="num">Now</th>
+            <th scope="col" class="num">Expected</th>
+            <th scope="col">Within spec</th>
+            <th scope="col" class="num">Lowest</th>
+            <th scope="col" class="num">Highest</th>
+            {#if app.mode === "pro"}<th scope="col">Driver</th>{/if}
+            <th scope="col">Last 5 minutes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each rails as r (r.id)}
+            {@const st = live.stats[r.id]}
+            {@const d = dev(r)}
+            {@const cmosLow = r.label === CMOS && r.value < CMOS_LOW_V}
+            <tr class:hot={(d != null && Math.abs(d) > ATX_PCT) || cmosLow}>
+              <td>{r.label}{#if r.unscaled}<span class="tag">unscaled</span>{/if}</td>
+              <td class="num now">{r.value.toFixed(3)} V</td>
+              <td class="num dim">{r.nominal != null ? `${r.nominal} V` : r.label === CMOS ? "3.0 V" : "—"}</td>
+              <td>
+                {#if r.label === CMOS}
+                  <span class:off={cmosLow}>{cmosLow ? "Low, replace soon" : `Yes, above ${CMOS_LOW_V} V`}</span>
+                {:else if d != null}
+                  <span class:off={Math.abs(d) > ATX_PCT}>{Math.abs(d) > ATX_PCT ? "No" : "Yes"}, {d >= 0 ? "+" : "−"}{Math.abs(d).toFixed(1)}%</span>
+                {:else}
+                  <span class="dim">{r.unscaled ? "Unknown" : "Varies by setting"}</span>
+                {/if}
+              </td>
+              <td class="num dim">{st?.min != null ? `${st.min.toFixed(3)} V` : "—"}</td>
+              <td class="num dim">{st?.max != null ? `${st.max.toFixed(3)} V` : "—"}</td>
+              {#if app.mode === "pro"}<td class="dim">{r.chip}</td>{/if}
+              <td><Sparkline values={st?.history ?? []} label={`${r.label} trend`} /></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <p class="dim small">ATX power supplies keep the +12V, +5V and +3.3V rails within ±{ATX_PCT}% of their rated value.</p>
+    </section>
+  {/if}
 
   {#each groups as g (g.device)}
     <section>
@@ -159,6 +230,18 @@
   }
   tr.hot .now {
     color: var(--bad);
+  }
+  .tag {
+    margin-left: var(--space-2);
+    padding: 0 6px;
+    border: 1px solid var(--warn);
+    border-radius: 999px;
+    font-size: var(--t-sm);
+    color: var(--text);
+  }
+  .off {
+    color: var(--bad);
+    font-weight: 600;
   }
   .small {
     font-size: var(--t-sm);

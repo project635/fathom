@@ -21,4 +21,14 @@ chip: string,
 /**
  * True when the label is a real name rather than a numbered input.
  */
-labelled: boolean, };
+labelled: boolean, 
+/**
+ * Motherboard voltages: the rail's expected value (12.0 for +12V), when
+ * Fathom knows the board. Absent in records saved before 1.2.
+ */
+nominal: number | null, 
+/**
+ * Motherboard voltage input shown as the chip reads it, because the
+ * board's wiring (which rail, which divider) is not known.
+ */
+unscaled: boolean, };

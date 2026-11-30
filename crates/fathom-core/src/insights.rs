@@ -323,6 +323,25 @@ fn sensors(s: &Snapshot, out: &mut Vec<Insight>) {
                         Some("Check fans and airflow."));
                 }
             }
+            // Motherboard rails with a known nominal value (board recognized).
+            SensorKind::Voltage if x.label == crate::voltages::CMOS_BATTERY => {
+                if x.value < crate::voltages::CMOS_BATTERY_LOW_V {
+                    add(out, Severity::Watch, "sensors", "sensors.cmos_battery", Some(&x.id), format!("CMOS battery at {:.2} V", x.value),
+                        "The coin cell that keeps the clock and BIOS settings is running low (a new one reads about 3.0 V or more). When it is flat, the PC forgets its BIOS settings and the time after being unplugged.".into(),
+                        Some("Replace the CR2032 coin cell on the motherboard."));
+                }
+            }
+            SensorKind::Voltage => {
+                if let (Some(dev), Some(n)) = (crate::voltages::deviation_pct(x), x.nominal) {
+                    let tol = crate::voltages::ATX_TOLERANCE_PCT;
+                    let (sev, id) = if dev.abs() > 2.0 * tol { (Severity::Risk, "sensors.rail_far") } else { (Severity::Watch, "sensors.rail_off") };
+                    if dev.abs() > tol {
+                        add(out, sev, "sensors", id, Some(&x.id), format!("{} rail at {:.2} V ({dev:+.1}%)", x.label, x.value),
+                            format!("The {} rail should stay within ±{tol:.0}% of {n} V. A rail this far off usually points at a failing power supply, or a supply too weak for the load.", x.label),
+                            Some("Check the reading again under load (Stability test). If it stays out of range, test with another power supply."));
+                    }
+                }
+            }
             SensorKind::Fan if x.labelled && x.value == 0.0 && x.label.to_ascii_uppercase().contains("CPU") => {
                 add(out, Severity::Risk, "sensors", "sensors.cpu_fan_stopped", Some(&x.id), format!("{} reads 0 RPM", x.label),
                     "The CPU fan header reports no rotation. Either the fan is stopped or it is plugged into a different header.".into(),
@@ -423,6 +442,26 @@ mod tests {
         let ids = ids(&s);
         for want in ["board.old_bios", "board.secure_boot_off", "cpu.virtualization_off"] {
             assert!(ids.contains(&want.to_string()), "missing {want}: {ids:?}");
+        }
+    }
+
+    #[test]
+    fn voltage_rules() {
+        let mut s = crate::sample::snapshot();
+        let f = s.sensors.as_mut().unwrap();
+        // The sample board is recognized and healthy: no voltage findings.
+        assert!(!ids(&crate::sample::snapshot()).iter().any(|i| i.starts_with("sensors.rail") || i.starts_with("sensors.cmos_battery")));
+        for x in f.sensors.iter_mut() {
+            match x.label.as_str() {
+                "+12V" => x.value = 11.2,                    // -6.7%: outside ATX
+                "+5V" => x.value = 4.4,                      // -12%: far outside
+                crate::voltages::CMOS_BATTERY => x.value = 2.6, // low coin cell
+                _ => {}
+            }
+        }
+        let found = ids(&s);
+        for want in ["sensors.rail_off", "sensors.rail_far", "sensors.cmos_battery"] {
+            assert!(found.iter().any(|i| i.split(':').next() == Some(want)), "{want} missing from {found:?}");
         }
     }
 

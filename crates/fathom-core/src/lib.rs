@@ -22,6 +22,7 @@ pub mod stress;
 pub mod smbios;
 pub mod spd;
 pub mod text;
+pub mod voltages;
 
 use model::{DataSource, Snapshot, SCHEMA_VERSION};
 use root::Root;

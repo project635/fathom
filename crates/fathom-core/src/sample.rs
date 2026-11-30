@@ -379,6 +379,19 @@ pub fn sensors() -> SensorFrame {
         crit,
         chip: chip.into(),
         labelled: true,
+        nominal: None,
+        unscaled: false,
+    };
+    let rail = |id: &str, label: &str, v: f64, nominal: Option<f64>| Sensor {
+        id: id.into(),
+        device: "Motherboard".into(),
+        label: label.into(),
+        kind: SensorKind::Voltage,
+        value: v,
+        chip: "nct6799".into(),
+        labelled: true,
+        nominal,
+        ..Default::default()
     };
     let other = |id: &str, device: &str, label: &str, kind: SensorKind, v: f64, chip: &str, labelled: bool| Sensor {
         id: id.into(),
@@ -390,6 +403,8 @@ pub fn sensors() -> SensorFrame {
         crit: None,
         chip: chip.into(),
         labelled,
+        nominal: None,
+        unscaled: false,
     };
     SensorFrame {
         at_ms: 0,
@@ -407,8 +422,14 @@ pub fn sensors() -> SensorFrame {
             other("nct6799/fan1", "Motherboard", "CPU_FAN", SensorKind::Fan, 1180.0, "nct6799", true),
             other("nct6799/fan2", "Motherboard", "Fan 2", SensorKind::Fan, 860.0, "nct6799", false),
             other("nct6799/fan4", "Motherboard", "Fan 4", SensorKind::Fan, 0.0, "nct6799", false),
-            other("nct6799/in0", "Motherboard", "Vcore", SensorKind::Voltage, 1.02, "nct6799", true),
-            other("nct6799/in1", "Motherboard", "Voltage input 1", SensorKind::Voltage, 1.016, "nct6799", false),
+            // A recognized board: rails named and scaled (see voltages.rs).
+            rail("nct6799/in0", "CPU core", 1.02, None),
+            rail("nct6799/in4", "+12V", 12.096, Some(12.0)),
+            rail("nct6799/in1", "+5V", 5.04, Some(5.0)),
+            rail("nct6799/in3", "+3.3V", 3.344, Some(3.3)),
+            rail("nct6799/in7", "+3.3V standby", 3.36, Some(3.3)),
+            rail("nct6799/in9", "DRAM", 1.352, None),
+            rail("nct6799/in8", crate::voltages::CMOS_BATTERY, 3.12, None),
             t("nvme/temp1", "NVMe: Samsung SSD 990 PRO 2TB", "Drive", 41.85, Some(81.85), Some(84.85), "nvme"),
             t("drivetemp/temp1", "Drive: WDC WD40EZAZ-00SF3B0", "Drive", 36.0, Some(60.0), None, "drivetemp"),
             t("spd5118-1-0051/temp1", "Memory module (1-0051)", "Module", 38.25, Some(55.0), Some(85.0), "spd5118"),
