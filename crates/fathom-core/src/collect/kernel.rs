@@ -3,7 +3,6 @@
 //! throttling, lockups. Reads /dev/kmsg, which needs root (dmesg_restrict).
 
 use std::collections::BTreeMap;
-use std::io::Read;
 
 use crate::model::KernelEvent;
 use crate::root::Root;
@@ -58,6 +57,7 @@ fn read_kmsg_live() -> Option<Vec<String>> {
 /// Opened non-blocking so the read stops at the end of the buffer.
 #[cfg(unix)]
 fn read_kmsg_live() -> Option<Vec<String>> {
+    use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     const O_NONBLOCK: i32 = 0o4000; // Linux x86-64 / aarch64
     let mut f = std::fs::OpenOptions::new().read(true).custom_flags(O_NONBLOCK).open("/dev/kmsg").ok()?;

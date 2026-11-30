@@ -12,8 +12,49 @@
 //! FATHOM-DATA.
 
 use std::io::{BufRead, BufReader, Write};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
+
+#[cfg(not(unix))]
+use nosocket::UnixStream;
+
+/// Off Unix (Fathom for Windows) there is no fathomd. Connecting always
+/// fails with a plain message, so the other methods can never be reached.
+#[cfg(not(unix))]
+mod nosocket {
+    use std::io;
+    use std::time::Duration;
+
+    pub struct UnixStream(std::convert::Infallible);
+
+    impl UnixStream {
+        pub fn connect(_: &str) -> io::Result<UnixStream> {
+            Err(io::Error::new(io::ErrorKind::Unsupported, "it only runs on the Fathom USB stick"))
+        }
+        pub fn set_read_timeout(&self, _: Option<Duration>) -> io::Result<()> {
+            match self.0 {}
+        }
+        pub fn set_write_timeout(&self, _: Option<Duration>) -> io::Result<()> {
+            match self.0 {}
+        }
+    }
+
+    impl io::Read for UnixStream {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            match self.0 {}
+        }
+    }
+
+    impl io::Write for UnixStream {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            match self.0 {}
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            match self.0 {}
+        }
+    }
+}
 
 use crate::bench::model::{BenchRun, BenchStatus};
 use crate::report::{CheckupStatus, ReportSummary};

@@ -17,7 +17,6 @@ pub mod report;
 pub mod root;
 pub mod sample;
 pub mod sensors;
-#[cfg(fathom_live)]
 pub mod service;
 pub mod stress;
 pub mod smbios;
