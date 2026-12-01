@@ -16,7 +16,9 @@ pub fn collect(root: &Root, pci: &[PciDevice]) -> Vec<GpuInfo> {
                 board: d.subsystem.clone().filter(|s| !s.contains(':')),
                 driver: d.driver.clone(),
                 // amdgpu reports dedicated VRAM; other drivers do not expose it here.
-                vram_bytes: root.u64(&format!("{dir}/mem_info_vram_total")).filter(|&b| b > 0),
+                vram_bytes: root
+                    .u64(&format!("{dir}/mem_info_vram_total"))
+                    .filter(|&b| b > 0),
                 primary: root.value(&format!("{dir}/boot_vga")).as_deref() == Some("1"),
                 integrated: is_integrated(&d.vendor_id, name.as_deref().unwrap_or("")),
                 link: d.link.clone(),
@@ -36,8 +38,19 @@ fn is_integrated(vendor_id: &str, name: &str) -> bool {
     match vendor_id {
         "8086" => !has(&["Arc", "DG2", "Alchemist", "Battlemage", "BMG"]),
         "1002" => !has(&[
-            "Navi", "Radeon RX", "Radeon Pro", "Polaris", "Ellesmere", "Baffin", "Lexa",
-            "Vega 10", "Vega 20", "Fiji", "Hawaii", "Tahiti", "Instinct",
+            "Navi",
+            "Radeon RX",
+            "Radeon Pro",
+            "Polaris",
+            "Ellesmere",
+            "Baffin",
+            "Lexa",
+            "Vega 10",
+            "Vega 20",
+            "Fiji",
+            "Hawaii",
+            "Tahiti",
+            "Instinct",
         ]),
         _ => false,
     }
@@ -49,10 +62,16 @@ mod tests {
 
     #[test]
     fn integrated_split() {
-        assert!(is_integrated("8086", "Raptor Lake-S GT1 [UHD Graphics 770]"));
+        assert!(is_integrated(
+            "8086",
+            "Raptor Lake-S GT1 [UHD Graphics 770]"
+        ));
         assert!(!is_integrated("8086", "DG2 [Arc A770]"));
         assert!(is_integrated("1002", "Granite Ridge [Radeon Graphics]"));
-        assert!(!is_integrated("1002", "Navi 31 [Radeon RX 7900 XT/7900 XTX/7900M]"));
+        assert!(!is_integrated(
+            "1002",
+            "Navi 31 [Radeon RX 7900 XT/7900 XTX/7900M]"
+        ));
         assert!(!is_integrated("10de", "AD102 [GeForce RTX 4090]"));
     }
 }

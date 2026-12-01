@@ -64,6 +64,10 @@ pub fn summary(s: &Snapshot) -> String {
         None => "n/a",
     };
     let _ = writeln!(o, "Boot      {boot}, Secure Boot {sb}");
-    let _ = writeln!(o, "Kernel    {}", s.os.kernel_release.clone().unwrap_or_else(na));
+    let _ = writeln!(
+        o,
+        "Kernel    {}",
+        s.os.kernel_release.clone().unwrap_or_else(na)
+    );
     o
 }

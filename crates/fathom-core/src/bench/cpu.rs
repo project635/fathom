@@ -24,7 +24,14 @@ pub enum Kernel {
 }
 
 impl Kernel {
-    pub const ALL: [Kernel; 6] = [Kernel::Queens, Kernel::Fp32, Kernel::Fp64, Kernel::Aes, Kernel::Sha256, Kernel::Deflate];
+    pub const ALL: [Kernel; 6] = [
+        Kernel::Queens,
+        Kernel::Fp32,
+        Kernel::Fp64,
+        Kernel::Aes,
+        Kernel::Sha256,
+        Kernel::Deflate,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -71,7 +78,11 @@ impl Work {
             Kernel::Deflate => sample_text(4 << 20),
             _ => Vec::new(),
         };
-        Work { kernel, out: vec![0; data.len()], data }
+        Work {
+            kernel,
+            out: vec![0; data.len()],
+            data,
+        }
     }
 
     /// Do one unit of work; returns how much was done in the kernel's unit
@@ -95,7 +106,10 @@ impl Work {
                 self.data.len() as f64
             }
             Kernel::Deflate => {
-                black_box(miniz_oxide::deflate::compress_to_vec_zlib(black_box(&self.data), 6));
+                black_box(miniz_oxide::deflate::compress_to_vec_zlib(
+                    black_box(&self.data),
+                    6,
+                ));
                 self.data.len() as f64
             }
         }
@@ -134,7 +148,10 @@ pub fn run(kernel: Kernel, cpus: &[usize], dur: Duration) -> f64 {
             })
         })
         .collect();
-    handles.into_iter().map(|h| h.join().expect("benchmark thread panicked")).sum()
+    handles
+        .into_iter()
+        .map(|h| h.join().expect("benchmark thread panicked"))
+        .sum()
 }
 
 // --- Queens -----------------------------------------------------------------
@@ -156,7 +173,14 @@ pub fn queens_count(n: u32) -> (u64, u64) {
             let bit = free & free.wrapping_neg();
             free ^= bit;
             *nodes += 1;
-            go(all, cols | bit, (d1 | bit) << 1, (d2 | bit) >> 1, nodes, sols);
+            go(
+                all,
+                cols | bit,
+                (d1 | bit) << 1,
+                (d2 | bit) >> 1,
+                nodes,
+                sols,
+            );
         }
     }
     let (mut nodes, mut sols) = (0, 0);
@@ -211,7 +235,9 @@ macro_rules! mandel {
                         }
                     }
                     for l in 0..LANES {
-                        chk = chk.rotate_left(5) ^ (zr[l].to_bits() as u64) ^ ((zi[l].to_bits() as u64) << 1);
+                        chk = chk.rotate_left(5)
+                            ^ (zr[l].to_bits() as u64)
+                            ^ ((zi[l].to_bits() as u64) << 1);
                     }
                 }
             }
@@ -221,14 +247,20 @@ macro_rules! mandel {
             #[cfg(target_arch = "x86_64")]
             {
                 #[target_feature(enable = "avx512f")]
-                unsafe fn v512() -> (u64, u64) { $body() }
+                unsafe fn v512() -> (u64, u64) {
+                    $body()
+                }
                 #[target_feature(enable = "avx2,fma")]
-                unsafe fn v256() -> (u64, u64) { $body() }
+                unsafe fn v256() -> (u64, u64) {
+                    $body()
+                }
                 if std::arch::is_x86_feature_detected!("avx512f") {
                     // SAFETY: feature checked at runtime.
                     return unsafe { v512() };
                 }
-                if std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma") {
+                if std::arch::is_x86_feature_detected!("avx2")
+                    && std::arch::is_x86_feature_detected!("fma")
+                {
                     // SAFETY: features checked at runtime.
                     return unsafe { v256() };
                 }
@@ -244,8 +276,10 @@ mandel!(mandel_f64, mandel_f64_body, f64, 32);
 
 /// Deterministic text-like bytes: words from a small vocabulary with digits.
 pub fn sample_text(len: usize) -> Vec<u8> {
-    const WORDS: [&str; 16] = ["memory", "cache", "drive", "sensor", "fathom", "the", "and", "of", "error", "voltage",
-        "fan", "core", "thread", "speed", "board", "report"];
+    const WORDS: [&str; 16] = [
+        "memory", "cache", "drive", "sensor", "fathom", "the", "and", "of", "error", "voltage",
+        "fan", "core", "thread", "speed", "board", "report",
+    ];
     let mut out = Vec::with_capacity(len + 16);
     let mut x = 0x2545_F491_4F6C_DD1Du64;
     while out.len() < len {

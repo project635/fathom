@@ -24,7 +24,10 @@ fn device(root: &Root, ids: &IdDb, port: &str) -> Option<UsbDevice> {
     let d = format!("{USB}/{port}");
     let v = root.value(&format!("{d}/idVendor"))?;
     let p = root.value(&format!("{d}/idProduct"))?;
-    let (vid, pid) = (u16::from_str_radix(&v, 16).ok()?, u16::from_str_radix(&p, 16).ok()?);
+    let (vid, pid) = (
+        u16::from_str_radix(&v, 16).ok()?,
+        u16::from_str_radix(&p, 16).ok()?,
+    );
 
     // Device class 00 means "defined per interface": use the first interface.
     let mut class = root
@@ -33,7 +36,11 @@ fn device(root: &Root, ids: &IdDb, port: &str) -> Option<UsbDevice> {
         .unwrap_or(0);
     let mut iface_driver = None;
     if class == 0 {
-        if let Some(iface) = root.list(&d).into_iter().find(|n| n.starts_with(&format!("{port}:"))) {
+        if let Some(iface) = root
+            .list(&d)
+            .into_iter()
+            .find(|n| n.starts_with(&format!("{port}:")))
+        {
             let i = format!("{d}/{iface}");
             class = root
                 .value(&format!("{i}/bInterfaceClass"))
@@ -58,7 +65,9 @@ fn device(root: &Root, ids: &IdDb, port: &str) -> Option<UsbDevice> {
             .map(str::to_string)
             .or_else(|| root.value(&format!("{d}/product"))),
         class: class_name(class).map(str::to_string),
-        speed_mbps: root.value(&format!("{d}/speed")).and_then(|s| s.parse().ok()),
+        speed_mbps: root
+            .value(&format!("{d}/speed"))
+            .and_then(|s| s.parse().ok()),
         version: root.value(&format!("{d}/version")),
         driver: iface_driver.or_else(|| driver_name(root, &d)),
     })
@@ -94,5 +103,7 @@ pub fn class_name(c: u8) -> Option<&'static str> {
 
 /// Sort key so "3-10" comes after "3-2".
 fn natural(port: &str) -> Vec<u32> {
-    port.split(['-', '.']).map(|p| p.parse().unwrap_or(0)).collect()
+    port.split(['-', '.'])
+        .map(|p| p.parse().unwrap_or(0))
+        .collect()
 }

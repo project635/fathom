@@ -27,7 +27,9 @@ pub const CPU_LIMIT_C: f32 = 95.0;
 
 /// Saved stability runs, newest first.
 pub fn history(data_dir: &std::path::Path) -> Vec<StressRun> {
-    let Ok(rd) = std::fs::read_dir(data_dir.join("Fathom").join("stability")) else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir(data_dir.join("Fathom").join("stability")) else {
+        return Vec::new();
+    };
     let mut runs: Vec<StressRun> = rd
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
@@ -42,8 +44,16 @@ pub fn history(data_dir: &std::path::Path) -> Vec<StressRun> {
 pub fn save(data_dir: &std::path::Path, run: &StressRun) -> std::io::Result<std::path::PathBuf> {
     let dir = data_dir.join("Fathom").join("stability");
     std::fs::create_dir_all(&dir)?;
-    let stamp: String = run.started_at.chars().filter(|c| c.is_ascii_alphanumeric()).take(15).collect();
-    let path = dir.join(format!("{stamp}-{}.json", &run.machine.key[..8.min(run.machine.key.len())]));
+    let stamp: String = run
+        .started_at
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(15)
+        .collect();
+    let path = dir.join(format!(
+        "{stamp}-{}.json",
+        &run.machine.key[..8.min(run.machine.key.len())]
+    ));
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, serde_json::to_vec(run).unwrap_or_default())?;
     std::fs::rename(&tmp, &path)?;

@@ -19,7 +19,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fathom_core::bench::{self, model::BenchEvent, Options};
-use fathom_core::stress::{self, model::{StressEvent, StressPart}};
+use fathom_core::stress::{
+    self,
+    model::{StressEvent, StressPart},
+};
 
 /// Set by SIGTERM (async-signal-safe: one atomic store).
 static TERM: AtomicBool = AtomicBool::new(false);
@@ -35,7 +38,14 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--only" => filters = args.next().unwrap_or_default().split(',').map(str::to_string).collect(),
+            "--only" => {
+                filters = args
+                    .next()
+                    .unwrap_or_default()
+                    .split(',')
+                    .map(str::to_string)
+                    .collect()
+            }
             "--quick" => quick = true,
             "--json" => json = true,
             "--save" => save = args.next(),
@@ -57,17 +67,34 @@ fn main() {
     }
 
     let data_dir = save.as_ref().map(std::path::PathBuf::from);
-    let run = bench::run(&Options { filters, quick, data_dir }, |e| {
-        if json {
-            println!("{}", serde_json::to_string(&e).unwrap_or_default());
-        } else {
-            if let BenchEvent::Result(r) = e {
-                let name = format!("{}{}", r.subject.as_deref().map(|s| format!("{s}: ")).unwrap_or_default(), r.name);
-                let share = r.theoretical.map(|t| format!("({:.0}% of {t:.1})", r.value / t * 100.0)).unwrap_or_default();
-                eprintln!("{name:<58}{:>12.2} {:<14}{share}", r.value, r.unit);
+    let run = bench::run(
+        &Options {
+            filters,
+            quick,
+            data_dir,
+        },
+        |e| {
+            if json {
+                println!("{}", serde_json::to_string(&e).unwrap_or_default());
+            } else {
+                if let BenchEvent::Result(r) = e {
+                    let name = format!(
+                        "{}{}",
+                        r.subject
+                            .as_deref()
+                            .map(|s| format!("{s}: "))
+                            .unwrap_or_default(),
+                        r.name
+                    );
+                    let share = r
+                        .theoretical
+                        .map(|t| format!("({:.0}% of {t:.1})", r.value / t * 100.0))
+                        .unwrap_or_default();
+                    eprintln!("{name:<58}{:>12.2} {:<14}{share}", r.value, r.unit);
+                }
             }
-        }
-    });
+        },
+    );
     if let Some(dir) = save {
         match bench::save(std::path::Path::new(&dir), &run) {
             Ok(p) => eprintln!("saved {}", p.display()),
@@ -98,7 +125,12 @@ fn run_stress(parts: &str, minutes: u64, json: bool, save: Option<String>) {
         std::process::exit(2);
     }
     // SAFETY: installing a handler that only stores to an atomic.
-    unsafe { libc::signal(libc::SIGTERM, on_term as extern "C" fn(libc::c_int) as libc::sighandler_t) };
+    unsafe {
+        libc::signal(
+            libc::SIGTERM,
+            on_term as extern "C" fn(libc::c_int) as libc::sighandler_t,
+        )
+    };
     let stop = Arc::new(AtomicBool::new(false));
     let s2 = stop.clone();
     std::thread::spawn(move || loop {
@@ -107,18 +139,34 @@ fn run_stress(parts: &str, minutes: u64, json: bool, save: Option<String>) {
         }
         std::thread::sleep(Duration::from_millis(100));
     });
-    let o = stress::Options { parts, duration: (minutes > 0).then(|| Duration::from_secs(minutes * 60)), stop };
+    let o = stress::Options {
+        parts,
+        duration: (minutes > 0).then(|| Duration::from_secs(minutes * 60)),
+        stop,
+    };
     let run = stress::run(&o, |r| {
         if json {
-            println!("{}", serde_json::to_string(&StressEvent::Update(r.clone())).unwrap_or_default());
+            println!(
+                "{}",
+                serde_json::to_string(&StressEvent::Update(r.clone())).unwrap_or_default()
+            );
         } else {
             let last = r.samples.last();
             eprintln!(
                 "{:>6.0} s  CPU {:>5} °C  GPU {:>5} °C  {}",
                 r.elapsed_s,
-                last.and_then(|s| s.cpu_temp_c).map(|t| format!("{t:.0}")).unwrap_or("-".into()),
-                last.and_then(|s| s.gpu_temp_c).map(|t| format!("{t:.0}")).unwrap_or("-".into()),
-                r.parts.iter().filter(|p| p.active).map(|p| format!("{}: {}", p.part.name(), p.detail)).collect::<Vec<_>>().join(" | ")
+                last.and_then(|s| s.cpu_temp_c)
+                    .map(|t| format!("{t:.0}"))
+                    .unwrap_or("-".into()),
+                last.and_then(|s| s.gpu_temp_c)
+                    .map(|t| format!("{t:.0}"))
+                    .unwrap_or("-".into()),
+                r.parts
+                    .iter()
+                    .filter(|p| p.active)
+                    .map(|p| format!("{}: {}", p.part.name(), p.detail))
+                    .collect::<Vec<_>>()
+                    .join(" | ")
             );
         }
     });
@@ -128,11 +176,19 @@ fn run_stress(parts: &str, minutes: u64, json: bool, save: Option<String>) {
         }
     }
     if json {
-        println!("{}", serde_json::to_string(&StressEvent::Finished(run)).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string(&StressEvent::Finished(run)).unwrap_or_default()
+        );
     } else {
         eprintln!("\nResult: {:?} after {:.0} s", run.outcome, run.elapsed_s);
         for e in &run.errors {
-            eprintln!("error at {:.0} s ({}): {}", e.at_s, e.part.name(), e.message);
+            eprintln!(
+                "error at {:.0} s ({}): {}",
+                e.at_s,
+                e.part.name(),
+                e.message
+            );
         }
         for w in &run.warnings {
             eprintln!("note: {w}");

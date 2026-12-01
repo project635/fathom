@@ -18,10 +18,11 @@ pub mod root;
 pub mod sample;
 pub mod sensors;
 pub mod service;
-pub mod stress;
 pub mod smbios;
 pub mod spd;
+pub mod stress;
 pub mod text;
+pub mod voltage_boards;
 pub mod voltages;
 
 use model::{DataSource, Snapshot, SCHEMA_VERSION};
@@ -39,7 +40,10 @@ pub fn snapshot_from(root: &Root) -> Snapshot {
     let pci_ids = ids::IdDb::pci(root);
     let usb_ids = ids::IdDb::usb(root);
     if root.is_live() && pci_ids.vendor(0x8086).is_none() {
-        notes.push(model::Note { area: "names".into(), message: "pci.ids not found; devices shown by ID only".into() });
+        notes.push(model::Note {
+            area: "names".into(),
+            message: "pci.ids not found; devices shown by ID only".into(),
+        });
     }
 
     let cpu = collect::cpu::collect(root, &mut notes);

@@ -18,7 +18,12 @@ pub enum StressPart {
 }
 
 impl StressPart {
-    pub const ALL: [StressPart; 4] = [StressPart::Cpu, StressPart::Memory, StressPart::Gpu, StressPart::Drives];
+    pub const ALL: [StressPart; 4] = [
+        StressPart::Cpu,
+        StressPart::Memory,
+        StressPart::Gpu,
+        StressPart::Drives,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             StressPart::Cpu => "cpu",

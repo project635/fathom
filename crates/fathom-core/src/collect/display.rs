@@ -14,14 +14,22 @@ pub fn collect(root: &Root, pnp: &HashMap<String, String>) -> Vec<DisplayInfo> {
         // "card1-HDMI-A-1" (connectors), not "card1" or "renderD128".
         .filter_map(|n| {
             let (card, conn) = n.split_once('-')?;
-            card.starts_with("card").then(|| (n.clone(), conn.to_string()))
+            card.starts_with("card")
+                .then(|| (n.clone(), conn.to_string()))
         })
-        .filter(|(dir, _)| root.value(&format!("{DRM}/{dir}/status")).as_deref() == Some("connected"))
+        .filter(|(dir, _)| {
+            root.value(&format!("{DRM}/{dir}/status")).as_deref() == Some("connected")
+        })
         .map(|(dir, connector)| display(root, pnp, &dir, connector))
         .collect()
 }
 
-fn display(root: &Root, pnp: &HashMap<String, String>, dir: &str, connector: String) -> DisplayInfo {
+fn display(
+    root: &Root,
+    pnp: &HashMap<String, String>,
+    dir: &str,
+    connector: String,
+) -> DisplayInfo {
     let base = format!("{DRM}/{dir}");
     let mut modes: Vec<String> = root
         .read(&format!("{base}/modes"))
@@ -36,7 +44,11 @@ fn display(root: &Root, pnp: &HashMap<String, String>, dir: &str, connector: Str
         ..Default::default()
     };
 
-    if let Some(e) = root.read_bytes(&format!("{base}/edid")).ok().and_then(|b| edid::parse(&b)) {
+    if let Some(e) = root
+        .read_bytes(&format!("{base}/edid"))
+        .ok()
+        .and_then(|b| edid::parse(&b))
+    {
         info.manufacturer = pnp.get(&e.manufacturer_code).cloned();
         info.manufacturer_code = Some(e.manufacturer_code);
         info.product_code = Some(format!("{:04X}", e.product_code));

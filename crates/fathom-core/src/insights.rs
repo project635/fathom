@@ -26,7 +26,16 @@ pub fn analyze(s: &Snapshot) -> Vec<Insight> {
 }
 
 #[allow(clippy::too_many_arguments)] // one call per rule; named fields would only add noise
-fn add(out: &mut Vec<Insight>, sev: Severity, page: &str, id: &str, subject: Option<&str>, title: String, detail: String, action: Option<&str>) {
+fn add(
+    out: &mut Vec<Insight>,
+    sev: Severity,
+    page: &str,
+    id: &str,
+    subject: Option<&str>,
+    title: String,
+    detail: String,
+    action: Option<&str>,
+) {
     out.push(Insight {
         id: match subject {
             Some(s) => format!("{id}:{s}"),
@@ -54,18 +63,33 @@ fn memory(s: &Snapshot, out: &mut Vec<Insight>) {
         .max_by_key(|p| p.mts);
     match (running, best) {
         (Some(run), Some(p)) if p.mts > run => {
-            let kind = if p.name.starts_with("EXPO") { "EXPO" } else { "XMP" };
+            let kind = if p.name.starts_with("EXPO") {
+                "EXPO"
+            } else {
+                "XMP"
+            };
             add(out, Severity::Watch, "memory", "memory.below_profile", None,
                 format!("Memory running at {run} MT/s, rated for {} MT/s", p.mts),
                 format!("The modules store a tested {kind} profile for {} MT/s, but the board is running them at the safe default of {run} MT/s.", p.mts),
                 Some(&format!("Turn on {kind} in the BIOS (AMD boards may call it EXPO or DOCP; Intel boards XMP). If the system becomes unstable afterwards, turn it off again.")));
         }
         (Some(run), None) => {
-            if let Some(rated) = mods.iter().filter_map(|m| m.rated_mts).max().filter(|&r| r > run) {
-                add(out, Severity::Watch, "memory", "memory.below_rated", None,
+            if let Some(rated) = mods
+                .iter()
+                .filter_map(|m| m.rated_mts)
+                .max()
+                .filter(|&r| r > run)
+            {
+                add(
+                    out,
+                    Severity::Watch,
+                    "memory",
+                    "memory.below_rated",
+                    None,
                     format!("Memory running at {run} MT/s, rated for {rated} MT/s"),
                     "The modules report a higher supported speed than the one in use.".into(),
-                    Some("Check the memory speed setting in the BIOS."));
+                    Some("Check the memory speed setting in the BIOS."),
+                );
             }
         }
         _ => {}
@@ -78,7 +102,10 @@ fn memory(s: &Snapshot, out: &mut Vec<Insight>) {
             Some("Add a matching module in the slot the motherboard manual recommends for two modules (often A2 and B2)."));
     }
 
-    let parts: BTreeSet<&str> = mods.iter().filter_map(|m| m.part_number.as_deref()).collect();
+    let parts: BTreeSet<&str> = mods
+        .iter()
+        .filter_map(|m| m.part_number.as_deref())
+        .collect();
     if parts.len() > 1 {
         add(out, Severity::Info, "memory", "memory.mixed", None,
             "Memory modules are from different kits".into(),
@@ -101,7 +128,9 @@ fn graphics(s: &Snapshot, out: &mut Vec<Insight>) {
                 }
             }
         }
-        if g.vendor.as_deref().is_some_and(|v| v.starts_with("NVIDIA")) && g.driver.as_deref() != Some("nvidia") {
+        if g.vendor.as_deref().is_some_and(|v| v.starts_with("NVIDIA"))
+            && g.driver.as_deref() != Some("nvidia")
+        {
             let limited = "Temperatures, clocks, power and video memory for this card are limited without NVIDIA's driver.";
             let d = s.drivers.as_ref();
             let (detail, action) = match (d.and_then(|d| d.gpu), d.map(|d| d.key)) {
@@ -122,13 +151,30 @@ fn graphics(s: &Snapshot, out: &mut Vec<Insight>) {
                     None),
                 _ => (format!("{limited} It did not start on this PC."), None),
             };
-            add(out, Severity::Info, "graphics", "graphics.nvidia_limited", Some(&g.address),
-                "NVIDIA card running on the open-source driver".into(), detail, action);
+            add(
+                out,
+                Severity::Info,
+                "graphics",
+                "graphics.nvidia_limited",
+                Some(&g.address),
+                "NVIDIA card running on the open-source driver".into(),
+                detail,
+                action,
+            );
         }
     }
     // Motherboard sensor drivers refused by Secure Boot.
-    if let Some(d) = s.drivers.as_ref().filter(|d| d.key == KeyState::NotEnrolled) {
-        if d.sensors.iter().any(|x| matches!(x.state, SensorDriverState::KernelDriver | SensorDriverState::Refused)) {
+    if let Some(d) = s
+        .drivers
+        .as_ref()
+        .filter(|d| d.key == KeyState::NotEnrolled)
+    {
+        if d.sensors.iter().any(|x| {
+            matches!(
+                x.state,
+                SensorDriverState::KernelDriver | SensorDriverState::Refused
+            )
+        }) {
             add(out, Severity::Info, "sensors", "sensors.driver_key", None,
                 "Some motherboard readings are limited".into(),
                 "Fathom's newer fan and voltage driver for this board needs the Fathom driver key under Secure Boot.".into(),
@@ -147,25 +193,70 @@ fn storage(s: &Snapshot, out: &mut Vec<Insight>) {
         if let Some(sm) = &d.smart {
             let cw = sm.critical_warning.unwrap_or(0);
             if sm.passed == Some(false) {
-                add(out, Severity::Risk, "storage", "storage.failed", subj, format!("{name} reports it is failing"),
-                    "The drive's own health check (SMART) reports a failure.".into(), backup);
+                add(
+                    out,
+                    Severity::Risk,
+                    "storage",
+                    "storage.failed",
+                    subj,
+                    format!("{name} reports it is failing"),
+                    "The drive's own health check (SMART) reports a failure.".into(),
+                    backup,
+                );
             }
             if cw & 0b0100 != 0 {
-                add(out, Severity::Risk, "storage", "storage.degraded", subj, format!("{name} reports degraded reliability"),
-                    "The drive has flagged that its reliability is degraded.".into(), backup);
+                add(
+                    out,
+                    Severity::Risk,
+                    "storage",
+                    "storage.degraded",
+                    subj,
+                    format!("{name} reports degraded reliability"),
+                    "The drive has flagged that its reliability is degraded.".into(),
+                    backup,
+                );
             }
             if cw & 0b1000 != 0 {
-                add(out, Severity::Risk, "storage", "storage.readonly", subj, format!("{name} switched itself to read-only"),
-                    "Drives do this at the end of their life to protect the data still on them.".into(), Some("Copy the data off and replace the drive."));
+                add(
+                    out,
+                    Severity::Risk,
+                    "storage",
+                    "storage.readonly",
+                    subj,
+                    format!("{name} switched itself to read-only"),
+                    "Drives do this at the end of their life to protect the data still on them."
+                        .into(),
+                    Some("Copy the data off and replace the drive."),
+                );
             }
             for (n, id, what) in [
-                (sm.media_errors, "storage.media_errors", "media errors (data it could not read or write)"),
-                (sm.pending_sectors, "storage.pending", "sectors waiting to be replaced because they could not be read"),
-                (sm.uncorrectable_sectors, "storage.uncorrectable", "sectors that could not be recovered"),
+                (
+                    sm.media_errors,
+                    "storage.media_errors",
+                    "media errors (data it could not read or write)",
+                ),
+                (
+                    sm.pending_sectors,
+                    "storage.pending",
+                    "sectors waiting to be replaced because they could not be read",
+                ),
+                (
+                    sm.uncorrectable_sectors,
+                    "storage.uncorrectable",
+                    "sectors that could not be recovered",
+                ),
             ] {
                 if let Some(n) = n.filter(|&n| n > 0) {
-                    add(out, Severity::Risk, "storage", id, subj, format!("{name}: {n} {}", what.split(" (").next().unwrap_or(what)),
-                        format!("The drive has recorded {n} {what}."), backup);
+                    add(
+                        out,
+                        Severity::Risk,
+                        "storage",
+                        id,
+                        subj,
+                        format!("{name}: {n} {}", what.split(" (").next().unwrap_or(what)),
+                        format!("The drive has recorded {n} {what}."),
+                        backup,
+                    );
                 }
             }
             if let Some(n) = sm.reallocated_sectors.filter(|&n| n > 0) {
@@ -179,9 +270,19 @@ fn storage(s: &Snapshot, out: &mut Vec<Insight>) {
                     Some("Keep backups current and plan a replacement."));
             }
             if cw & 0b0001 != 0 {
-                add(out, Severity::Watch, "storage", "storage.spare", subj, format!("{name} is low on spare blocks"),
-                    format!("Spare blocks ({}%) have fallen below the drive's own safety threshold.", sm.available_spare.unwrap_or(0)),
-                    Some("Back up the drive and plan a replacement."));
+                add(
+                    out,
+                    Severity::Watch,
+                    "storage",
+                    "storage.spare",
+                    subj,
+                    format!("{name} is low on spare blocks"),
+                    format!(
+                        "Spare blocks ({}%) have fallen below the drive's own safety threshold.",
+                        sm.available_spare.unwrap_or(0)
+                    ),
+                    Some("Back up the drive and plan a replacement."),
+                );
             }
             let hot = if d.media == "HDD" { 50 } else { 70 };
             if let Some(t) = sm.temperature_c.filter(|&t| t >= hot) {
@@ -209,12 +310,28 @@ fn storage(s: &Snapshot, out: &mut Vec<Insight>) {
 
 fn usb(s: &Snapshot, out: &mut Vec<Insight>) {
     for u in &s.usb {
-        let v: f64 = u.version.as_deref().and_then(|v| v.trim().parse().ok()).unwrap_or(0.0);
-        if v >= 3.0 && u.speed_mbps.is_some_and(|sp| sp <= 480.0) && u.class.as_deref() != Some("Hub") {
-            add(out, Severity::Watch, "devices", "usb.slow", Some(&u.port),
-                format!("{} is running at USB 2 speed", u.name.as_deref().unwrap_or("A USB 3 device")),
+        let v: f64 = u
+            .version
+            .as_deref()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0.0);
+        if v >= 3.0
+            && u.speed_mbps.is_some_and(|sp| sp <= 480.0)
+            && u.class.as_deref() != Some("Hub")
+        {
+            add(
+                out,
+                Severity::Watch,
+                "devices",
+                "usb.slow",
+                Some(&u.port),
+                format!(
+                    "{} is running at USB 2 speed",
+                    u.name.as_deref().unwrap_or("A USB 3 device")
+                ),
                 "This USB 3 device connected at 480 Mb/s, about a tenth of what it can do.".into(),
-                Some("Use a USB 3 port (often blue or marked SS) or a different cable."));
+                Some("Use a USB 3 port (often blue or marked SS) or a different cable."),
+            );
         }
     }
 }
@@ -224,7 +341,13 @@ fn usb(s: &Snapshot, out: &mut Vec<Insight>) {
 fn power(s: &Snapshot, out: &mut Vec<Insight>) {
     for b in &s.power.batteries {
         if let Some(h) = b.health_percent {
-            let sev = if h < 60.0 { Severity::Risk } else if h < 80.0 { Severity::Watch } else { continue };
+            let sev = if h < 60.0 {
+                Severity::Risk
+            } else if h < 80.0 {
+                Severity::Watch
+            } else {
+                continue;
+            };
             add(out, sev, "power", "power.battery_wear", Some(&b.name), format!("Battery holds {h}% of its original charge"),
                 "Below 80% is usually the point to consider a replacement; below 60% runtime is badly reduced.".into(),
                 Some("Replace the battery if runtime matters."));
@@ -264,7 +387,11 @@ fn board(s: &Snapshot, out: &mut Vec<Insight>) {
 // --- Processor --------------------------------------------------------------
 
 fn cpu(s: &Snapshot, out: &mut Vec<Insight>) {
-    let virt = s.cpu.features.iter().find(|f| f.flag == "vmx" || f.flag == "svm");
+    let virt = s
+        .cpu
+        .features
+        .iter()
+        .find(|f| f.flag == "vmx" || f.flag == "svm");
     if let Some(v) = virt.filter(|v| !v.present) {
         add(out, Severity::Info, "cpu", "cpu.virtualization_off", None,
             format!("{} is not available", v.name),
@@ -301,7 +428,16 @@ fn kernel(s: &Snapshot, out: &mut Vec<Insight>) {
                 "The system briefly stopped responding. This can be a driver problem or unstable hardware settings.", None),
             _ => continue,
         };
-        add(out, sev, page, &format!("kernel.{}", e.kind), None, title, format!("{detail} First entry: \"{}\"", e.example), action);
+        add(
+            out,
+            sev,
+            page,
+            &format!("kernel.{}", e.kind),
+            None,
+            title,
+            format!("{detail} First entry: \"{}\"", e.example),
+            action,
+        );
     }
 }
 
@@ -314,13 +450,28 @@ fn sensors(s: &Snapshot, out: &mut Vec<Insight>) {
             SensorKind::Temperature => {
                 let label = format!("{} {}", x.device, x.label);
                 if x.crit.is_some_and(|c| x.value >= c) {
-                    add(out, Severity::Risk, "sensors", "sensors.crit", Some(&x.id), format!("{label} at its critical limit ({:.0} °C)", x.value),
-                        "The hardware is at the temperature where it shuts down or throttles hard.".into(),
-                        Some("Shut down and check cooling before running anything demanding."));
+                    add(
+                        out,
+                        Severity::Risk,
+                        "sensors",
+                        "sensors.crit",
+                        Some(&x.id),
+                        format!("{label} at its critical limit ({:.0} °C)", x.value),
+                        "The hardware is at the temperature where it shuts down or throttles hard."
+                            .into(),
+                        Some("Shut down and check cooling before running anything demanding."),
+                    );
                 } else if x.max.is_some_and(|m| x.value >= m) {
-                    add(out, Severity::Watch, "sensors", "sensors.max", Some(&x.id), format!("{label} above its warning limit ({:.0} °C)", x.value),
+                    add(
+                        out,
+                        Severity::Watch,
+                        "sensors",
+                        "sensors.max",
+                        Some(&x.id),
+                        format!("{label} above its warning limit ({:.0} °C)", x.value),
                         "The hardware reports it is hotter than its warning threshold.".into(),
-                        Some("Check fans and airflow."));
+                        Some("Check fans and airflow."),
+                    );
                 }
             }
             // Motherboard rails with a known nominal value (board recognized).
@@ -334,7 +485,11 @@ fn sensors(s: &Snapshot, out: &mut Vec<Insight>) {
             SensorKind::Voltage => {
                 if let (Some(dev), Some(n)) = (crate::voltages::deviation_pct(x), x.nominal) {
                     let tol = crate::voltages::ATX_TOLERANCE_PCT;
-                    let (sev, id) = if dev.abs() > 2.0 * tol { (Severity::Risk, "sensors.rail_far") } else { (Severity::Watch, "sensors.rail_off") };
+                    let (sev, id) = if dev.abs() > 2.0 * tol {
+                        (Severity::Risk, "sensors.rail_far")
+                    } else {
+                        (Severity::Watch, "sensors.rail_off")
+                    };
                     if dev.abs() > tol {
                         add(out, sev, "sensors", id, Some(&x.id), format!("{} rail at {:.2} V ({dev:+.1}%)", x.label, x.value),
                             format!("The {} rail should stay within ±{tol:.0}% of {n} V. A rail this far off usually points at a failing power supply, or a supply too weak for the load.", x.label),
@@ -342,7 +497,9 @@ fn sensors(s: &Snapshot, out: &mut Vec<Insight>) {
                     }
                 }
             }
-            SensorKind::Fan if x.labelled && x.value == 0.0 && x.label.to_ascii_uppercase().contains("CPU") => {
+            SensorKind::Fan
+                if x.labelled && x.value == 0.0 && x.label.to_ascii_uppercase().contains("CPU") =>
+            {
                 add(out, Severity::Risk, "sensors", "sensors.cpu_fan_stopped", Some(&x.id), format!("{} reads 0 RPM", x.label),
                     "The CPU fan header reports no rotation. Either the fan is stopped or it is plugged into a different header.".into(),
                     Some("Check the CPU fan spins and is connected to the CPU_FAN header."));
@@ -352,7 +509,13 @@ fn sensors(s: &Snapshot, out: &mut Vec<Insight>) {
     }
     // Hot at idle: CPU over 85 °C while mostly idle points at the cooler.
     let idle = f.cpu_usage.is_some_and(|u| u < 20.0);
-    if let Some(t) = f.sensors.iter().filter(|x| x.device == "CPU" && x.kind == SensorKind::Temperature).map(|x| x.value).reduce(f64::max) {
+    if let Some(t) = f
+        .sensors
+        .iter()
+        .filter(|x| x.device == "CPU" && x.kind == SensorKind::Temperature)
+        .map(|x| x.value)
+        .reduce(f64::max)
+    {
         if idle && t >= 85.0 {
             add(out, Severity::Watch, "sensors", "sensors.cpu_hot_idle", None, format!("CPU at {t:.0} °C while mostly idle"),
                 "A processor this hot with little to do usually means poor cooler contact, a stopped fan or dried-out thermal paste.".into(),
@@ -374,17 +537,23 @@ mod tests {
         // The sample runs EXPO memory at JEDEC speed, has an NVIDIA card on
         // the open driver, and an HDD with 8 reallocated sectors.
         let s = crate::sample::snapshot();
-        assert_eq!(ids(&s), vec![
-            "memory.below_profile",
-            "storage.reallocated:sda",
-            "graphics.nvidia_limited:0000:01:00.0",
-        ]);
+        assert_eq!(
+            ids(&s),
+            vec![
+                "memory.below_profile",
+                "storage.reallocated:sda",
+                "graphics.nvidia_limited:0000:01:00.0",
+            ]
+        );
     }
 
     #[test]
     fn nvidia_advice_follows_the_driver_outcome() {
         let action = |s: &Snapshot| {
-            analyze(s).into_iter().find(|i| i.id.starts_with("graphics.nvidia_limited")).and_then(|i| i.action)
+            analyze(s)
+                .into_iter()
+                .find(|i| i.id.starts_with("graphics.nvidia_limited"))
+                .and_then(|i| i.action)
         };
         let mut s = crate::sample::snapshot();
         assert!(action(&s).unwrap().contains("Graphics page"));
@@ -412,19 +581,30 @@ mod tests {
         sm.reallocated_sectors = Some(312);
         let all = analyze(&s);
         assert_eq!(all[0].severity, Severity::Risk);
-        let sda: Vec<_> = all.iter().filter(|i| i.subject.as_deref() == Some("sda")).map(|i| (i.id.as_str(), i.severity)).collect();
-        assert_eq!(sda, vec![
-            ("storage.failed:sda", Severity::Risk),
-            ("storage.pending:sda", Severity::Risk),
-            ("storage.reallocated:sda", Severity::Watch),
-        ]);
+        let sda: Vec<_> = all
+            .iter()
+            .filter(|i| i.subject.as_deref() == Some("sda"))
+            .map(|i| (i.id.as_str(), i.severity))
+            .collect();
+        assert_eq!(
+            sda,
+            vec![
+                ("storage.failed:sda", Severity::Risk),
+                ("storage.pending:sda", Severity::Risk),
+                ("storage.reallocated:sda", Severity::Watch),
+            ]
+        );
     }
 
     #[test]
     fn nvme_virtual_drive_with_zero_spare_is_fine() {
         // QEMU reports spare 0 / threshold 0 and no warning bits.
         let mut s = crate::sample::snapshot();
-        let n = s.storage.iter_mut().find(|d| d.interface == "NVMe").unwrap();
+        let n = s
+            .storage
+            .iter_mut()
+            .find(|d| d.interface == "NVMe")
+            .unwrap();
         let sm = n.smart.as_mut().unwrap();
         sm.available_spare = Some(0);
         sm.spare_threshold = Some(0);
@@ -438,9 +618,18 @@ mod tests {
         s.collected_at = "2026-11-28T00:00:00Z".into();
         s.system.bios_date = Some("05/10/2021".into());
         s.os.secure_boot = Some(false);
-        s.cpu.features.iter_mut().find(|f| f.flag == "svm").unwrap().present = false;
+        s.cpu
+            .features
+            .iter_mut()
+            .find(|f| f.flag == "svm")
+            .unwrap()
+            .present = false;
         let ids = ids(&s);
-        for want in ["board.old_bios", "board.secure_boot_off", "cpu.virtualization_off"] {
+        for want in [
+            "board.old_bios",
+            "board.secure_boot_off",
+            "cpu.virtualization_off",
+        ] {
             assert!(ids.contains(&want.to_string()), "missing {want}: {ids:?}");
         }
     }
@@ -450,31 +639,71 @@ mod tests {
         let mut s = crate::sample::snapshot();
         let f = s.sensors.as_mut().unwrap();
         // The sample board is recognized and healthy: no voltage findings.
-        assert!(!ids(&crate::sample::snapshot()).iter().any(|i| i.starts_with("sensors.rail") || i.starts_with("sensors.cmos_battery")));
+        assert!(!ids(&crate::sample::snapshot())
+            .iter()
+            .any(|i| i.starts_with("sensors.rail") || i.starts_with("sensors.cmos_battery")));
         for x in f.sensors.iter_mut() {
             match x.label.as_str() {
-                "+12V" => x.value = 11.2,                    // -6.7%: outside ATX
-                "+5V" => x.value = 4.4,                      // -12%: far outside
+                "+12V" => x.value = 11.2,                       // -6.7%: outside ATX
+                "+5V" => x.value = 4.4,                         // -12%: far outside
                 crate::voltages::CMOS_BATTERY => x.value = 2.6, // low coin cell
                 _ => {}
             }
         }
         let found = ids(&s);
-        for want in ["sensors.rail_off", "sensors.rail_far", "sensors.cmos_battery"] {
-            assert!(found.iter().any(|i| i.split(':').next() == Some(want)), "{want} missing from {found:?}");
+        for want in [
+            "sensors.rail_off",
+            "sensors.rail_far",
+            "sensors.cmos_battery",
+        ] {
+            assert!(
+                found.iter().any(|i| i.split(':').next() == Some(want)),
+                "{want} missing from {found:?}"
+            );
         }
     }
 
     #[test]
     fn kernel_and_sensor_rules() {
         let mut s = crate::sample::snapshot();
-        s.kernel_events = Some(vec![KernelEvent { kind: "machine_check".into(), count: 3, example: "mce: [Hardware Error]".into() }]);
+        s.kernel_events = Some(vec![KernelEvent {
+            kind: "machine_check".into(),
+            count: 3,
+            example: "mce: [Hardware Error]".into(),
+        }]);
         s.sensors = Some(SensorFrame {
             cpu_usage: Some(4.0),
             sensors: vec![
-                Sensor { id: "k10temp/temp1".into(), device: "CPU".into(), label: "CPU (Tctl)".into(), kind: SensorKind::Temperature, value: 91.0, chip: "k10temp".into(), labelled: true, ..Default::default() },
-                Sensor { id: "nct/fan1".into(), device: "Motherboard".into(), label: "CPU_FAN".into(), kind: SensorKind::Fan, value: 0.0, chip: "nct6798".into(), labelled: true, ..Default::default() },
-                Sensor { id: "nct/fan5".into(), device: "Motherboard".into(), label: "Fan 5".into(), kind: SensorKind::Fan, value: 0.0, chip: "nct6798".into(), labelled: false, ..Default::default() },
+                Sensor {
+                    id: "k10temp/temp1".into(),
+                    device: "CPU".into(),
+                    label: "CPU (Tctl)".into(),
+                    kind: SensorKind::Temperature,
+                    value: 91.0,
+                    chip: "k10temp".into(),
+                    labelled: true,
+                    ..Default::default()
+                },
+                Sensor {
+                    id: "nct/fan1".into(),
+                    device: "Motherboard".into(),
+                    label: "CPU_FAN".into(),
+                    kind: SensorKind::Fan,
+                    value: 0.0,
+                    chip: "nct6798".into(),
+                    labelled: true,
+                    ..Default::default()
+                },
+                Sensor {
+                    id: "nct/fan5".into(),
+                    device: "Motherboard".into(),
+                    label: "Fan 5".into(),
+                    kind: SensorKind::Fan,
+                    value: 0.0,
+                    chip: "nct6798".into(),
+                    labelled: false,
+                    ..Default::default()
+                },
             ],
             ..Default::default()
         });
@@ -482,7 +711,10 @@ mod tests {
         let ids: Vec<_> = all.iter().map(|i| i.id.as_str()).collect();
         assert!(ids.contains(&"kernel.machine_check"));
         assert!(ids.contains(&"sensors.cpu_fan_stopped:nct/fan1"));
-        assert!(!ids.iter().any(|i| i.contains("fan5")), "unlabelled empty header ignored");
+        assert!(
+            !ids.iter().any(|i| i.contains("fan5")),
+            "unlabelled empty header ignored"
+        );
         assert!(ids.contains(&"sensors.cpu_hot_idle"));
     }
 
@@ -490,10 +722,17 @@ mod tests {
     fn usb_and_battery_rules() {
         let mut s = crate::sample::snapshot();
         s.usb[2].speed_mbps = Some(480.0);
-        s.power.batteries.push(BatteryInfo { name: "BAT0".into(), health_percent: Some(55.0), ..Default::default() });
+        s.power.batteries.push(BatteryInfo {
+            name: "BAT0".into(),
+            health_percent: Some(55.0),
+            ..Default::default()
+        });
         let all = analyze(&s);
         assert!(all.iter().any(|i| i.id == "usb.slow:2-1"));
-        let bat = all.iter().find(|i| i.id == "power.battery_wear:BAT0").unwrap();
+        let bat = all
+            .iter()
+            .find(|i| i.id == "power.battery_wear:BAT0")
+            .unwrap();
         assert_eq!(bat.severity, Severity::Risk);
     }
 }

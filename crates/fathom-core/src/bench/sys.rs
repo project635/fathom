@@ -29,7 +29,9 @@ pub fn online_cpus() -> Vec<usize> {
         set
     };
     // SAFETY: reading bits of an initialized cpu_set_t.
-    (0..libc::CPU_SETSIZE as usize).filter(|&c| unsafe { libc::CPU_ISSET(c, &set) }).collect()
+    (0..libc::CPU_SETSIZE as usize)
+        .filter(|&c| unsafe { libc::CPU_ISSET(c, &set) })
+        .collect()
 }
 
 /// One logical CPU per physical core (the first SMT sibling), so per-core
@@ -39,7 +41,9 @@ pub fn one_per_core(root: &Root, cpus: &[usize]) -> Vec<usize> {
     cpus.iter()
         .copied()
         .filter(|c| {
-            let sib = root.value(&format!("/sys/devices/system/cpu/cpu{c}/topology/thread_siblings_list"));
+            let sib = root.value(&format!(
+                "/sys/devices/system/cpu/cpu{c}/topology/thread_siblings_list"
+            ));
             seen.insert(sib.unwrap_or_else(|| c.to_string()))
         })
         .collect()
@@ -57,9 +61,14 @@ impl PerformanceMode {
     pub fn enable(cpus: &[usize]) -> PerformanceMode {
         let mut saved = Vec::new();
         for c in cpus {
-            for (file, want) in [("scaling_governor", "performance"), ("energy_performance_preference", "performance")] {
+            for (file, want) in [
+                ("scaling_governor", "performance"),
+                ("energy_performance_preference", "performance"),
+            ] {
                 let path = format!("/sys/devices/system/cpu/cpu{c}/cpufreq/{file}");
-                let Ok(old) = std::fs::read_to_string(&path) else { continue };
+                let Ok(old) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
                 let old = old.trim().to_string();
                 if old != want && std::fs::write(&path, want).is_ok() {
                     saved.push((path, old));
@@ -85,7 +94,11 @@ pub fn throttle_events(root: &Root) -> u64 {
     root.list("/sys/devices/system/cpu")
         .iter()
         .filter(|n| n.starts_with("cpu") && n[3..].chars().all(|c| c.is_ascii_digit()))
-        .filter_map(|n| root.u64(&format!("/sys/devices/system/cpu/{n}/thermal_throttle/core_throttle_count")))
+        .filter_map(|n| {
+            root.u64(&format!(
+                "/sys/devices/system/cpu/{n}/thermal_throttle/core_throttle_count"
+            ))
+        })
         .sum()
 }
 
@@ -94,7 +107,9 @@ pub fn cpu_temp_c(root: &Root) -> Option<f64> {
     root.list("/sys/class/hwmon")
         .iter()
         .filter(|h| {
-            let name = root.value(&format!("/sys/class/hwmon/{h}/name")).unwrap_or_default();
+            let name = root
+                .value(&format!("/sys/class/hwmon/{h}/name"))
+                .unwrap_or_default();
             matches!(name.as_str(), "k10temp" | "coretemp" | "zenpower")
         })
         .flat_map(|h| {
@@ -132,7 +147,12 @@ impl Watch {
                 std::thread::sleep(Duration::from_millis(250));
             }
         });
-        Watch { stop, max_temp, handle: Some(handle), throttle_start: throttle_events(&root) }
+        Watch {
+            stop,
+            max_temp,
+            handle: Some(handle),
+            throttle_start: throttle_events(&root),
+        }
     }
 
     /// (throttled, highest temperature seen)
@@ -150,7 +170,12 @@ impl Watch {
 /// True when the machine is running on battery (any AC adapter offline).
 pub fn on_battery(root: &Root) -> bool {
     root.list("/sys/class/power_supply").iter().any(|p| {
-        root.value(&format!("/sys/class/power_supply/{p}/type")).as_deref() == Some("Mains")
-            && root.value(&format!("/sys/class/power_supply/{p}/online")).as_deref() == Some("0")
+        root.value(&format!("/sys/class/power_supply/{p}/type"))
+            .as_deref()
+            == Some("Mains")
+            && root
+                .value(&format!("/sys/class/power_supply/{p}/online"))
+                .as_deref()
+                == Some("0")
     })
 }

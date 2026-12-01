@@ -15,10 +15,16 @@ impl Drop for Daemon {
 }
 
 fn start(sock: &str) -> Daemon {
-    let child = Command::new(env!("CARGO_BIN_EXE_fathomd")).args(["--socket", sock]).spawn().unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_fathomd"))
+        .args(["--socket", sock])
+        .spawn()
+        .unwrap();
     let t = Instant::now();
     while !std::path::Path::new(sock).exists() {
-        assert!(t.elapsed() < Duration::from_secs(10), "fathomd did not create its socket");
+        assert!(
+            t.elapsed() < Duration::from_secs(10),
+            "fathomd did not create its socket"
+        );
         std::thread::sleep(Duration::from_millis(50));
     }
     Daemon(child)
@@ -35,7 +41,11 @@ fn raw(sock: &str, req: &[u8]) -> String {
 #[test]
 fn snapshot_over_socket() {
     let dir = tempfile::tempdir().unwrap();
-    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let sock = dir
+        .path()
+        .join("fathomd.sock")
+        .to_string_lossy()
+        .into_owned();
     let _d = start(&sock);
 
     let mode = std::fs::metadata(&sock).unwrap().permissions().mode() & 0o777;
@@ -65,7 +75,10 @@ fn snapshot_over_socket() {
     let _ = s.write_all(&big);
     let mut out = String::new();
     let _ = s.read_to_string(&mut out);
-    assert!(out.is_empty() || out.contains("unknown request"), "got {out}");
+    assert!(
+        out.is_empty() || out.contains("unknown request"),
+        "got {out}"
+    );
     assert_eq!(raw(&sock, b"ping\n").trim(), "\"pong\"", "still alive");
 }
 
@@ -75,10 +88,17 @@ fn benchmark_job_over_socket() {
     // fathomd starts fathom-bench from its own directory; make sure it is built.
     assert!(std::path::Path::new(env!("CARGO_BIN_EXE_fathom-bench")).exists());
     let dir = tempfile::tempdir().unwrap();
-    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let sock = dir
+        .path()
+        .join("fathomd.sock")
+        .to_string_lossy()
+        .into_owned();
     let _d = start(&sock);
 
-    assert!(request_bench_start(&sock, &["no such;test".into()]).is_err(), "names are validated");
+    assert!(
+        request_bench_start(&sock, &["no such;test".into()]).is_err(),
+        "names are validated"
+    );
     request_bench_start(&sock, &["cpu.queens".into()]).expect("start");
     let again = request_bench_start(&sock, &["cpu.queens".into()]);
     assert!(again.unwrap_err().contains("already running"));
@@ -89,14 +109,20 @@ fn benchmark_job_over_socket() {
         if !s.running {
             break s;
         }
-        assert!(t.elapsed() < Duration::from_secs(60), "benchmark did not finish");
+        assert!(
+            t.elapsed() < Duration::from_secs(60),
+            "benchmark did not finish"
+        );
         std::thread::sleep(Duration::from_millis(250));
     };
     assert_eq!(status.error, None);
     assert_eq!((status.done, status.total), (2, 2));
     let run = status.run.expect("finished run");
     assert_eq!(run.results.len(), 2);
-    assert!(run.results.iter().all(|r| r.value > 0.0 && r.spread_pct.is_some()));
+    assert!(run
+        .results
+        .iter()
+        .all(|r| r.value > 0.0 && r.spread_pct.is_some()));
 
     // Not on the image, so nothing was saved, and history is empty, not an error.
     assert!(request_bench_history(&sock).expect("history").is_empty());
@@ -107,7 +133,10 @@ fn benchmark_job_over_socket() {
     request_bench_cancel(&sock).expect("cancel");
     let t = Instant::now();
     while request_bench_status(&sock).unwrap().running {
-        assert!(t.elapsed() < Duration::from_secs(5), "cancel did not stop the run");
+        assert!(
+            t.elapsed() < Duration::from_secs(5),
+            "cancel did not stop the run"
+        );
         std::thread::sleep(Duration::from_millis(100));
     }
     assert_eq!(request_bench_status(&sock).unwrap().error, None);
@@ -118,13 +147,21 @@ fn stability_test_over_socket() {
     use fathom_core::service::*;
     use fathom_core::stress::model::{StressOutcome, StressPart};
     let dir = tempfile::tempdir().unwrap();
-    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let sock = dir
+        .path()
+        .join("fathomd.sock")
+        .to_string_lossy()
+        .into_owned();
     let _d = start(&sock);
 
     assert!(request_stress_start(&sock, &[], 1).is_err(), "needs a part");
     request_stress_start(&sock, &[StressPart::Cpu], 0).expect("start");
-    assert!(request_stress_start(&sock, &[StressPart::Cpu], 0).unwrap_err().contains("already running"));
-    assert!(request_bench_start(&sock, &["cpu".into()]).unwrap_err().contains("stability test is running"));
+    assert!(request_stress_start(&sock, &[StressPart::Cpu], 0)
+        .unwrap_err()
+        .contains("already running"));
+    assert!(request_bench_start(&sock, &["cpu".into()])
+        .unwrap_err()
+        .contains("stability test is running"));
 
     // Live updates arrive while it runs.
     let t = Instant::now();
@@ -149,18 +186,27 @@ fn stability_test_over_socket() {
     };
     assert_eq!(s.error, None);
     assert_eq!(s.run.unwrap().outcome, StressOutcome::Stopped);
-    assert!(request_stress_last(&sock).unwrap().is_none(), "nothing saved off the image");
+    assert!(
+        request_stress_last(&sock).unwrap().is_none(),
+        "nothing saved off the image"
+    );
 }
 
 #[test]
 fn reports_need_the_fathom_stick() {
     use fathom_core::service::*;
     let dir = tempfile::tempdir().unwrap();
-    let sock = dir.path().join("fathomd.sock").to_string_lossy().into_owned();
+    let sock = dir
+        .path()
+        .join("fathomd.sock")
+        .to_string_lossy()
+        .into_owned();
     let _d = start(&sock);
     // Off the image there is no FATHOM-DATA: nothing to list, saving explains why.
     assert!(request_report_list(&sock).unwrap().is_empty());
-    assert!(request_report_save(&sock, false).unwrap_err().contains("FATHOM-DATA"));
+    assert!(request_report_save(&sock, false)
+        .unwrap_err()
+        .contains("FATHOM-DATA"));
     assert!(request_report_html(&sock, "../etc/passwd").is_err());
     assert!(request_checkup_start(&sock, "forever", false).is_err());
     assert!(!request_checkup_status(&sock).unwrap().running);

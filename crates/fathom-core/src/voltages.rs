@@ -1,99 +1,179 @@
 //! Motherboard voltages: names and scaling for the Super I/O chip's inputs.
 //!
-//! The kernel drivers (nct6775, it87, w83627ehf, f71882fg…) report each
-//! voltage input as the chip sees it. The 12 V and 5 V rails reach the chip
-//! through a resistor divider on the board, and which input carries which rail
-//! is the board maker's choice, so the raw value of "in4" means nothing until
-//! the board is known. A `Board` entry says, for one board family and chip:
-//! input N is "+12V", divided by Ri/Rf, nominally 12 V.
+//! The kernel drivers (nct6775, it87…) report each voltage input as the chip
+//! sees it. The 12 V and 5 V rails reach the chip through a resistor divider
+//! on the board, and which input carries which rail is the board maker's
+//! choice, so the raw value of "in4" means nothing until the board is known.
 //!
-//! Boards without an entry keep their raw inputs, marked unscaled, so nothing
-//! is hidden and nothing is shown as a rail voltage it may not be.
+//! Board layouts come from LibreHardwareMonitor (`voltage_boards.rs`, generated
+//! by tools/port-lhm-voltages.py, MPL-2.0). LHM works on the chip's unscaled
+//! 8 mV reading, while Linux already doubles the inputs the chip measures
+//! through an internal divider; `apply` undoes that first, then LHM's own
+//! formula applies unchanged.
+//!
+//! Boards without a layout: the inputs the chip itself defines (3VCC, 3VSB,
+//! VBAT, AVCC on NCT6779 and newer) are still named; every other input stays
+//! raw and is marked unscaled, so nothing is shown as a rail it may not be.
 
 use crate::model::{Sensor, SensorKind};
 
-/// One voltage input on a known board.
+pub use crate::voltage_boards::BOARDS;
+
+/// Which chips a layout applies to, and how Linux scales their inputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// NCT6771F/NCT6776F (LHM GetNuvotonConfigurationF): Linux "nct6775"/"nct6776".
+    Nct6775Family,
+    /// NCT6779D, NCT679xD (LHM GetNuvotonConfigurationD): Linux "nct6779", "nct679x".
+    Nct6779Plus,
+}
+
+impl Family {
+    pub fn of(chip: &str) -> Option<Family> {
+        match chip {
+            "nct6775" | "nct6776" => Some(Family::Nct6775Family),
+            "nct6779" | "nct6791" | "nct6792" | "nct6793" | "nct6795" | "nct6796" | "nct6797"
+            | "nct6798" | "nct6799" => Some(Family::Nct6779Plus),
+            _ => None,
+        }
+    }
+}
+
+/// Linux's scale for input `n` of `chip`, in the kernel's units (8 mV × factor
+/// × 100): 800 = reported as read, 1600 = doubled by the driver. Copied from
+/// drivers/hwmon/nct6775-core.c (scale_in, scale_in_6798).
+fn kernel_scale(chip: &str, n: usize) -> f64 {
+    const SCALE_IN: [u16; 15] = [
+        800, 800, 1600, 1600, 800, 800, 800, 1600, 1600, 800, 800, 800, 800, 800, 800,
+    ];
+    const SCALE_IN_6798: [u16; 18] = [
+        800, 800, 1600, 1600, 800, 800, 800, 1600, 1600, 1600, 1600, 1600, 800, 800, 800, 800,
+        1600, 800,
+    ];
+    let table: &[u16] = if matches!(chip, "nct6798" | "nct6799") {
+        &SCALE_IN_6798
+    } else {
+        &SCALE_IN
+    };
+    f64::from(table.get(n).copied().unwrap_or(800))
+}
+
+/// One voltage input on a known board, in LibreHardwareMonitor's terms.
 #[derive(Debug, Clone, Copy)]
 pub struct Rail {
-    /// hwmon input number (`in{input}_input`).
+    /// Input number (`in{input}_input`; the same order in LHM and Linux).
     pub input: u8,
     pub name: &'static str,
-    /// Divider resistors: rail = raw × (ri + rf) / rf + offset.
-    /// ri = 0 means the input is not divided (rf is then ignored).
+    /// LHM: voltage = value + (value − vf) × ri / rf, on the unscaled reading.
     pub ri: f64,
     pub rf: f64,
-    pub offset: f64,
-    /// Expected value for the tolerance check; None for rails that vary
-    /// by design (CPU core, DRAM set by XMP/EXPO, SoC).
+    pub vf: f64,
+    /// Expected value for the tolerance check; None for rails that vary by
+    /// design (CPU core, DRAM set by XMP/EXPO, SoC) or have a floor instead.
     pub nominal: Option<f64>,
 }
 
 impl Rail {
-    /// Undivided input with a fixed nominal value.
-    pub const fn direct(input: u8, name: &'static str, nominal: Option<f64>) -> Rail {
-        Rail { input, name, ri: 0.0, rf: 1.0, offset: 0.0, nominal }
+    pub const fn lhm(
+        input: u8,
+        name: &'static str,
+        ri: f64,
+        rf: f64,
+        vf: f64,
+        nominal: Option<f64>,
+    ) -> Rail {
+        Rail {
+            input,
+            name,
+            ri,
+            rf,
+            vf,
+            nominal,
+        }
     }
-    /// Input behind an Ri/Rf divider.
-    pub const fn divided(input: u8, name: &'static str, ri: f64, rf: f64, nominal: Option<f64>) -> Rail {
-        Rail { input, name, ri, rf, offset: 0.0, nominal }
-    }
-    fn scale(&self, raw: f64) -> f64 {
-        let v = if self.ri == 0.0 { raw } else { raw * (self.ri + self.rf) / self.rf };
-        v + self.offset
+    fn apply(&self, raw: f64) -> f64 {
+        if self.rf == 0.0 {
+            raw
+        } else {
+            raw + (raw - self.vf) * self.ri / self.rf
+        }
     }
 }
 
 /// Voltage layout of one board family.
 #[derive(Debug, Clone, Copy)]
 pub struct Board {
-    /// DMI board vendor, matched case-insensitively as a prefix
-    /// ("ASUSTeK COMPUTER INC.", "Micro-Star International Co., Ltd.").
-    pub vendor: &'static str,
+    /// DMI board vendor prefixes, lower case ("asustek", "asus ").
+    pub vendors: &'static [&'static str],
     /// DMI board names this layout fits, matched exactly (case-insensitive).
     pub products: &'static [&'static str],
-    /// hwmon chip name the layout is for ("nct6798").
-    pub chip: &'static str,
+    pub family: Family,
     pub rails: &'static [Rail],
 }
 
-/// Known boards. Each entry must come from a documented source (the board
-/// maker's tool, the chip datasheet, or an open-source sensor project's
-/// verified table) and say which in a comment.
-pub static BOARDS: &[Board] = &[];
+/// Inputs every NCT6779-or-newer chip measures internally (kernel comment
+/// for scale_in_6798: "CPUVC, IN1, AVSB, 3VCC, IN0, IN8, IN4, 3VSB, VBAT…"),
+/// through the chip's own ×2 divider, so they are right on any board. In
+/// LHM's terms that divider is Ri = Rf (×2 on the unscaled reading), which
+/// gives back exactly the value Linux reports.
+static CHIP_RAILS: &[Rail] = &[
+    Rail::lhm(2, "AVCC", 1.0, 1.0, 0.0, Some(3.3)),
+    Rail::lhm(3, "+3.3V", 1.0, 1.0, 0.0, Some(3.3)),
+    Rail::lhm(7, "+3.3V standby", 1.0, 1.0, 0.0, Some(3.3)),
+    Rail::lhm(8, CMOS_BATTERY, 1.0, 1.0, 0.0, None),
+];
 
 /// Chips whose voltage inputs depend on the board (Super I/O). Inputs of
-/// other chips (GPUs, laptops, nct6687 on MSI) are named and scaled by
-/// their drivers already.
+/// other chips (GPUs, laptops, nct6683/nct6687 on MSI) are named and scaled
+/// by their drivers already.
 pub fn is_board_chip(chip: &str) -> bool {
-    ["nct6", "it8", "w83", "f71", "f81"].iter().any(|p| chip.starts_with(p))
+    ["nct6", "it8", "w83", "f71", "f81"]
+        .iter()
+        .any(|p| chip.starts_with(p))
         && !chip.starts_with("nct6683")
         && !chip.starts_with("nct6687")
 }
 
 /// The layout for this board and chip, if Fathom knows it.
-pub fn board_for(table: &'static [Board], vendor: &str, product: &str, chip: &str) -> Option<&'static Board> {
+pub fn board_for(
+    table: &'static [Board],
+    vendor: &str,
+    product: &str,
+    chip: &str,
+) -> Option<&'static Board> {
     let v = vendor.trim().to_ascii_lowercase();
-    let p = product.trim().to_ascii_lowercase();
+    let p = product.trim();
+    let family = Family::of(chip)?;
     table.iter().find(|b| {
-        v.starts_with(&b.vendor.to_ascii_lowercase())
-            && chip == b.chip
-            && b.products.iter().any(|x| x.eq_ignore_ascii_case(&p))
+        b.family == family
+            && b.vendors.iter().any(|x| v.starts_with(x))
+            && b.products.iter().any(|x| x.eq_ignore_ascii_case(p))
     })
 }
 
-/// Name and scale a chip's voltage sensors in place. With a layout, listed
-/// inputs get their rail name, scaled value and nominal; unlisted inputs
-/// stay raw and are marked unscaled. Without one, every voltage of a board
-/// chip is marked unscaled.
+/// Name and scale a chip's voltage sensors in place (see the module notes).
 pub fn apply(sensors: &mut [Sensor], board: Option<&Board>) {
-    for s in sensors.iter_mut().filter(|s| s.kind == SensorKind::Voltage && is_board_chip(&s.chip)) {
-        let input = s.id.rsplit('/').next().and_then(|stem| stem.strip_prefix("in")).and_then(|n| n.parse::<u8>().ok());
-        let rail = board.and_then(|b| input.and_then(|i| b.rails.iter().find(|r| r.input == i)));
-        match rail {
+    for s in sensors
+        .iter_mut()
+        .filter(|s| s.kind == SensorKind::Voltage && is_board_chip(&s.chip))
+    {
+        let input =
+            s.id.rsplit('/')
+                .next()
+                .and_then(|stem| stem.strip_prefix("in"))
+                .and_then(|n| n.parse::<u8>().ok());
+        let rails: &[Rail] = match board {
+            Some(b) => b.rails,
+            None if Family::of(&s.chip) == Some(Family::Nct6779Plus) => CHIP_RAILS,
+            None => &[],
+        };
+        match input.and_then(|i| rails.iter().find(|r| r.input == i)) {
             Some(r) => {
-                s.value = (r.scale(s.value) * 1000.0).round() / 1000.0;
-                s.max = s.max.map(|m| r.scale(m));
-                s.crit = s.crit.map(|c| r.scale(c));
+                let scale = 800.0 / kernel_scale(&s.chip, usize::from(r.input));
+                let to_rail = |linux: f64| r.apply(linux * scale);
+                s.value = (to_rail(s.value) * 1000.0).round() / 1000.0;
+                s.max = s.max.map(to_rail);
+                s.crit = s.crit.map(to_rail);
                 s.label = r.name.to_string();
                 s.labelled = true;
                 s.nominal = r.nominal;
@@ -127,18 +207,6 @@ pub const CMOS_BATTERY_LOW_V: f64 = 2.8;
 mod tests {
     use super::*;
 
-    static TEST: &[Board] = &[Board {
-        vendor: "ASUSTeK",
-        products: &["TEST BOARD-E"],
-        chip: "nct6798",
-        rails: &[
-            Rail::direct(0, "CPU core", None),
-            Rail::divided(1, "+5V", 4.0, 1.0, Some(5.0)),
-            Rail::divided(4, "+12V", 11.0, 1.0, Some(12.0)),
-            Rail::direct(7, "+3.3V standby", Some(3.3)),
-        ],
-    }];
-
     fn volt(chip: &str, input: u8, v: f64) -> Sensor {
         Sensor {
             id: format!("{chip}:Motherboard/in{input}"),
@@ -151,30 +219,90 @@ mod tests {
         }
     }
 
+    /// ROG STRIX X670E-E (NCT6799D): LHM's layout through Linux's scaling.
     #[test]
-    fn known_board_is_named_and_scaled() {
-        let b = board_for(TEST, "ASUSTeK COMPUTER INC.", "test board-e", "nct6798");
-        assert!(b.is_some());
-        let mut s = vec![volt("nct6798", 0, 1.21), volt("nct6798", 1, 1.008), volt("nct6798", 4, 1.0), volt("nct6798", 9, 0.9)];
-        apply(&mut s, b);
-        assert_eq!((s[0].label.as_str(), s[0].value, s[0].nominal), ("CPU core", 1.21, None));
-        assert_eq!((s[1].label.as_str(), s[1].value), ("+5V", 5.04));
-        assert_eq!((s[2].label.as_str(), s[2].value, s[2].nominal), ("+12V", 12.0, Some(12.0)));
-        assert!(!s[2].unscaled && s[2].labelled);
-        // Not in the table: kept raw and marked.
-        assert!(s[3].unscaled);
-        assert_eq!(s[3].value, 0.9);
-        assert!((deviation_pct(&s[1]).unwrap() - 0.8).abs() < 1e-9);
+    fn x670e_rails_from_linux_readings() {
+        let b = board_for(
+            BOARDS,
+            "ASUSTeK COMPUTER INC.",
+            "ROG STRIX X670E-E GAMING WIFI",
+            "nct6799",
+        )
+        .expect("in the table");
+        // Linux readings (V): +5V input 1.008 as read; +3.3V input doubled by
+        // the driver to 3.344; +12V input 1.008 as read; VBAT doubled.
+        let mut s = vec![
+            volt("nct6799", 1, 1.008),
+            volt("nct6799", 3, 3.344),
+            volt("nct6799", 4, 1.008),
+            volt("nct6799", 8, 3.12),
+            volt("nct6799", 0, 1.21),
+        ];
+        apply(&mut s, Some(b));
+        let get = |l: &str| s.iter().find(|x| x.label == l).map(|x| x.value);
+        assert_eq!(get("+5V"), Some(5.04)); // 1.008 + 1.008 × 4/1
+        assert_eq!(get("+3.3V"), Some(3.344)); // LHM ×2 on the undoubled 1.672
+        assert_eq!(get("+12V"), Some(12.096)); // 1.008 × 12
+        assert_eq!(get(CMOS_BATTERY), Some(3.12));
+        // LHM flags this board's Vcore numbers as wrong: left raw, marked.
+        let vcore = s.iter().find(|x| x.id.ends_with("in0")).unwrap();
+        assert!(vcore.unscaled && vcore.value == 1.21);
     }
 
     #[test]
-    fn unknown_board_is_marked_unscaled() {
-        assert!(board_for(TEST, "ASUSTeK COMPUTER INC.", "OTHER BOARD", "nct6798").is_none());
-        assert!(board_for(TEST, "Gigabyte", "TEST BOARD-E", "nct6798").is_none());
-        let mut s = vec![volt("nct6798", 4, 1.0), volt("amdgpu", 0, 0.9), volt("nct6687", 1, 12.1)];
+    fn unknown_nct_board_names_the_chip_rails_only() {
+        assert!(board_for(BOARDS, "ASUSTeK COMPUTER INC.", "NO SUCH BOARD", "nct6799").is_none());
+        let mut s = vec![
+            volt("nct6798", 3, 3.36),
+            volt("nct6798", 8, 3.04),
+            volt("nct6798", 4, 1.0),
+        ];
         apply(&mut s, None);
-        assert!(s[0].unscaled);
-        // GPUs and MSI's nct6687 are scaled by their drivers.
-        assert!(!s[1].unscaled && !s[2].unscaled);
+        assert_eq!(
+            (s[0].label.as_str(), s[0].value, s[0].nominal),
+            ("+3.3V", 3.36, Some(3.3))
+        );
+        assert_eq!(s[1].label, CMOS_BATTERY);
+        assert!(s[2].unscaled && s[2].label == "Voltage input 4");
+    }
+
+    #[test]
+    fn drivers_that_scale_themselves_are_left_alone() {
+        let mut s = vec![
+            volt("amdgpu", 0, 0.9),
+            volt("nct6687", 1, 12.1),
+            volt("it8689", 4, 1.0),
+        ];
+        apply(&mut s, None);
+        assert!(!s[0].unscaled && !s[1].unscaled);
+        // ITE chips: no layouts yet, so raw and marked.
+        assert!(s[2].unscaled);
+    }
+
+    #[test]
+    fn vf_formula_matches_lhm() {
+        // LHM: value + (value − vf) × ri / rf.
+        let r = Rail::lhm(0, "x", 10.0, 2.0, 0.5, None);
+        assert!((r.apply(1.0) - (1.0 + 0.5 * 5.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_generated_table_is_sane() {
+        assert!(BOARDS.len() > 50);
+        for b in BOARDS {
+            assert!(
+                !b.vendors.is_empty() && !b.products.is_empty(),
+                "{:?}",
+                b.products
+            );
+            for r in b.rails {
+                assert!(
+                    r.input < 18 && r.rf != 0.0,
+                    "{} in {:?}",
+                    r.name,
+                    b.products
+                );
+            }
+        }
     }
 }

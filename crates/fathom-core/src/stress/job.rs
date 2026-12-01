@@ -27,11 +27,21 @@ impl StressJobs {
     }
 
     pub fn running(&self) -> bool {
-        self.inner.lock().unwrap_or_else(|p| p.into_inner()).status.running
+        self.inner
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .status
+            .running
     }
 
     /// Start `exe --stress` for `parts`, for `minutes` (0 = until stopped).
-    pub fn start(&self, exe: &Path, parts: &[StressPart], minutes: u32, save_dir: Option<PathBuf>) -> Result<(), String> {
+    pub fn start(
+        &self,
+        exe: &Path,
+        parts: &[StressPart],
+        minutes: u32,
+        save_dir: Option<PathBuf>,
+    ) -> Result<(), String> {
         if parts.is_empty() {
             return Err("Choose at least one part to test.".into());
         }
@@ -41,13 +51,26 @@ impl StressJobs {
         }
         let keys: Vec<&str> = parts.iter().map(|p| p.key()).collect();
         let mut cmd = Command::new(exe);
-        cmd.args(["--json", "--stress", &keys.join(","), "--minutes", &minutes.to_string()]);
+        cmd.args([
+            "--json",
+            "--stress",
+            &keys.join(","),
+            "--minutes",
+            &minutes.to_string(),
+        ]);
         if let Some(d) = &save_dir {
             cmd.arg("--save").arg(d);
         }
-        let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("could not start the test ({e})"))?;
+        let mut child = cmd
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("could not start the test ({e})"))?;
         let out = child.stdout.take().expect("stdout was piped");
-        g.status = StressStatus { running: true, ..Default::default() };
+        g.status = StressStatus {
+            running: true,
+            ..Default::default()
+        };
         g.child = Some(child);
         drop(g);
 
@@ -55,7 +78,9 @@ impl StressJobs {
         std::thread::spawn(move || {
             let mut finished = false;
             for line in BufReader::new(out).lines().map_while(Result::ok) {
-                let Ok(ev) = serde_json::from_str::<StressEvent>(&line) else { continue };
+                let Ok(ev) = serde_json::from_str::<StressEvent>(&line) else {
+                    continue;
+                };
                 let mut g = inner.lock().unwrap_or_else(|p| p.into_inner());
                 match ev {
                     StressEvent::Update(run) => g.status.run = Some(run),
@@ -78,7 +103,11 @@ impl StressJobs {
     }
 
     pub fn status(&self) -> StressStatus {
-        self.inner.lock().unwrap_or_else(|p| p.into_inner()).status.clone()
+        self.inner
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .status
+            .clone()
     }
 
     /// Ask the test to stop (it saves a "Stopped" result).

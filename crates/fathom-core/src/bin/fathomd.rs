@@ -26,8 +26,8 @@ use std::time::Duration;
 
 use fathom_core::bench::job::Jobs;
 use fathom_core::report::{CheckupStatus, CheckupStep, ReportSummary};
-use fathom_core::stress::{job::StressJobs, model::StressPart};
 use fathom_core::service::{EnrollReply, OkReply, ServiceError, SOCKET};
+use fathom_core::stress::{job::StressJobs, model::StressPart};
 
 /// One full hardware read at a time: SMART and SPD access should not overlap.
 static READ_LOCK: Mutex<()> = Mutex::new(());
@@ -60,7 +60,9 @@ fn main() {
         let words: Vec<&str> = cmdline.split_whitespace().collect();
         if words.contains(&"fathom.autobench") {
             match start_bench(&["all".into()], true) {
-                Ok(()) => eprintln!("fathomd: fathom.autobench: running every benchmark (short tries)"),
+                Ok(()) => {
+                    eprintln!("fathomd: fathom.autobench: running every benchmark (short tries)")
+                }
                 Err(e) => eprintln!("fathomd: fathom.autobench: {e}"),
             }
             while BENCH.status().running {
@@ -79,7 +81,10 @@ fn main() {
         }
         if words.contains(&"fathom.autoreport") {
             match save_report(false, None) {
-                Ok(r) => eprintln!("fathomd: fathom.autoreport: saved {} (PDF: {})", r.name, r.has_pdf),
+                Ok(r) => eprintln!(
+                    "fathomd: fathom.autoreport: saved {} (PDF: {})",
+                    r.name, r.has_pdf
+                ),
                 Err(e) => eprintln!("fathomd: fathom.autoreport: {e}"),
             }
         }
@@ -108,7 +113,10 @@ fn handle(stream: UnixStream) {
     // Requests are single short words; cap the read so a client cannot
     // make the service buffer arbitrary input.
     // Requests are short commands; 128 bytes fits the longest (report-get <name>).
-    if BufReader::new((&stream).take(128)).read_line(&mut line).is_err() {
+    if BufReader::new((&stream).take(128))
+        .read_line(&mut line)
+        .is_err()
+    {
         return;
     }
     let reply = match line.trim() {
@@ -116,7 +124,8 @@ fn handle(stream: UnixStream) {
         "sensors" => {
             let mut guard = SAMPLER.lock().unwrap_or_else(|p| p.into_inner());
             let sampler = guard.get_or_insert_with(fathom_core::sensors::Sampler::new);
-            serde_json::to_string(&sampler.sample(&fathom_core::root::Root::live())).unwrap_or_default()
+            serde_json::to_string(&sampler.sample(&fathom_core::root::Root::live()))
+                .unwrap_or_default()
         }
         "snapshot" => {
             let _guard = READ_LOCK.lock().unwrap_or_else(|p| p.into_inner());
@@ -131,7 +140,9 @@ fn handle(stream: UnixStream) {
         }
         // Free space on FATHOM-DATA, for the "stick nearly full" warning (null if not mounted).
         "space" => {
-            let space = data_mounted().then(|| fathom_core::library::space(Path::new(DATA_DIR))).flatten();
+            let space = data_mounted()
+                .then(|| fathom_core::library::space(Path::new(DATA_DIR)))
+                .flatten();
             serde_json::to_string(&space).unwrap_or_default()
         }
         "bench-status" => serde_json::to_string(&BENCH.status()).unwrap_or_default(),
@@ -140,10 +151,17 @@ fn handle(stream: UnixStream) {
             serde_json::to_string(&OkReply { ok: true }).unwrap_or_default()
         }
         "bench-history" => {
-            let runs = if data_mounted() { fathom_core::bench::history(Path::new(DATA_DIR)) } else { Vec::new() };
+            let runs = if data_mounted() {
+                fathom_core::bench::history(Path::new(DATA_DIR))
+            } else {
+                Vec::new()
+            };
             serde_json::to_string(&runs).unwrap_or_default()
         }
-        "checkup-status" => serde_json::to_string(&*CHECKUP.lock().unwrap_or_else(|p| p.into_inner())).unwrap_or_default(),
+        "checkup-status" => {
+            serde_json::to_string(&*CHECKUP.lock().unwrap_or_else(|p| p.into_inner()))
+                .unwrap_or_default()
+        }
         "checkup-stop" => {
             CHECKUP.lock().unwrap_or_else(|p| p.into_inner()).cancelled = true;
             BENCH.cancel();
@@ -161,13 +179,25 @@ fn handle(stream: UnixStream) {
             }
         }
         "report-list" => {
-            let list = if data_mounted() { fathom_core::report::list(&reports_dir()) } else { Vec::new() };
+            let list = if data_mounted() {
+                fathom_core::report::list(&reports_dir())
+            } else {
+                Vec::new()
+            };
             serde_json::to_string(&list).unwrap_or_default()
         }
-        req if req.starts_with("report-get ") => match fathom_core::report::read_html(&reports_dir(), req["report-get ".len()..].trim()) {
-            Some(html) => serde_json::to_string(&serde_json::json!({ "html": html })).unwrap_or_default(),
-            None => serde_json::to_string(&ServiceError { error: "report not found".into() }).unwrap_or_default(),
-        },
+        req if req.starts_with("report-get ") => {
+            match fathom_core::report::read_html(&reports_dir(), req["report-get ".len()..].trim())
+            {
+                Some(html) => {
+                    serde_json::to_string(&serde_json::json!({ "html": html })).unwrap_or_default()
+                }
+                None => serde_json::to_string(&ServiceError {
+                    error: "report not found".into(),
+                })
+                .unwrap_or_default(),
+            }
+        }
         // "report-save 0" / "report-save 1" (1 = include serials)
         req if req.starts_with("report-save ") => match save_report(req.ends_with(" 1"), None) {
             Ok(summary) => serde_json::to_string(&summary).unwrap_or_default(),
@@ -179,14 +209,28 @@ fn handle(stream: UnixStream) {
             serde_json::to_string(&OkReply { ok: true }).unwrap_or_default()
         }
         "stress-last" => {
-            let last = if data_mounted() { fathom_core::stress::history(Path::new(DATA_DIR)).into_iter().next() } else { None };
+            let last = if data_mounted() {
+                fathom_core::stress::history(Path::new(DATA_DIR))
+                    .into_iter()
+                    .next()
+            } else {
+                None
+            };
             serde_json::to_string(&last).unwrap_or_default()
         }
         // "stress-start cpu,memory,gpu,drives 15" (minutes; 0 = until stopped)
         req if req.starts_with("stress-start ") => {
             let mut it = req["stress-start ".len()..].split_whitespace();
-            let parts: Vec<StressPart> = it.next().unwrap_or("").split(',').filter_map(StressPart::from_key).collect();
-            let minutes = it.next().and_then(|m| m.parse::<u32>().ok()).filter(|m| *m <= 24 * 60);
+            let parts: Vec<StressPart> = it
+                .next()
+                .unwrap_or("")
+                .split(',')
+                .filter_map(StressPart::from_key)
+                .collect();
+            let minutes = it
+                .next()
+                .and_then(|m| m.parse::<u32>().ok())
+                .filter(|m| *m <= 24 * 60);
             let reply = match minutes {
                 Some(m) => start_stress(&parts, m),
                 None => Err("invalid test length".into()),
@@ -197,13 +241,19 @@ fn handle(stream: UnixStream) {
             }
         }
         req if req.starts_with("bench-start ") => {
-            let filters: Vec<String> = req["bench-start ".len()..].split(',').map(|f| f.trim().to_string()).collect();
+            let filters: Vec<String> = req["bench-start ".len()..]
+                .split(',')
+                .map(|f| f.trim().to_string())
+                .collect();
             match start_bench(&filters, false) {
                 Ok(()) => serde_json::to_string(&OkReply { ok: true }).unwrap_or_default(),
                 Err(error) => serde_json::to_string(&ServiceError { error }).unwrap_or_default(),
             }
         }
-        other => serde_json::to_string(&ServiceError { error: format!("unknown request {other:?}") }).unwrap_or_default(),
+        other => serde_json::to_string(&ServiceError {
+            error: format!("unknown request {other:?}"),
+        })
+        .unwrap_or_default(),
     };
     let mut s = &stream;
     let _ = s.write_all(reply.as_bytes());
@@ -216,7 +266,9 @@ fn start_bench(filters: &[String], quick: bool) -> Result<(), String> {
     if STRESS.running() {
         return Err("The stability test is running. Stop it first.".into());
     }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("fathom-bench");
+    let exe = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name("fathom-bench");
     let save = data_mounted().then(|| DATA_DIR.into());
     BENCH.start(&exe, filters, quick, save)
 }
@@ -229,7 +281,9 @@ fn reports_dir() -> std::path::PathBuf {
 /// from FATHOM-DATA, and save the report (HTML, JSON, PDF).
 fn save_report(serials: bool, checkup: Option<&str>) -> Result<ReportSummary, String> {
     if !data_mounted() {
-        return Err("The stick's FATHOM-DATA drive is not available, so the report cannot be saved.".into());
+        return Err(
+            "The stick's FATHOM-DATA drive is not available, so the report cannot be saved.".into(),
+        );
     }
     let snap = {
         let _guard = READ_LOCK.lock().unwrap_or_else(|p| p.into_inner());
@@ -237,10 +291,15 @@ fn save_report(serials: bool, checkup: Option<&str>) -> Result<ReportSummary, St
     };
     let key = snap.bench_key.clone();
     let data = Path::new(DATA_DIR);
-    let bench = fathom_core::bench::history(data).into_iter().find(|r| Some(&r.machine.key) == key.as_ref());
-    let stress = fathom_core::stress::history(data).into_iter().find(|r| Some(&r.machine.key) == key.as_ref());
+    let bench = fathom_core::bench::history(data)
+        .into_iter()
+        .find(|r| Some(&r.machine.key) == key.as_ref());
+    let stress = fathom_core::stress::history(data)
+        .into_iter()
+        .find(|r| Some(&r.machine.key) == key.as_ref());
     let report = fathom_core::report::build(snap, bench, stress, serials, checkup);
-    fathom_core::report::save(&reports_dir(), &report).map_err(|e| format!("could not save the report ({e})"))
+    fathom_core::report::save(&reports_dir(), &report)
+        .map_err(|e| format!("could not save the report ({e})"))
 }
 
 /// Full checkup on its own thread: every benchmark, then the stability test
@@ -257,13 +316,23 @@ fn start_checkup(kind: &str, serials: bool) -> Result<(), String> {
             return Err("A checkup is already running.".into());
         }
         if BENCH.status().running || STRESS.running() {
-            return Err("A benchmark or stability test is running. Wait for it or stop it first.".into());
+            return Err(
+                "A benchmark or stability test is running. Wait for it or stop it first.".into(),
+            );
         }
-        *c = CheckupStatus { running: true, kind: Some(kind.into()), step: Some(CheckupStep::Benchmarks), started_at: Some(now()), ..Default::default() };
+        *c = CheckupStatus {
+            running: true,
+            kind: Some(kind.into()),
+            step: Some(CheckupStep::Benchmarks),
+            started_at: Some(now()),
+            ..Default::default()
+        };
     }
     let kind = kind.to_string();
     std::thread::spawn(move || {
-        let set = |f: &dyn Fn(&mut CheckupStatus)| f(&mut CHECKUP.lock().unwrap_or_else(|p| p.into_inner()));
+        let set = |f: &dyn Fn(&mut CheckupStatus)| {
+            f(&mut CHECKUP.lock().unwrap_or_else(|p| p.into_inner()))
+        };
         let cancelled = || CHECKUP.lock().unwrap_or_else(|p| p.into_inner()).cancelled;
         let wait = |running: &dyn Fn() -> bool| {
             while running() {
@@ -302,7 +371,9 @@ fn start_checkup(kind: &str, serials: bool) -> Result<(), String> {
 }
 
 fn now() -> String {
-    time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).unwrap_or_default()
+    time::OffsetDateTime::now_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default()
 }
 
 /// Start the stability test (fathom-bench --stress) for `minutes` (0 = until stopped).
@@ -310,14 +381,19 @@ fn start_stress(parts: &[StressPart], minutes: u32) -> Result<(), String> {
     if BENCH.status().running {
         return Err("A benchmark is running. Wait for it to finish or stop it first.".into());
     }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("fathom-bench");
+    let exe = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name("fathom-bench");
     let save = data_mounted().then(|| DATA_DIR.into());
     STRESS.start(&exe, parts, minutes, save)
 }
 
 fn data_mounted() -> bool {
     std::fs::read_to_string("/proc/mounts")
-        .map(|m| m.lines().any(|l| l.split_whitespace().nth(1) == Some(DATA_DIR)))
+        .map(|m| {
+            m.lines()
+                .any(|l| l.split_whitespace().nth(1) == Some(DATA_DIR))
+        })
         .unwrap_or(false)
 }
 

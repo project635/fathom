@@ -30,7 +30,10 @@ mod nosocket {
 
     impl UnixStream {
         pub fn connect(_: &str) -> io::Result<UnixStream> {
-            Err(io::Error::new(io::ErrorKind::Unsupported, "it only runs on the Fathom USB stick"))
+            Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "it only runs on the Fathom USB stick",
+            ))
         }
         pub fn set_read_timeout(&self, _: Option<Duration>) -> io::Result<()> {
             match self.0 {}
@@ -57,70 +60,99 @@ mod nosocket {
 }
 
 use crate::bench::model::{BenchRun, BenchStatus};
+use crate::model::{KeyState, SensorFrame, Snapshot};
 use crate::report::{CheckupStatus, ReportSummary};
 use crate::stress::model::{StressPart, StressRun, StressStatus};
-use crate::model::{KeyState, SensorFrame, Snapshot};
 
 pub const SOCKET: &str = "/run/fathom/fathomd.sock";
 
 /// Ask fathomd for a full privileged snapshot. SMART queries can take a
 /// few seconds per drive, hence the generous read timeout.
 pub fn request_snapshot(socket: &str) -> Result<Snapshot, String> {
-    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+    let mut stream = UnixStream::connect(socket)
+        .map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
     stream.set_read_timeout(Some(Duration::from_secs(90))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
     stream.write_all(b"snapshot\n").map_err(|e| e.to_string())?;
     let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).map_err(|e| format!("no answer from the Fathom service ({e})"))?;
+    BufReader::new(stream)
+        .read_line(&mut line)
+        .map_err(|e| format!("no answer from the Fathom service ({e})"))?;
     if let Ok(err) = serde_json::from_str::<ServiceError>(&line) {
         return Err(err.error);
     }
-    serde_json::from_str(&line).map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
+    serde_json::from_str(&line)
+        .map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
 }
 
 /// Ask fathomd for one live sensor frame. Fast (no SMART, no SPD), so the
 /// UI can poll it every second.
 pub fn request_sensors(socket: &str) -> Result<SensorFrame, String> {
-    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+    let mut stream = UnixStream::connect(socket)
+        .map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
     stream.set_read_timeout(Some(Duration::from_secs(3))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(2))).ok();
     stream.write_all(b"sensors\n").map_err(|e| e.to_string())?;
     let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).map_err(|e| e.to_string())?;
+    BufReader::new(stream)
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())?;
     serde_json::from_str(&line).map_err(|e| format!("unreadable sensor frame ({e})"))
 }
 
 /// Queue the Fathom driver key in the firmware (see drivers::enroll_key).
 pub fn request_enroll_key(socket: &str) -> Result<KeyState, String> {
-    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+    let mut stream = UnixStream::connect(socket)
+        .map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
     stream.set_read_timeout(Some(Duration::from_secs(30))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
-    stream.write_all(b"enroll-key\n").map_err(|e| e.to_string())?;
+    stream
+        .write_all(b"enroll-key\n")
+        .map_err(|e| e.to_string())?;
     let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).map_err(|e| format!("no answer from the Fathom service ({e})"))?;
+    BufReader::new(stream)
+        .read_line(&mut line)
+        .map_err(|e| format!("no answer from the Fathom service ({e})"))?;
     if let Ok(err) = serde_json::from_str::<ServiceError>(&line) {
         return Err(err.error);
     }
-    serde_json::from_str::<EnrollReply>(&line).map(|r| r.key).map_err(|e| format!("unreadable answer ({e})"))
+    serde_json::from_str::<EnrollReply>(&line)
+        .map(|r| r.key)
+        .map_err(|e| format!("unreadable answer ({e})"))
 }
 
 /// Send one request line and parse the JSON answer (or the service's error).
-fn request<T: serde::de::DeserializeOwned>(socket: &str, line: &str, timeout: Duration) -> Result<T, String> {
-    let mut stream = UnixStream::connect(socket).map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
+fn request<T: serde::de::DeserializeOwned>(
+    socket: &str,
+    line: &str,
+    timeout: Duration,
+) -> Result<T, String> {
+    let mut stream = UnixStream::connect(socket)
+        .map_err(|e| format!("cannot reach the Fathom service ({e})"))?;
     stream.set_read_timeout(Some(timeout)).ok();
     stream.set_write_timeout(Some(Duration::from_secs(2))).ok();
-    stream.write_all(format!("{line}\n").as_bytes()).map_err(|e| e.to_string())?;
+    stream
+        .write_all(format!("{line}\n").as_bytes())
+        .map_err(|e| e.to_string())?;
     let mut reply = String::new();
-    BufReader::new(stream).read_line(&mut reply).map_err(|e| format!("no answer from the Fathom service ({e})"))?;
+    BufReader::new(stream)
+        .read_line(&mut reply)
+        .map_err(|e| format!("no answer from the Fathom service ({e})"))?;
     if let Ok(err) = serde_json::from_str::<ServiceError>(&reply) {
         return Err(err.error);
     }
-    serde_json::from_str(&reply).map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
+    serde_json::from_str(&reply)
+        .map_err(|e| format!("unreadable answer from the Fathom service ({e})"))
 }
 
 /// Start benchmarks: "all", a group ("memory") or test ids ("cpu.aes").
 pub fn request_bench_start(socket: &str, filters: &[String]) -> Result<(), String> {
-    request::<OkReply>(socket, &format!("bench-start {}", filters.join(",")), Duration::from_secs(5)).map(|_| ())
+    request::<OkReply>(
+        socket,
+        &format!("bench-start {}", filters.join(",")),
+        Duration::from_secs(5),
+    )
+    .map(|_| ())
 }
 
 pub fn request_bench_status(socket: &str) -> Result<BenchStatus, String> {
@@ -138,9 +170,18 @@ pub fn request_bench_history(socket: &str) -> Result<Vec<BenchRun>, String> {
 
 /// Start the stability test: parts ("cpu", "memory", "gpu", "drives") for
 /// `minutes` (0 = until stopped).
-pub fn request_stress_start(socket: &str, parts: &[StressPart], minutes: u32) -> Result<(), String> {
+pub fn request_stress_start(
+    socket: &str,
+    parts: &[StressPart],
+    minutes: u32,
+) -> Result<(), String> {
     let keys: Vec<&str> = parts.iter().map(|p| p.key()).collect();
-    request::<OkReply>(socket, &format!("stress-start {} {minutes}", keys.join(",")), Duration::from_secs(30)).map(|_| ())
+    request::<OkReply>(
+        socket,
+        &format!("stress-start {} {minutes}", keys.join(",")),
+        Duration::from_secs(30),
+    )
+    .map(|_| ())
 }
 
 pub fn request_stress_status(socket: &str) -> Result<StressStatus, String> {
@@ -158,7 +199,12 @@ pub fn request_stress_last(socket: &str) -> Result<Option<StressRun>, String> {
 
 /// Full checkup: "quick" (3-minute stability test) or "thorough" (15).
 pub fn request_checkup_start(socket: &str, kind: &str, serials: bool) -> Result<(), String> {
-    request::<OkReply>(socket, &format!("checkup-start {kind} {}", serials as u8), Duration::from_secs(5)).map(|_| ())
+    request::<OkReply>(
+        socket,
+        &format!("checkup-start {kind} {}", serials as u8),
+        Duration::from_secs(5),
+    )
+    .map(|_| ())
 }
 
 pub fn request_checkup_status(socket: &str) -> Result<CheckupStatus, String> {
@@ -171,7 +217,11 @@ pub fn request_checkup_stop(socket: &str) -> Result<(), String> {
 
 /// Save a report now from the latest saved results (reads the hardware: up to a minute).
 pub fn request_report_save(socket: &str, serials: bool) -> Result<ReportSummary, String> {
-    request(socket, &format!("report-save {}", serials as u8), Duration::from_secs(90))
+    request(
+        socket,
+        &format!("report-save {}", serials as u8),
+        Duration::from_secs(90),
+    )
 }
 
 /// Total and free space on the stick's FATHOM-DATA (None if it is not mounted).
@@ -189,7 +239,12 @@ pub fn request_report_html(socket: &str, name: &str) -> Result<String, String> {
     struct Html {
         html: String,
     }
-    request::<Html>(socket, &format!("report-get {name}"), Duration::from_secs(10)).map(|h| h.html)
+    request::<Html>(
+        socket,
+        &format!("report-get {name}"),
+        Duration::from_secs(10),
+    )
+    .map(|h| h.html)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

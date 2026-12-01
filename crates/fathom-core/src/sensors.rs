@@ -31,7 +31,10 @@ impl Sampler {
 
     pub fn sample(&mut self, root: &Root) -> SensorFrame {
         let mut frame = SensorFrame {
-            at_ms: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0),
+            at_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
             ..Default::default()
         };
         self.cpu(root, &mut frame);
@@ -46,7 +49,10 @@ impl Sampler {
 
     /// Busy % per CPU from /proc/stat deltas, clocks from cpufreq.
     fn cpu(&mut self, root: &Root, frame: &mut SensorFrame) {
-        let now = root.read("/proc/stat").map(|t| parse_stat(&t)).unwrap_or_default();
+        let now = root
+            .read("/proc/stat")
+            .map(|t| parse_stat(&t))
+            .unwrap_or_default();
         let usage = |name: &str| -> Option<f32> {
             let (b0, t0) = *self.prev_stat.as_ref()?.get(name)?;
             let (b1, t1) = *now.get(name)?;
@@ -63,13 +69,19 @@ impl Sampler {
         let mut n = 0u64;
         for cpu in online {
             let mhz = root
-                .u64(&format!("/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq"))
+                .u64(&format!(
+                    "/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq"
+                ))
                 .map(|khz| (khz / 1000) as u32);
             if let Some(m) = mhz {
                 sum += m as u64;
                 n += 1;
             }
-            frame.cores.push(CoreLive { cpu, mhz, usage: usage(&format!("cpu{cpu}")) });
+            frame.cores.push(CoreLive {
+                cpu,
+                mhz,
+                usage: usage(&format!("cpu{cpu}")),
+            });
         }
         frame.cpu_mhz = (n > 0).then(|| (sum / n) as u32);
         self.prev_stat = Some(now);
@@ -82,7 +94,9 @@ impl Sampler {
         let now = Instant::now();
         let prev = self.prev_energy.replace((e, now));
         let (e0, t0) = prev?;
-        let range = root.u64(&format!("{RAPL}/max_energy_range_uj")).unwrap_or(u64::MAX);
+        let range = root
+            .u64(&format!("{RAPL}/max_energy_range_uj"))
+            .unwrap_or(u64::MAX);
         let de = if e >= e0 { e - e0 } else { range - e0 + e };
         let dt = now.duration_since(t0).as_secs_f64();
         (dt > 0.05).then(|| (de as f64 / 1e6 / dt) as f32)
@@ -100,17 +114,24 @@ impl Sampler {
                     n
                 }
             };
-            if matches!(chip.as_str(), "BAT0" | "BAT1" | "ADP1" | "AC" | "ucsi_source_psy_USBC000:001") {
+            if matches!(
+                chip.as_str(),
+                "BAT0" | "BAT1" | "ADP1" | "AC" | "ucsi_source_psy_USBC000:001"
+            ) {
                 continue; // batteries live on the Power page
             }
             let mut chip_sensors = read_chip(root, &base, &chip, &device);
             if crate::voltages::is_board_chip(&chip) {
                 // Name and scale the board's voltage inputs (or mark them unscaled).
                 let (vendor, product) = self.board.get_or_insert_with(|| {
-                    let dmi = |f: &str| root.value(&format!("/sys/class/dmi/id/{f}")).unwrap_or_default();
+                    let dmi = |f: &str| {
+                        root.value(&format!("/sys/class/dmi/id/{f}"))
+                            .unwrap_or_default()
+                    };
                     (dmi("board_vendor"), dmi("board_name"))
                 });
-                let layout = crate::voltages::board_for(crate::voltages::BOARDS, vendor, product, &chip);
+                let layout =
+                    crate::voltages::board_for(crate::voltages::BOARDS, vendor, product, &chip);
                 crate::voltages::apply(&mut chip_sensors, layout);
             }
             out.extend(chip_sensors);
@@ -175,7 +196,9 @@ fn memory_used(root: &Root) -> Option<u64> {
 
 /// (driver name, friendly device group) for an hwmon directory.
 fn identify(root: &Root, base: &str) -> (String, String) {
-    let chip = root.value(&format!("{base}/name")).unwrap_or_else(|| "unknown".into());
+    let chip = root
+        .value(&format!("{base}/name"))
+        .unwrap_or_else(|| "unknown".into());
     let dev = std::fs::canonicalize(root.path(&format!("{base}/device")))
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
@@ -205,8 +228,15 @@ fn identify(root: &Root, base: &str) -> (String, String) {
         }
         "acpitz" => "Motherboard (ACPI zone)".into(),
         "iwlwifi_1" | "iwlwifi" | "mt7921_phy0" | "mt7921e" => "Wi-Fi".into(),
-        c if c.starts_with("nct6") || c.starts_with("it8") || c.starts_with("asus")
-            || c.starts_with("gigabyte") || c.starts_with("w83") || c.starts_with("f71") => "Motherboard".into(),
+        c if c.starts_with("nct6")
+            || c.starts_with("it8")
+            || c.starts_with("asus")
+            || c.starts_with("gigabyte")
+            || c.starts_with("w83")
+            || c.starts_with("f71") =>
+        {
+            "Motherboard".into()
+        }
         "dell_smm" | "thinkpad" | "hp" | "asus" | "applesmc" => "Laptop embedded controller".into(),
         other => other.to_string(),
     };
@@ -228,7 +258,11 @@ fn read_chip(root: &Root, base: &str, chip: &str, device: &str) -> Vec<Sensor> {
             "curr" => ("curr", SensorKind::Current, 1000.0),
             _ => continue,
         };
-        let Some(raw) = root.read(&format!("{base}/{f}")).ok().and_then(|v| v.trim().parse::<f64>().ok()) else {
+        let Some(raw) = root
+            .read(&format!("{base}/{f}"))
+            .ok()
+            .and_then(|v| v.trim().parse::<f64>().ok())
+        else {
             continue; // unreadable inputs (e.g. EIO on unpopulated channels)
         };
         let value = raw / scale;
@@ -261,7 +295,10 @@ fn read_chip(root: &Root, base: &str, chip: &str, device: &str) -> Vec<Sensor> {
         });
     }
     // power*_average is what amdgpu exposes instead of power*_input.
-    for f in files.iter().filter(|f| f.starts_with("power") && f.ends_with("_average")) {
+    for f in files
+        .iter()
+        .filter(|f| f.starts_with("power") && f.ends_with("_average"))
+    {
         let stem = f.trim_end_matches("_average");
         if files.iter().any(|x| x == &format!("{stem}_input")) {
             continue;
@@ -332,7 +369,10 @@ fn friendly_label(chip: &str, kind: SensorKind, label: Option<&str>, num: &str) 
 /// "temp10_input" sorts after "temp2_input".
 fn natural_key(s: &str) -> (String, u32) {
     let alpha: String = s.chars().take_while(|c| !c.is_ascii_digit()).collect();
-    let num: String = s[alpha.len()..].chars().take_while(|c| c.is_ascii_digit()).collect();
+    let num: String = s[alpha.len()..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
     (alpha, num.parse().unwrap_or(0))
 }
 
@@ -392,14 +432,27 @@ mod tests {
         assert_eq!(g0.len(), 6);
         assert_eq!(g0[0].device, "GPU: NVIDIA GeForce RTX 4070 Ti");
         assert_eq!(g0[0].value, 45.0);
-        assert_eq!(s.iter().filter(|x| x.id.starts_with("nvidia1")).count(), 5, "N/A fan skipped");
+        assert_eq!(
+            s.iter().filter(|x| x.id.starts_with("nvidia1")).count(),
+            5,
+            "N/A fan skipped"
+        );
     }
 
     #[test]
     fn labels() {
-        assert_eq!(friendly_label("k10temp", SensorKind::Temperature, Some("Tccd2"), "4"), "Core complex 2");
-        assert_eq!(friendly_label("nct6798", SensorKind::Fan, None, "2"), "Fan 2");
-        assert_eq!(friendly_label("nvme", SensorKind::Temperature, None, "1"), "Drive");
+        assert_eq!(
+            friendly_label("k10temp", SensorKind::Temperature, Some("Tccd2"), "4"),
+            "Core complex 2"
+        );
+        assert_eq!(
+            friendly_label("nct6798", SensorKind::Fan, None, "2"),
+            "Fan 2"
+        );
+        assert_eq!(
+            friendly_label("nvme", SensorKind::Temperature, None, "1"),
+            "Drive"
+        );
         assert!(!plausible(SensorKind::Temperature, 127.5 + 30.0));
         assert!(!plausible(SensorKind::Temperature, -128.0));
     }

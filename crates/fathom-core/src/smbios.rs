@@ -18,7 +18,10 @@ impl Structure<'_> {
         self.data.get(off).copied()
     }
     fn word(&self, off: usize) -> Option<u16> {
-        Some(u16::from_le_bytes([*self.data.get(off)?, *self.data.get(off + 1)?]))
+        Some(u16::from_le_bytes([
+            *self.data.get(off)?,
+            *self.data.get(off + 1)?,
+        ]))
     }
     fn dword(&self, off: usize) -> Option<u32> {
         let b = self.data.get(off..off + 4)?;
@@ -66,7 +69,11 @@ pub fn parse(table: &[u8]) -> Vec<Structure<'_>> {
                 }
             }
         }
-        out.push(Structure { kind, data, strings });
+        out.push(Structure {
+            kind,
+            data,
+            strings,
+        });
         if kind == 127 {
             break;
         }
@@ -80,9 +87,19 @@ fn clean_memory_string(s: &str) -> Option<String> {
     let v = clean_value(s)?;
     let lower = v.to_ascii_lowercase();
     const JUNK: &[&str] = &[
-        "unknown", "undefined", "no dimm", "empty", "not available", "dimm_serial",
-        "partnum0", "serialnum0", "manufacturer0", "00000000", "0000000000000000",
-        "ffffffff", "0x00000000",
+        "unknown",
+        "undefined",
+        "no dimm",
+        "empty",
+        "not available",
+        "dimm_serial",
+        "partnum0",
+        "serialnum0",
+        "manufacturer0",
+        "00000000",
+        "0000000000000000",
+        "ffffffff",
+        "0x00000000",
     ];
     (!JUNK.contains(&lower.as_str()) && !lower.starts_with("[empty]")).then_some(v)
 }
@@ -120,7 +137,9 @@ pub fn memory_devices(structs: &[Structure]) -> Vec<MemoryModule> {
             let size_bytes = match s.word(0x0C)? {
                 0 => return None, // empty slot
                 0xFFFF => None,   // unknown
-                0x7FFF => s.dword(0x1C).map(|mb| (mb & 0x7FFF_FFFF) as u64 * 1024 * 1024),
+                0x7FFF => s
+                    .dword(0x1C)
+                    .map(|mb| (mb & 0x7FFF_FFFF) as u64 * 1024 * 1024),
                 w if w & 0x8000 != 0 => Some((w & 0x7FFF) as u64 * 1024), // KiB units
                 w => Some(w as u64 * 1024 * 1024),
             };
@@ -206,7 +225,9 @@ pub(crate) mod tests {
     /// Type 17, SMBIOS 3.2 layout (0x5C bytes), DDR5 32 GiB.
     pub fn dimm(locator: &str, size_mb: u16, configured: u16, part: &str, serial: &str) -> Vec<u8> {
         let mut b = vec![0u8; 0x5C - 4];
-        let at = |b: &mut Vec<u8>, off: usize, bytes: &[u8]| b[off - 4..off - 4 + bytes.len()].copy_from_slice(bytes);
+        let at = |b: &mut Vec<u8>, off: usize, bytes: &[u8]| {
+            b[off - 4..off - 4 + bytes.len()].copy_from_slice(bytes)
+        };
         at(&mut b, 0x08, &72u16.to_le_bytes()); // total width
         at(&mut b, 0x0A, &64u16.to_le_bytes()); // data width
         at(&mut b, 0x0C, &size_mb.to_le_bytes());
@@ -232,13 +253,23 @@ pub(crate) mod tests {
     #[test]
     fn memory_table() {
         let mut t = array(4, 192 * 1024 * 1024);
-        t.extend(dimm("DIMM_A2", 0x7FFF, 6000, "F5-6000J3038F16G    ", "0A1B2C3D"));
-        t.extend(structure(17, &{
-            // Empty slot: size 0
-            let mut b = vec![0u8; 0x28 - 4];
-            b[0x10 - 4] = 1;
-            b
-        }, &["DIMM_A1"]));
+        t.extend(dimm(
+            "DIMM_A2",
+            0x7FFF,
+            6000,
+            "F5-6000J3038F16G    ",
+            "0A1B2C3D",
+        ));
+        t.extend(structure(
+            17,
+            &{
+                // Empty slot: size 0
+                let mut b = vec![0u8; 0x28 - 4];
+                b[0x10 - 4] = 1;
+                b
+            },
+            &["DIMM_A1"],
+        ));
         t.extend(structure(127, &[], &[]));
 
         // Extended size field (0x1C) carries 32768 MiB when size is 0x7FFF.
@@ -248,7 +279,10 @@ pub(crate) mod tests {
         t2[ext_off..ext_off + 4].copy_from_slice(&32768u32.to_le_bytes());
 
         let structs = parse(&t2);
-        assert_eq!(memory_arrays(&structs), (Some(4), Some(192 * 1024 * 1024 * 1024)));
+        assert_eq!(
+            memory_arrays(&structs),
+            (Some(4), Some(192 * 1024 * 1024 * 1024))
+        );
         let mods = memory_devices(&structs);
         assert_eq!(mods.len(), 1, "empty slot skipped");
         let m = &mods[0];

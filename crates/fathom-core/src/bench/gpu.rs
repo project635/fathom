@@ -71,9 +71,16 @@ pub fn list() -> Vec<Gpu> {
         .enumerate()
         .map(|(index, &pd)| {
             // SAFETY: pd comes from this instance.
-            let (props, feats) = unsafe { (v.instance.get_physical_device_properties(pd), v.instance.get_physical_device_features(pd)) };
+            let (props, feats) = unsafe {
+                (
+                    v.instance.get_physical_device_properties(pd),
+                    v.instance.get_physical_device_features(pd),
+                )
+            };
             // SAFETY: device_name is a NUL-terminated array per the spec.
-            let name = unsafe { CStr::from_ptr(props.device_name.as_ptr()) }.to_string_lossy().into_owned();
+            let name = unsafe { CStr::from_ptr(props.device_name.as_ptr()) }
+                .to_string_lossy()
+                .into_owned();
             Gpu {
                 index,
                 slug: slug(&name),
@@ -97,26 +104,44 @@ fn driver_name(v: &Vk, pd: vk::PhysicalDevice) -> Option<String> {
     // SAFETY: Vulkan 1.2 core / 1.1 + KHR; we asked for 1.1 and drivers fill what they know.
     unsafe { v.instance.get_physical_device_properties2(pd, &mut p2) };
     // SAFETY: NUL-terminated per the spec (zeroed if unknown).
-    let s = unsafe { CStr::from_ptr(drv.driver_name.as_ptr()) }.to_string_lossy().into_owned();
+    let s = unsafe { CStr::from_ptr(drv.driver_name.as_ptr()) }
+        .to_string_lossy()
+        .into_owned();
     (!s.is_empty()).then_some(s)
 }
 
 fn slug(name: &str) -> String {
-    let mut s: String = name.to_ascii_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let mut s: String = name
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
     while s.contains("--") {
         s = s.replace("--", "-");
     }
-    s.trim_matches('-').chars().take(32).collect::<String>().trim_end_matches('-').to_string()
+    s.trim_matches('-')
+        .chars()
+        .take(32)
+        .collect::<String>()
+        .trim_end_matches('-')
+        .to_string()
 }
 
 /// Run one test on GPU `index` for about `dur`.
 pub fn run(index: usize, t: Test, dur: Duration) -> Result<f64, String> {
     let v = Vk::new()?;
     // SAFETY: as in list().
-    let pd = *unsafe { v.instance.enumerate_physical_devices() }.map_err(|e| e.to_string())?.get(index).ok_or("GPU not found")?;
+    let pd = *unsafe { v.instance.enumerate_physical_devices() }
+        .map_err(|e| e.to_string())?
+        .get(index)
+        .ok_or("GPU not found")?;
     let d = Device::new(&v, pd, t == Test::Fp64)?;
     match t {
-        Test::Fp32 | Test::Fp64 => d.flops(if t == Test::Fp32 { FP32_SPV } else { FP64_SPV }, t == Test::Fp64, dur),
+        Test::Fp32 | Test::Fp64 => d.flops(
+            if t == Test::Fp32 { FP32_SPV } else { FP64_SPV },
+            t == Test::Fp64,
+            dur,
+        ),
         Test::Mem => d.copy_bandwidth(&v, pd, dur),
     }
 }
@@ -130,12 +155,19 @@ struct Vk {
 impl Vk {
     fn new() -> Result<Vk, String> {
         // SAFETY: loads libvulkan.so.1 from the system; failure is reported.
-        let entry = unsafe { ash::Entry::load() }.map_err(|e| format!("Vulkan is not available ({e})"))?;
-        let app = vk::ApplicationInfo::default().application_name(c"Fathom").api_version(vk::API_VERSION_1_1);
+        let entry =
+            unsafe { ash::Entry::load() }.map_err(|e| format!("Vulkan is not available ({e})"))?;
+        let app = vk::ApplicationInfo::default()
+            .application_name(c"Fathom")
+            .api_version(vk::API_VERSION_1_1);
         let info = vk::InstanceCreateInfo::default().application_info(&app);
         // SAFETY: valid create info; no layers or extensions.
-        let instance = unsafe { entry.create_instance(&info, None) }.map_err(|e| format!("Vulkan instance: {e}"))?;
-        Ok(Vk { _entry: entry, instance })
+        let instance = unsafe { entry.create_instance(&info, None) }
+            .map_err(|e| format!("Vulkan instance: {e}"))?;
+        Ok(Vk {
+            _entry: entry,
+            instance,
+        })
     }
 }
 
@@ -158,21 +190,39 @@ impl Device {
     fn new(v: &Vk, pd: vk::PhysicalDevice, fp64: bool) -> Result<Device, String> {
         // SAFETY: pd belongs to v.instance.
         let families = unsafe { v.instance.get_physical_device_queue_family_properties(pd) };
-        let qf = families.iter().position(|f| f.queue_flags.contains(vk::QueueFlags::COMPUTE)).ok_or("no compute queue")? as u32;
+        let qf = families
+            .iter()
+            .position(|f| f.queue_flags.contains(vk::QueueFlags::COMPUTE))
+            .ok_or("no compute queue")? as u32;
         let prio = [1.0f32];
-        let qinfo = [vk::DeviceQueueCreateInfo::default().queue_family_index(qf).queue_priorities(&prio)];
-        let feats = vk::PhysicalDeviceFeatures { shader_float64: if fp64 { vk::TRUE } else { vk::FALSE }, ..Default::default() };
-        let info = vk::DeviceCreateInfo::default().queue_create_infos(&qinfo).enabled_features(&feats);
+        let qinfo = [vk::DeviceQueueCreateInfo::default()
+            .queue_family_index(qf)
+            .queue_priorities(&prio)];
+        let feats = vk::PhysicalDeviceFeatures {
+            shader_float64: if fp64 { vk::TRUE } else { vk::FALSE },
+            ..Default::default()
+        };
+        let info = vk::DeviceCreateInfo::default()
+            .queue_create_infos(&qinfo)
+            .enabled_features(&feats);
         // SAFETY: valid create info for this physical device.
-        let dev = unsafe { v.instance.create_device(pd, &info, None) }.map_err(|e| format!("Vulkan device: {e}"))?;
+        let dev = unsafe { v.instance.create_device(pd, &info, None) }
+            .map_err(|e| format!("Vulkan device: {e}"))?;
         // SAFETY: the queue family/index exist (requested above).
         let queue = unsafe { dev.get_device_queue(qf, 0) };
-        let pinfo = vk::CommandPoolCreateInfo::default().queue_family_index(qf).flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER);
+        let pinfo = vk::CommandPoolCreateInfo::default()
+            .queue_family_index(qf)
+            .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER);
         // SAFETY: valid device and create info.
         let pool = unsafe { dev.create_command_pool(&pinfo, None) }.map_err(|e| e.to_string())?;
         // SAFETY: pd is valid.
         let mem_props = unsafe { v.instance.get_physical_device_memory_properties(pd) };
-        Ok(Device { dev, queue, pool, mem_props })
+        Ok(Device {
+            dev,
+            queue,
+            pool,
+            mem_props,
+        })
     }
 
     /// A storage buffer in device-local memory.
@@ -181,8 +231,14 @@ impl Device {
     }
 
     /// A storage buffer in memory with `want` properties (any memory if none has them).
-    fn buffer_with(&self, bytes: u64, want: vk::MemoryPropertyFlags) -> Result<(vk::Buffer, vk::DeviceMemory), String> {
-        let info = vk::BufferCreateInfo::default().size(bytes).usage(vk::BufferUsageFlags::STORAGE_BUFFER);
+    fn buffer_with(
+        &self,
+        bytes: u64,
+        want: vk::MemoryPropertyFlags,
+    ) -> Result<(vk::Buffer, vk::DeviceMemory), String> {
+        let info = vk::BufferCreateInfo::default()
+            .size(bytes)
+            .usage(vk::BufferUsageFlags::STORAGE_BUFFER);
         // SAFETY: valid create info.
         let buf = unsafe { self.dev.create_buffer(&info, None) }.map_err(|e| e.to_string())?;
         // SAFETY: buf is ours.
@@ -190,19 +246,25 @@ impl Device {
         let mt = (0..self.mem_props.memory_type_count)
             .find(|&i| {
                 req.memory_type_bits & (1 << i) != 0
-                    && self.mem_props.memory_types[i as usize].property_flags.contains(want)
+                    && self.mem_props.memory_types[i as usize]
+                        .property_flags
+                        .contains(want)
             })
             .or_else(|| {
                 // Host access is required for readback; any memory will do otherwise.
                 if want.contains(vk::MemoryPropertyFlags::HOST_VISIBLE) {
                     return None;
                 }
-                (0..self.mem_props.memory_type_count).find(|&i| req.memory_type_bits & (1 << i) != 0)
+                (0..self.mem_props.memory_type_count)
+                    .find(|&i| req.memory_type_bits & (1 << i) != 0)
             })
             .ok_or("no memory type for the buffer")?;
-        let ainfo = vk::MemoryAllocateInfo::default().allocation_size(req.size).memory_type_index(mt);
+        let ainfo = vk::MemoryAllocateInfo::default()
+            .allocation_size(req.size)
+            .memory_type_index(mt);
         // SAFETY: valid allocation info; bound immediately below.
-        let mem = unsafe { self.dev.allocate_memory(&ainfo, None) }.map_err(|e| format!("video memory: {e}"))?;
+        let mem = unsafe { self.dev.allocate_memory(&ainfo, None) }
+            .map_err(|e| format!("video memory: {e}"))?;
         // SAFETY: fresh buffer and memory, offset 0 satisfies alignment.
         unsafe { self.dev.bind_buffer_memory(buf, mem, 0) }.map_err(|e| e.to_string())?;
         Ok((buf, mem))
@@ -210,10 +272,16 @@ impl Device {
 
     /// Compute pipeline over `bindings` storage buffers with 12 bytes of push constants.
     fn pipeline(&self, spv: &[u8], bindings: u32) -> Result<Pipe, String> {
-        let words: Vec<u32> = spv.as_chunks::<4>().0.iter().map(|&c| u32::from_le_bytes(c)).collect();
+        let words: Vec<u32> = spv
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&c| u32::from_le_bytes(c))
+            .collect();
         let sm = vk::ShaderModuleCreateInfo::default().code(&words);
         // SAFETY: valid SPIR-V (checked with spirv-val when built).
-        let module = unsafe { self.dev.create_shader_module(&sm, None) }.map_err(|e| e.to_string())?;
+        let module =
+            unsafe { self.dev.create_shader_module(&sm, None) }.map_err(|e| e.to_string())?;
         let b: Vec<_> = (0..bindings)
             .map(|i| {
                 vk::DescriptorSetLayoutBinding::default()
@@ -225,53 +293,149 @@ impl Device {
             .collect();
         // SAFETY (this block): plain object creation on a valid device.
         unsafe {
-            let dsl = self.dev.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&b), None).map_err(|e| e.to_string())?;
-            let pcr = [vk::PushConstantRange::default().stage_flags(vk::ShaderStageFlags::COMPUTE).size(12)];
+            let dsl = self
+                .dev
+                .create_descriptor_set_layout(
+                    &vk::DescriptorSetLayoutCreateInfo::default().bindings(&b),
+                    None,
+                )
+                .map_err(|e| e.to_string())?;
+            let pcr = [vk::PushConstantRange::default()
+                .stage_flags(vk::ShaderStageFlags::COMPUTE)
+                .size(12)];
             let layouts = [dsl];
-            let layout = self.dev.create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default().set_layouts(&layouts).push_constant_ranges(&pcr), None).map_err(|e| e.to_string())?;
-            let stage = vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::COMPUTE).module(module).name(c"main");
-            let cinfo = [vk::ComputePipelineCreateInfo::default().stage(stage).layout(layout)];
-            let pipe = self.dev.create_compute_pipelines(vk::PipelineCache::null(), &cinfo, None).map_err(|(_, e)| e.to_string())?[0];
+            let layout = self
+                .dev
+                .create_pipeline_layout(
+                    &vk::PipelineLayoutCreateInfo::default()
+                        .set_layouts(&layouts)
+                        .push_constant_ranges(&pcr),
+                    None,
+                )
+                .map_err(|e| e.to_string())?;
+            let stage = vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::COMPUTE)
+                .module(module)
+                .name(c"main");
+            let cinfo = [vk::ComputePipelineCreateInfo::default()
+                .stage(stage)
+                .layout(layout)];
+            let pipe = self
+                .dev
+                .create_compute_pipelines(vk::PipelineCache::null(), &cinfo, None)
+                .map_err(|(_, e)| e.to_string())?[0];
             self.dev.destroy_shader_module(module, None);
-            let sizes = [vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: bindings }];
-            let dpool = self.dev.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(1).pool_sizes(&sizes), None).map_err(|e| e.to_string())?;
-            let set = self.dev.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(dpool).set_layouts(&layouts)).map_err(|e| e.to_string())?[0];
-            Ok(Pipe { pipe, layout, dsl, dpool, set })
+            let sizes = [vk::DescriptorPoolSize {
+                ty: vk::DescriptorType::STORAGE_BUFFER,
+                descriptor_count: bindings,
+            }];
+            let dpool = self
+                .dev
+                .create_descriptor_pool(
+                    &vk::DescriptorPoolCreateInfo::default()
+                        .max_sets(1)
+                        .pool_sizes(&sizes),
+                    None,
+                )
+                .map_err(|e| e.to_string())?;
+            let set = self
+                .dev
+                .allocate_descriptor_sets(
+                    &vk::DescriptorSetAllocateInfo::default()
+                        .descriptor_pool(dpool)
+                        .set_layouts(&layouts),
+                )
+                .map_err(|e| e.to_string())?[0];
+            Ok(Pipe {
+                pipe,
+                layout,
+                dsl,
+                dpool,
+                set,
+            })
         }
     }
 
     fn bind(&self, p: &Pipe, bufs: &[vk::Buffer]) {
-        let infos: Vec<[vk::DescriptorBufferInfo; 1]> = bufs.iter().map(|&b| [vk::DescriptorBufferInfo { buffer: b, offset: 0, range: vk::WHOLE_SIZE }]).collect();
+        let infos: Vec<[vk::DescriptorBufferInfo; 1]> = bufs
+            .iter()
+            .map(|&b| {
+                [vk::DescriptorBufferInfo {
+                    buffer: b,
+                    offset: 0,
+                    range: vk::WHOLE_SIZE,
+                }]
+            })
+            .collect();
         let writes: Vec<_> = infos
             .iter()
             .enumerate()
-            .map(|(i, info)| vk::WriteDescriptorSet::default().dst_set(p.set).dst_binding(i as u32).descriptor_type(vk::DescriptorType::STORAGE_BUFFER).buffer_info(info))
+            .map(|(i, info)| {
+                vk::WriteDescriptorSet::default()
+                    .dst_set(p.set)
+                    .dst_binding(i as u32)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .buffer_info(info)
+            })
             .collect();
         // SAFETY: the set and buffers are alive and match the layout.
         unsafe { self.dev.update_descriptor_sets(&writes, &[]) };
     }
 
     /// Record and run `groups` workgroups `repeat` times; wall time until done.
-    fn dispatch(&self, p: &Pipe, groups: u32, repeat: u32, push: &[u8]) -> Result<Duration, String> {
+    fn dispatch(
+        &self,
+        p: &Pipe,
+        groups: u32,
+        repeat: u32,
+        push: &[u8],
+    ) -> Result<Duration, String> {
         // SAFETY (this block): command buffer recorded and submitted on our
         // own queue, then waited on with a fence before anything is freed.
         unsafe {
-            let cb = self.dev.allocate_command_buffers(&vk::CommandBufferAllocateInfo::default().command_pool(self.pool).command_buffer_count(1)).map_err(|e| e.to_string())?[0];
-            self.dev.begin_command_buffer(cb, &vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT)).map_err(|e| e.to_string())?;
-            self.dev.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, p.pipe);
-            self.dev.cmd_bind_descriptor_sets(cb, vk::PipelineBindPoint::COMPUTE, p.layout, 0, &[p.set], &[]);
-            self.dev.cmd_push_constants(cb, p.layout, vk::ShaderStageFlags::COMPUTE, 0, push);
+            let cb = self
+                .dev
+                .allocate_command_buffers(
+                    &vk::CommandBufferAllocateInfo::default()
+                        .command_pool(self.pool)
+                        .command_buffer_count(1),
+                )
+                .map_err(|e| e.to_string())?[0];
+            self.dev
+                .begin_command_buffer(
+                    cb,
+                    &vk::CommandBufferBeginInfo::default()
+                        .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+                )
+                .map_err(|e| e.to_string())?;
+            self.dev
+                .cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, p.pipe);
+            self.dev.cmd_bind_descriptor_sets(
+                cb,
+                vk::PipelineBindPoint::COMPUTE,
+                p.layout,
+                0,
+                &[p.set],
+                &[],
+            );
+            self.dev
+                .cmd_push_constants(cb, p.layout, vk::ShaderStageFlags::COMPUTE, 0, push);
             for _ in 0..repeat {
                 // One dimension only: callers keep `groups` within the
                 // device's maxComputeWorkGroupCount[0].
                 self.dev.cmd_dispatch(cb, groups, 1, 1);
             }
             self.dev.end_command_buffer(cb).map_err(|e| e.to_string())?;
-            let fence = self.dev.create_fence(&vk::FenceCreateInfo::default(), None).map_err(|e| e.to_string())?;
+            let fence = self
+                .dev
+                .create_fence(&vk::FenceCreateInfo::default(), None)
+                .map_err(|e| e.to_string())?;
             let cbs = [cb];
             let submit = [vk::SubmitInfo::default().command_buffers(&cbs)];
             let start = Instant::now();
-            self.dev.queue_submit(self.queue, &submit, fence).map_err(|e| e.to_string())?;
+            self.dev
+                .queue_submit(self.queue, &submit, fence)
+                .map_err(|e| e.to_string())?;
             let waited = self.dev.wait_for_fences(&[fence], true, 60_000_000_000);
             let t = start.elapsed();
             self.dev.destroy_fence(fence, None);
@@ -289,7 +453,14 @@ impl Device {
         let (out, mem) = self.buffer(groups as u64 * GROUP as u64 * elem)?;
         let p = self.pipeline(spv, 1)?;
         self.bind(&p, &[out]);
-        let push = |iters: u32| [iters.to_le_bytes(), 0.999_f32.to_le_bytes(), 0.001_f32.to_le_bytes()].concat();
+        let push = |iters: u32| {
+            [
+                iters.to_le_bytes(),
+                0.999_f32.to_le_bytes(),
+                0.001_f32.to_le_bytes(),
+            ]
+            .concat()
+        };
         let mut iters = 64u32;
         // Grow until a dispatch takes a measurable time (≥ 20 ms).
         let mut t = self.dispatch(&p, groups, 1, &push(iters))?;
@@ -316,8 +487,12 @@ impl Device {
             .max()
             .unwrap_or(1 << 30);
         // SAFETY: pd is valid.
-        let max_x = unsafe { v.instance.get_physical_device_properties(pd) }.limits.max_compute_work_group_count[0];
-        let bytes = (256u64 << 20).min(heap / 8).min(max_x as u64 * GROUP as u64 * 16);
+        let max_x = unsafe { v.instance.get_physical_device_properties(pd) }
+            .limits
+            .max_compute_work_group_count[0];
+        let bytes = (256u64 << 20)
+            .min(heap / 8)
+            .min(max_x as u64 * GROUP as u64 * 16);
         let groups = (bytes / 16 / GROUP as u64) as u32;
         let bytes = groups as u64 * GROUP as u64 * 16;
         let (src, m1) = self.buffer(bytes)?;
@@ -368,17 +543,34 @@ impl Load {
     pub fn new(index: usize, round: Duration) -> Result<Load, String> {
         let v = Vk::new()?;
         // SAFETY: as in list().
-        let pd = *unsafe { v.instance.enumerate_physical_devices() }.map_err(|e| e.to_string())?.get(index).ok_or("GPU not found")?;
+        let pd = *unsafe { v.instance.enumerate_physical_devices() }
+            .map_err(|e| e.to_string())?
+            .get(index)
+            .ok_or("GPU not found")?;
         let dev = Device::new(&v, pd, false)?;
         let groups = 2048u32;
         let words = (groups * GROUP) as usize;
         let flags = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
         let out = dev.buffer_with(words as u64 * 4, flags)?;
         // SAFETY: host-visible memory, mapped once for the life of the load.
-        let ptr = unsafe { dev.dev.map_memory(out.1, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty()) }.map_err(|e| e.to_string())? as *const u32;
+        let ptr = unsafe {
+            dev.dev
+                .map_memory(out.1, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty())
+        }
+        .map_err(|e| e.to_string())? as *const u32;
         let pipe = dev.pipeline(FP32_SPV, 1)?;
         dev.bind(&pipe, &[out.0]);
-        let mut load = Load { dev, pipe: Some(pipe), out, ptr, words, groups, iters: 256, reference: None, _vk: v };
+        let mut load = Load {
+            dev,
+            pipe: Some(pipe),
+            out,
+            ptr,
+            words,
+            groups,
+            iters: 256,
+            reference: None,
+            _vk: v,
+        };
         // Size the loop so a round takes about `round`.
         let mut t = load.dispatch()?;
         while t < round / 4 && load.iters < (1 << 22) {
@@ -389,8 +581,18 @@ impl Load {
     }
 
     fn dispatch(&self) -> Result<Duration, String> {
-        let push = [self.iters.to_le_bytes(), 0.999_f32.to_le_bytes(), 0.001_f32.to_le_bytes()].concat();
-        self.dev.dispatch(self.pipe.as_ref().expect("pipeline lives until drop"), self.groups, 1, &push)
+        let push = [
+            self.iters.to_le_bytes(),
+            0.999_f32.to_le_bytes(),
+            0.001_f32.to_le_bytes(),
+        ]
+        .concat();
+        self.dev.dispatch(
+            self.pipe.as_ref().expect("pipeline lives until drop"),
+            self.groups,
+            1,
+            &push,
+        )
     }
 
     /// One round: dispatch, then check the output. Err describes a fault.
@@ -457,7 +659,7 @@ struct Pipe {
 impl Pipe {
     fn destroy(self, dev: &ash::Device) {
         let _ = self.set; // freed with its pool
-        // SAFETY: the GPU is idle; objects were created on `dev`.
+                          // SAFETY: the GPU is idle; objects were created on `dev`.
         unsafe {
             dev.destroy_pipeline(self.pipe, None);
             dev.destroy_pipeline_layout(self.layout, None);
@@ -474,13 +676,18 @@ mod tests {
     #[test]
     fn slugs_are_short_and_plain() {
         assert_eq!(slug("NVIDIA GeForce RTX 4070"), "nvidia-geforce-rtx-4070");
-        assert_eq!(slug("llvmpipe (LLVM 19.1.7, 256 bits)"), "llvmpipe-llvm-19-1-7-256-bits");
+        assert_eq!(
+            slug("llvmpipe (LLVM 19.1.7, 256 bits)"),
+            "llvmpipe-llvm-19-1-7-256-bits"
+        );
         assert!(slug("AMD Radeon RX 7900 XTX (RADV NAVI31) with a very long name").len() <= 32);
     }
 
     #[test]
     fn load_rounds_agree() {
-        let Some(g) = list().into_iter().next() else { return };
+        let Some(g) = list().into_iter().next() else {
+            return;
+        };
         let mut l = Load::new(g.index, Duration::from_millis(40)).unwrap();
         for _ in 0..3 {
             l.round().unwrap();

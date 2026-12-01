@@ -28,11 +28,15 @@ fn first_readable(root: &Root, paths: &[&str]) -> Option<String> {
 
 impl IdDb {
     pub fn pci(root: &Root) -> Self {
-        first_readable(root, PCI_IDS).map(|t| Self::parse(&t)).unwrap_or_default()
+        first_readable(root, PCI_IDS)
+            .map(|t| Self::parse(&t))
+            .unwrap_or_default()
     }
 
     pub fn usb(root: &Root) -> Self {
-        first_readable(root, USB_IDS).map(|t| Self::parse(&t)).unwrap_or_default()
+        first_readable(root, USB_IDS)
+            .map(|t| Self::parse(&t))
+            .unwrap_or_default()
     }
 
     /// Parse the shared pci.ids/usb.ids layout:
@@ -183,7 +187,10 @@ C 01  Mass storage controller
         let db = IdDb::parse(SAMPLE);
         assert_eq!(db.vendor(0x10de), Some("NVIDIA Corporation"));
         assert_eq!(db.device(0x10de, 0x2684), Some("AD102 [GeForce RTX 4090]"));
-        assert_eq!(db.subsystem(0x10de, 0x2684, 0x1043, 0x889d), Some("ROG Strix GeForce RTX 4090"));
+        assert_eq!(
+            db.subsystem(0x10de, 0x2684, 0x1043, 0x889d),
+            Some("ROG Strix GeForce RTX 4090")
+        );
         // prog-if 00 falls back to the subclass name
         assert_eq!(db.class(0x030000), Some("VGA compatible controller"));
         assert_eq!(db.class(0x010802), Some("NVM Express"));
@@ -192,7 +199,8 @@ C 01  Mass storage controller
 
     #[test]
     fn usb_sections_are_skipped() {
-        let usb = "046d  Logitech, Inc.\n\tc52b  Unifying Receiver\nHID 01  Usage page\n\t01  Pointer\n";
+        let usb =
+            "046d  Logitech, Inc.\n\tc52b  Unifying Receiver\nHID 01  Usage page\n\t01  Pointer\n";
         let db = IdDb::parse(usb);
         assert_eq!(db.device(0x046d, 0xc52b), Some("Unifying Receiver"));
         assert_eq!(db.vendors.len(), 1);

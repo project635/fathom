@@ -23,11 +23,20 @@ pub const ENROLL_PASSWORD: &str = "fathom";
 /// Driver status, or None when this is not a Fathom image with its drivers.
 /// `secure_boot` comes from the OS collector; `key` overrides the mokutil
 /// lookup (tests and fixtures pass it, the live system passes None).
-pub fn collect(root: &Root, secure_boot: Option<bool>, key: Option<KeyState>) -> Option<DriverStatus> {
+pub fn collect(
+    root: &Root,
+    secure_boot: Option<bool>,
+    key: Option<KeyState>,
+) -> Option<DriverStatus> {
     let env = root.read(DRIVERS_ENV).ok()?;
-    let nvidia_version = env.lines().find_map(|l| l.strip_prefix("FATHOM_NVIDIA_VERSION=")).map(str::to_string);
+    let nvidia_version = env
+        .lines()
+        .find_map(|l| l.strip_prefix("FATHOM_NVIDIA_VERSION="))
+        .map(str::to_string);
 
-    let gpu = root.value(&format!("{STATE_DIR}/gpu")).and_then(|v| parse_gpu(&v));
+    let gpu = root
+        .value(&format!("{STATE_DIR}/gpu"))
+        .and_then(|v| parse_gpu(&v));
     let sensors: Vec<SensorDriver> = root
         .read(&format!("{STATE_DIR}/sensors"))
         .map(|t| t.lines().filter_map(parse_sensor_line).collect())
@@ -36,11 +45,28 @@ pub fn collect(root: &Root, secure_boot: Option<bool>, key: Option<KeyState>) ->
     let key = if secure_boot != Some(true) {
         KeyState::NotNeeded
     } else {
-        key.unwrap_or_else(|| if root.is_live() { key_state_live() } else { KeyState::Unknown })
+        key.unwrap_or_else(|| {
+            if root.is_live() {
+                key_state_live()
+            } else {
+                KeyState::Unknown
+            }
+        })
     };
     let refused = gpu == Some(GpuDriverChoice::Key)
-        || sensors.iter().any(|s| matches!(s.state, SensorDriverState::KernelDriver | SensorDriverState::Refused));
-    Some(DriverStatus { nvidia_version, key, gpu, sensors, key_would_help: refused && key == KeyState::NotEnrolled })
+        || sensors.iter().any(|s| {
+            matches!(
+                s.state,
+                SensorDriverState::KernelDriver | SensorDriverState::Refused
+            )
+        });
+    Some(DriverStatus {
+        nvidia_version,
+        key,
+        gpu,
+        sensors,
+        key_would_help: refused && key == KeyState::NotEnrolled,
+    })
 }
 
 /// drivers-select.sh writes one word; "none" means there is no NVIDIA card.
@@ -65,7 +91,10 @@ fn parse_sensor_line(line: &str) -> Option<SensorDriver> {
         "refused" => SensorDriverState::Refused,
         _ => return None,
     };
-    Some(SensorDriver { module: module.to_string(), state })
+    Some(SensorDriver {
+        module: module.to_string(),
+        state,
+    })
 }
 
 fn key_state_live() -> KeyState {
@@ -83,7 +112,9 @@ fn key_state_live() -> KeyState {
 pub fn parse_test_key(out: &str) -> KeyState {
     if out.contains("already in the enrollment request") {
         KeyState::Pending
-    } else if out.contains("is already enrolled") || out.contains("already in the built-in trusted keyring") {
+    } else if out.contains("is already enrolled")
+        || out.contains("already in the built-in trusted keyring")
+    {
         KeyState::Enrolled
     } else if out.contains("is not enrolled") {
         KeyState::NotEnrolled
@@ -107,16 +138,29 @@ pub fn enroll_key() -> Result<KeyState, String> {
         .output()
         .map_err(|e| format!("mokutil is not available ({e})"))?;
     if !hash.status.success() || hash.stdout.is_empty() {
-        return Err(format!("Could not prepare the key ({})", String::from_utf8_lossy(&hash.stderr).trim()));
+        return Err(format!(
+            "Could not prepare the key ({})",
+            String::from_utf8_lossy(&hash.stderr).trim()
+        ));
     }
     let file = std::env::temp_dir().join(format!("fathom-mok-{}.hash", std::process::id()));
     std::fs::write(&file, &hash.stdout).map_err(|e| e.to_string())?;
-    let import = Command::new("mokutil").args(["--import", CERT, "--hash-file"]).arg(&file).output();
+    let import = Command::new("mokutil")
+        .args(["--import", CERT, "--hash-file"])
+        .arg(&file)
+        .output();
     let _ = std::fs::remove_file(&file);
     let import = import.map_err(|e| e.to_string())?;
     if !import.status.success() {
-        let why = format!("{}{}", String::from_utf8_lossy(&import.stdout), String::from_utf8_lossy(&import.stderr));
-        return Err(format!("The firmware did not accept the key request ({})", why.trim()));
+        let why = format!(
+            "{}{}",
+            String::from_utf8_lossy(&import.stdout),
+            String::from_utf8_lossy(&import.stderr)
+        );
+        return Err(format!(
+            "The firmware did not accept the key request ({})",
+            why.trim()
+        ));
     }
     // Confirm the request is really queued before telling the person to restart.
     match key_state_live() {
@@ -138,7 +182,11 @@ mod tests {
     /// A Fathom image root after drivers-select.sh has run.
     fn fixture(gpu: Option<&str>, sensors: &str) -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();
-        write(&d, "usr/share/fathom/drivers.env", "FATHOM_KVER=7.3.4+deb13-amd64\nFATHOM_NVIDIA_VERSION=620.70.10-1\n");
+        write(
+            &d,
+            "usr/share/fathom/drivers.env",
+            "FATHOM_KVER=7.3.4+deb13-amd64\nFATHOM_NVIDIA_VERSION=620.70.10-1\n",
+        );
         if let Some(g) = gpu {
             write(&d, "run/fathom-drivers/gpu", &format!("{g}\n"));
         }
@@ -149,10 +197,22 @@ mod tests {
     #[test]
     fn test_key_wording() {
         let f = "/usr/share/fathom/fathom-mok.der";
-        assert_eq!(parse_test_key(&format!("{f} is already enrolled\n")), KeyState::Enrolled);
-        assert_eq!(parse_test_key(&format!("{f} is not enrolled\n")), KeyState::NotEnrolled);
-        assert_eq!(parse_test_key(&format!("{f} is already in the enrollment request\n")), KeyState::Pending);
-        assert_eq!(parse_test_key("EFI variables are not supported on this system\n"), KeyState::Unknown);
+        assert_eq!(
+            parse_test_key(&format!("{f} is already enrolled\n")),
+            KeyState::Enrolled
+        );
+        assert_eq!(
+            parse_test_key(&format!("{f} is not enrolled\n")),
+            KeyState::NotEnrolled
+        );
+        assert_eq!(
+            parse_test_key(&format!("{f} is already in the enrollment request\n")),
+            KeyState::Pending
+        );
+        assert_eq!(
+            parse_test_key("EFI variables are not supported on this system\n"),
+            KeyState::Unknown
+        );
     }
 
     #[test]

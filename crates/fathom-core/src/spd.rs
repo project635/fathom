@@ -106,7 +106,11 @@ fn ddr4(b: &[u8], source: &str) -> SpdInfo {
     let bus = 8u64 << (at(b, 13) & 0x07);
     let dev = 4u64 << (at(b, 12) & 0x07);
     let ranks = ((at(b, 12) >> 3) & 0x07) as u64 + 1;
-    let dies = if at(b, 6) & 0x03 == 0x02 { ((at(b, 6) >> 4) & 0x07) as u64 + 1 } else { 1 };
+    let dies = if at(b, 6) & 0x03 == 0x02 {
+        ((at(b, 6) >> 4) & 0x07) as u64 + 1
+    } else {
+        1
+    };
     let capacity_bytes = density.map(|d| d / 8 * bus / dev * ranks * dies * 1024 * 1024);
 
     let tck = mtb_fine(b, 18, 125);
@@ -116,7 +120,10 @@ fn ddr4(b: &[u8], source: &str) -> SpdInfo {
         cl: nck(mtb_fine(b, 24, 123), tck),
         trcd: nck(mtb_fine(b, 25, 122), tck),
         trp: nck(mtb_fine(b, 26, 121), tck),
-        tras: nck((at(b, 28) as i32 + (at(b, 27) as i32 & 0x0F) * 256) * 125, tck),
+        tras: nck(
+            (at(b, 28) as i32 + (at(b, 27) as i32 & 0x0F) * 256) * 125,
+            tck,
+        ),
         vdd_mv: Some(1200),
     };
 
@@ -179,7 +186,11 @@ fn ddr5(b: &[u8], source: &str) -> SpdInfo {
         let mut ranks = ((org >> 3) & 0x07) as u64 + 1;
         let asymmetric = org & 0x40 != 0;
         if asymmetric {
-            ranks = if half == 1 { ranks.div_ceil(2) } else { ranks / 2 };
+            ranks = if half == 1 {
+                ranks.div_ceil(2)
+            } else {
+                ranks / 2
+            };
         }
         total_mbit += cur * ranks;
         if !asymmetric {
@@ -219,7 +230,13 @@ fn ddr5(b: &[u8], source: &str) -> SpdInfo {
                 break;
             }
             if valid_tck(base + 5) {
-                profiles.push(profile(format!("XMP {}", i + 1), base, 5, 13, Some(at(b, base + 1))));
+                profiles.push(profile(
+                    format!("XMP {}", i + 1),
+                    base,
+                    5,
+                    13,
+                    Some(at(b, base + 1)),
+                ));
             }
         }
     }
@@ -230,7 +247,13 @@ fn ddr5(b: &[u8], source: &str) -> SpdInfo {
         for (i, mask) in [(0usize, 0x01u8), (1, 0x0E)] {
             let base = 842 + i * 40;
             if enabled & mask != 0 && valid_tck(base + 4) {
-                profiles.push(profile(format!("EXPO {}", i + 1), base, 4, 6, Some(at(b, base))));
+                profiles.push(profile(
+                    format!("EXPO {}", i + 1),
+                    base,
+                    4,
+                    6,
+                    Some(at(b, base)),
+                ));
             }
         }
     }
@@ -286,7 +309,7 @@ pub(crate) mod tests {
         b[4] = 0x45; // 8 Gb, 16 banks
         b[12] = 0x09; // x8, 2 ranks (bits 5:3 = 1)
         b[13] = 0x03; // 64-bit, no ECC
-        // JEDEC tCK 0.750 ns = 6 MTB + 0 fine → 2666
+                      // JEDEC tCK 0.750 ns = 6 MTB + 0 fine → 2666
         b[18] = 6;
         // tAA 14.250 ns = 114 MTB → CL 19
         b[24] = 114;
@@ -294,7 +317,7 @@ pub(crate) mod tests {
         b[26] = 114;
         b[27] = 0x11; // upper nibbles of tRAS/tRC
         b[28] = 0x00; // tRAS = 256 MTB = 32 ns → 43 clocks
-        // Manufacturer G.Skill: bank 5 → 0x04, id 0xCD
+                      // Manufacturer G.Skill: bank 5 → 0x04, id 0xCD
         b[320] = 0x04;
         b[321] = 0xCD;
         b[323] = 0x21;
@@ -332,7 +355,8 @@ pub(crate) mod tests {
         b[6] = 0x20; // x8
         b[234] = 0x00; // 1 rank, symmetric
         b[235] = 0x22; // 2 sub-channels, 32-bit each
-        let put16 = |b: &mut Vec<u8>, off: usize, v: u16| b[off..off + 2].copy_from_slice(&v.to_le_bytes());
+        let put16 =
+            |b: &mut Vec<u8>, off: usize, v: u16| b[off..off + 2].copy_from_slice(&v.to_le_bytes());
         put16(&mut b, 20, 416); // tCK 0.416 ns → 4800
         put16(&mut b, 30, 16_640); // tAA 16.64 ns → CL 40
         put16(&mut b, 32, 16_640);
