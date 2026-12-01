@@ -13,6 +13,8 @@ pub mod insights;
 pub mod jep106;
 pub mod library;
 pub mod model;
+#[cfg(fathom_live)]
+pub mod offline;
 pub mod report;
 pub mod root;
 pub mod sample;
