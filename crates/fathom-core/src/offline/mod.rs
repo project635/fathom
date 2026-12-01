@@ -6,10 +6,12 @@
 //! preceded by a backup of the hive file and a journal entry on FATHOM-DATA,
 //! so it can be undone from the Undo Center, on the stick or later.
 
+pub mod editor;
 pub mod hivex;
 pub mod windows;
 pub mod journal;
 pub mod scan;
+pub mod tweaks;
 
 /// Undo session ids are folder names Fathom made: digits and dashes only.
 pub fn valid_id(id: &str) -> bool {
