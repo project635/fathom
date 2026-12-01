@@ -5,12 +5,13 @@ export type PageId =
   | "overview" | "insights"
   | "cpu" | "board" | "memory" | "graphics" | "storage" | "displays" | "network" | "devices" | "power"
   | "sensors" | "benchmarks" | "stability"
-  | "reports" | "results";
+  | "reports" | "results"
+  | "drives" | "terminal" | "hivewright";
 
 export interface Page {
   id: PageId;
   label: string;
-  group: "Overview" | "Hardware" | "Tests" | "Reports";
+  group: "Overview" | "Hardware" | "Tests" | "Reports" | "Tools";
   /** Build phase that delivers this page; absent = available now. */
   phase?: number;
   /** One line for the placeholder and the search index. */
@@ -36,7 +37,13 @@ export const PAGES: Page[] = [
   { id: "benchmarks", label: "Benchmarks", group: "Tests", blurb: "Memory, cache, processor, drive and graphics speed, saved for comparison." },
   { id: "stability", label: "Stability test", group: "Tests", blurb: "Full load on processor, memory, graphics card and drives, with checked results and heat limits." },
   { id: "reports", label: "Reports", group: "Reports", only: "stick", blurb: "One-click full checkup, and saved reports as HTML, PDF and JSON." },
+  { id: "drives", label: "Drives", group: "Tools", only: "stick", blurb: "This PC's drives and partitions: open them read-only or with changes allowed, unlock BitLocker." },
+  { id: "terminal", label: "Terminal", group: "Tools", only: "stick", blurb: "A shell with full rights over this PC's drives." },
+  { id: "hivewright", label: "Hivewright", group: "Tools", only: "stick", blurb: "Scan, clean, tweak and edit an installed Windows' registry while Windows is not running, with undo." },
 ];
+
+/** Pages that work without the hardware snapshot (the stick's tools). */
+export const TOOL_PAGES: PageId[] = ["drives", "terminal", "hivewright"];
 
 /** Pages for this build: Fathom for Windows has no tests to run. */
 export const pagesFor = (viewer: boolean): Page[] => PAGES.filter((p) => !p.only || p.only === (viewer ? "viewer" : "stick"));

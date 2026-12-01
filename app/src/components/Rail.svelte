@@ -7,7 +7,7 @@
 
   const c = $derived(app.snapshot ? counts(app.snapshot) : null);
 
-  const groups = ["Overview", "Hardware", "Tests", "Reports"] as const;
+  const groups = ["Overview", "Hardware", "Tests", "Reports", "Tools"] as const;
 </script>
 
 <nav class="rail" aria-label="Sections">

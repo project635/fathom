@@ -8,13 +8,15 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
-    "sample": "cargo run -q -p fathom-core --bin fathom-probe -- --sample --pretty > public/sample/snapshot.json && cargo run -q -p fathom-core --bin fathom-probe -- --sample-bench > public/sample/bench-history.json && cargo run -q -p fathom-core --bin fathom-probe -- --sample-stress > public/sample/stress-last.json && scripts/sample-report.sh",
+    "sample": "cargo run -q -p fathom-core --bin fathom-probe -- --sample --pretty > public/sample/snapshot.json && cargo run -q -p fathom-core --bin fathom-probe -- --sample-bench > public/sample/bench-history.json && cargo run -q -p fathom-core --bin fathom-probe -- --sample-stress > public/sample/stress-last.json && scripts/sample-report.sh && cp ../crates/fathom-core/src/offline/tweaks.json public/sample/tweaks.json",
     "types": "cargo test -q -p fathom-core --lib export_bindings"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
-    "@tauri-apps/api": "^2.12.5"
+    "@tauri-apps/api": "^2.12.5",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
