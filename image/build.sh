@@ -5,6 +5,8 @@
 #
 # DRIVERS=<fathom-drivers.tar> (from drivers.sh) adds NVIDIA's driver and the
 # extra sensor drivers; without it the image uses only in-kernel drivers.
+# HIVEWRIGHT_EXE=<Hivewright.exe> adds Hivewright next to it (opened from Fathom
+# for Windows).
 # WINDOWS_EXE=<Fathom.exe> adds Fathom for Windows; the stick copies it to
 # FATHOM-DATA on boot (Windows does not show the boot partition).
 #
@@ -147,6 +149,13 @@ if [[ -n $WINDOWS_EXE ]]; then
 else
   echo "No WINDOWS_EXE: building without Fathom for Windows"
 fi
+HIVEWRIGHT_EXE=${HIVEWRIGHT_EXE:+$(realpath "$HIVEWRIGHT_EXE")}
+if [[ -n $HIVEWRIGHT_EXE ]]; then
+  mkdir -p "$ESP/windows"
+  cp "$HIVEWRIGHT_EXE" "$ESP/windows/Hivewright.exe"
+else
+  echo "No HIVEWRIGHT_EXE: building without Hivewright.exe"
+fi
 
 cat >"$ESP/README.txt" <<EOF
 Fathom $VERSION - bootable hardware diagnostics
@@ -155,6 +164,7 @@ https://github.com/project635/fathom
 Boot this stick (UEFI with Secure Boot, or legacy BIOS).
 Reports are saved to the FATHOM-DATA drive, created on first boot.
 To see and move results in Windows, open Fathom.exe on the FATHOM-DATA drive.
+Hivewright.exe (registry cleanup, tweaks and editor) is next to it.
 EOF
 
 # --- 4. Assemble the disk image ----------------------------------------------

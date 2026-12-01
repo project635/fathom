@@ -324,6 +324,8 @@ pub fn run() {
             viewer::library_report_html,
             viewer::choose_pc_folder,
             viewer::open_pc_folder,
+            viewer::hivewright_path,
+            viewer::hivewright_launch,
             winhelper::pawnio_status,
             winhelper::pawnio_install,
             tools::drives_list,

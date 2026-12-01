@@ -251,11 +251,18 @@ def load_windows_side(mnt):
         with open(exe, "rb") as f:
             head = f.read(2)
     recs = sorted(os.listdir(f"{mnt}/Fathom/snapshots")) if os.path.isdir(f"{mnt}/Fathom/snapshots") else []
-    return {"exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs}
+    hw = f"{mnt}/Hivewright.exe"
+    hw_head = b""
+    if os.path.exists(hw):
+        with open(hw, "rb") as f:
+            hw_head = f.read(2)
+    return {"exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs,
+            "hw_head": hw_head, "hw_size": os.path.getsize(hw) if hw_head else 0}
 
 win = (read_data(uefi_disk, load_windows_side) if "FATHOM-DATA" in table else None) or {}
 for what, passed in {
     "Fathom.exe copied to FATHOM-DATA for Windows": win.get("exe_head") == b"MZ" and win.get("exe_size", 0) > 1_000_000,
+    "Hivewright.exe copied to FATHOM-DATA next to it": win.get("hw_head") == b"MZ" and win.get("hw_size", 0) > 1_000_000,
     "dated hardware record saved in Fathom/snapshots": any(r.endswith(".json") for r in win.get("records", [])),
 }.items():
     print(("PASS: " if passed else "FAIL: ") + what)

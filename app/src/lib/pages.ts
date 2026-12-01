@@ -39,7 +39,7 @@ export const PAGES: Page[] = [
   { id: "reports", label: "Reports", group: "Reports", only: "stick", blurb: "One-click full checkup, and saved reports as HTML, PDF and JSON." },
   { id: "drives", label: "Drives", group: "Tools", only: "stick", blurb: "This PC's drives and partitions: open them read-only or with changes allowed, unlock BitLocker." },
   { id: "terminal", label: "Terminal", group: "Tools", only: "stick", blurb: "A shell with full rights over this PC's drives." },
-  { id: "hivewright", label: "Hivewright", group: "Tools", only: "stick", blurb: "Scan, clean, tweak and edit an installed Windows' registry while Windows is not running, with undo." },
+  { id: "hivewright", label: "Hivewright", group: "Tools", blurb: "Scan, clean, tweak and edit Windows' registry, with every change backed up and undoable." },
 ];
 
 /** Pages that work without the hardware snapshot (the stick's tools). */

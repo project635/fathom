@@ -27,6 +27,7 @@
   import Drives from "./pages/Drives.svelte";
   import Terminal from "./pages/Terminal.svelte";
   import Hivewright from "./pages/Hivewright.svelte";
+  import HivewrightLauncher from "./pages/HivewrightLauncher.svelte";
 
   // Starts live sensors on the stick (the status strip shows them everywhere)
   // and in Fathom for Windows reading this PC; a saved record shows its own readings.
@@ -100,7 +101,7 @@
       {:else if app.page === "drives"}
         <Drives />
       {:else if app.page === "hivewright"}
-        <Hivewright />
+        {#if app.viewer}<HivewrightLauncher />{:else}<Hivewright />{/if}
       {:else if app.page === "terminal"}
         <!-- The terminal below stays mounted so shells survive page changes. -->
       {:else if app.viewer && !app.snapshot && app.page === "benchmarks"}

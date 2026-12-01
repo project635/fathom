@@ -191,3 +191,31 @@ pub fn open_pc_folder(state: tauri::State<'_, ViewerState>) -> Result<(), String
     let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
     std::process::Command::new(opener).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
+
+// --- Hivewright (Fathom for Windows) -------------------------------------------------
+// The stick carries Hivewright.exe next to Fathom.exe on FATHOM-DATA. Fathom
+// for Windows finds it next to itself, or on a plugged-in stick, and starts
+// it (both run as administrator, so it starts without another prompt).
+
+/// Where Hivewright.exe is, if Fathom can find it.
+fn hivewright_exe() -> Option<PathBuf> {
+    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("Hivewright.exe")));
+    let on_sticks = library::find_sticks().into_iter().filter_map(|s| Path::new(&s.path).parent().map(|d| d.join("Hivewright.exe")));
+    beside.into_iter().chain(on_sticks).find(|p| p.is_file())
+}
+
+/// The path shown on the Hivewright page, or null when it cannot be found.
+#[tauri::command(async)]
+pub fn hivewright_path() -> Option<String> {
+    hivewright_exe().map(|p| p.display().to_string())
+}
+
+#[tauri::command(async)]
+pub fn hivewright_launch() -> Result<(), String> {
+    let exe = hivewright_exe().ok_or("Hivewright.exe was not found next to Fathom or on a Fathom stick. Plug in the stick and try again.")?;
+    std::process::Command::new(&exe)
+        .current_dir(exe.parent().unwrap_or(Path::new(".")))
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not start Hivewright: {e}"))
+}
