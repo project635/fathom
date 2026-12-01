@@ -30,3 +30,7 @@ path = "src/bin/fathom-probe.rs"
 [[bin]]
 name = "fathom-bench"
 path = "src/bin/fathom-bench.rs"
+
+[[bin]]
+name = "fathom-drives"
+path = "src/bin/fathom-drives.rs"
