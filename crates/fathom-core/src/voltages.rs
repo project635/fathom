@@ -189,6 +189,30 @@ pub fn apply(sensors: &mut [Sensor], board: Option<&Board>) {
     }
 }
 
+/// LibreHardwareMonitor's rail names in Fathom's words, with the nominal
+/// value; None for its unscaled "Voltage #n" inputs. Same mapping as
+/// tools/port-lhm-voltages.py uses for the stick's table.
+pub fn lhm_rail(name: &str) -> Option<(String, Option<f64>)> {
+    if name.starts_with("Voltage #") || name.starts_with('#') {
+        return None;
+    }
+    let k = name.to_ascii_lowercase().replace(' ', "");
+    let label = match k.as_str() {
+        "vcore" | "cpuvcore" | "cpucore" => "CPU core".to_string(),
+        "cmosbattery" | "vbat" | "vbattery" | "battery" => CMOS_BATTERY.to_string(),
+        "+3vstandby" | "3vsb" | "+3.3vstandby" | "3vstandby" | "+3vsb" | "+3.3vsb" => "+3.3V standby".to_string(),
+        "+5vstandby" | "5vsb" | "+5vsb" => "+5V standby".to_string(),
+        _ => name.to_string(),
+    };
+    let nominal = match label.as_str() {
+        "+12V" => Some(12.0),
+        "+5V" | "+5V standby" => Some(5.0),
+        "+3.3V" | "+3.3V standby" | "AVCC" | "AVSB" | "3VCC" => Some(3.3),
+        _ => None,
+    };
+    Some((label, nominal))
+}
+
 /// How far a rail is from its nominal value, in percent (signed).
 pub fn deviation_pct(s: &Sensor) -> Option<f64> {
     let n = s.nominal?;

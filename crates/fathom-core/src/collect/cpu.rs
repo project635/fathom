@@ -357,7 +357,7 @@ pub(crate) fn x86_64_level(flags: &BTreeSet<String>) -> Option<u8> {
     })
 }
 
-fn vendor_name(id: &str) -> &str {
+pub(crate) fn vendor_name(id: &str) -> &str {
     match id {
         "GenuineIntel" => "Intel",
         "AuthenticAMD" => "AMD",

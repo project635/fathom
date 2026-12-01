@@ -44,31 +44,32 @@ fn display(
         ..Default::default()
     };
 
-    if let Some(e) = root
-        .read_bytes(&format!("{base}/edid"))
-        .ok()
-        .and_then(|b| edid::parse(&b))
-    {
-        info.manufacturer = pnp.get(&e.manufacturer_code).cloned();
-        info.manufacturer_code = Some(e.manufacturer_code);
-        info.product_code = Some(format!("{:04X}", e.product_code));
-        info.serial = e.serial_text.or(e.serial_number.map(|n| n.to_string()));
-        info.name = e.name;
-        info.year = e.year;
-        info.edid_version = Some(e.version);
-        info.max_refresh_hz = e.max_refresh_hz;
-        if let Some((w, h)) = e.size_cm {
-            info.size_cm = Some([w, h]);
-            let d = ((w * w + h * h) as f64).sqrt() / 2.54;
-            info.diagonal_in = Some((d * 10.0).round() / 10.0);
-        }
-        if let Some((w, h, hz)) = e.native {
-            info.native_width = Some(w);
-            info.native_height = Some(h);
-            info.native_refresh_hz = Some(hz);
-        }
+    if let Some(e) = root.read_bytes(&format!("{base}/edid")).ok().and_then(|b| edid::parse(&b)) {
+        apply_edid(&mut info, e, pnp);
     }
     info
+}
+
+/// Fill a display's identity from its EDID (also used by Fathom for Windows).
+pub fn apply_edid(info: &mut DisplayInfo, e: edid::Edid, pnp: &HashMap<String, String>) {
+    info.manufacturer = pnp.get(&e.manufacturer_code).cloned();
+    info.manufacturer_code = Some(e.manufacturer_code);
+    info.product_code = Some(format!("{:04X}", e.product_code));
+    info.serial = e.serial_text.or(e.serial_number.map(|n| n.to_string()));
+    info.name = e.name;
+    info.year = e.year;
+    info.edid_version = Some(e.version);
+    info.max_refresh_hz = e.max_refresh_hz;
+    if let Some((w, h)) = e.size_cm {
+        info.size_cm = Some([w, h]);
+        let d = ((w * w + h * h) as f64).sqrt() / 2.54;
+        info.diagonal_in = Some((d * 10.0).round() / 10.0);
+    }
+    if let Some((w, h, hz)) = e.native {
+        info.native_width = Some(w);
+        info.native_height = Some(h);
+        info.native_refresh_hz = Some(hz);
+    }
 }
 
 /// Kernel connector type → plain words. Prefix match, so MST names such as

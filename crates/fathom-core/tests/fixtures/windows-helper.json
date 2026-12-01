@@ -1,0 +1,234 @@
+{
+ "version": 1,
+ "smbios_b64": "AAMGAEgCAAAAEgAQAQIAAAMAAAAAAAAAAABBbWVyaWNhbiBNZWdhdHJlbmRzIEluYy4AMzYwNwAwMy8xNS8yMDI2AAABGwAQAQIDBDMiEQBVRHdmiJmqu8zd7v8GAAVBU1VTAFN5c3RlbSBQcm9kdWN0IE5hbWUAU3lzdGVtIFZlcnNpb24AU3lzdGVtIFNlcmlhbCBOdW1iZXIARGVza3RvcAAAAggAEAECAwRBU1VTVGVLIENPTVBVVEVSIElOQy4AUk9HIFNUUklYIFg2NzBFLUUgR0FNSU5HIFdJRkkAUmV2IDEueHgAMjQxMDAwMDAwMDAwMDAwAAADBgAQAQNEZWZhdWx0IHN0cmluZwAAEBcAEAMDAwAAAID+/wQAAAAAACAAAAAAABFcABAAEAAAQABAAP9/CQABAiIAAMASAwQABQIAgAAAcBdMBEYFRgUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARElNTV9BMgBQMCBDSEFOTkVMIEEAS2luZ3N0b24AMEExQjJDM0QAS0Y1NjBDMzYtMzIAABFcABAAEAAAQABAAP9/CQABAiIAAMASAwQABQIAgAAAcBdMBEYFRgUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARElNTV9CMgBQMCBDSEFOTkVMIEIAS2luZ3N0b24AMEExQjJDM0UAS0Y1NjBDMzYtMzIAAH8EABAAAA==",
+ "edid_b64": [
+  "AP///////wAQrLKhAAAAAAohAQQAPCIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGk="
+ ],
+ "os": {
+  "product": "Windows 11 Pro",
+  "display_version": "24H2",
+  "build": "26100.2033",
+  "hostname": "DESKTOP-TEST",
+  "uptime_s": 5400,
+  "uefi": true,
+  "secure_boot": true
+ },
+ "cpu": {
+  "packages": 1,
+  "cores": 16,
+  "threads": 32,
+  "max_mhz": 4501,
+  "l2_kib": 16384,
+  "l3_kib": 65536
+ },
+ "memory": {
+  "total": 68719476736,
+  "available": 51539607552
+ },
+ "gpus": [
+  {
+   "name": "NVIDIA GeForce RTX 4090",
+   "vendor": "NVIDIA",
+   "driver_version": "32.0.15.6614",
+   "vram": 25757220864,
+   "pnp_id": "PCI\\VEN_10DE&DEV_2684&SUBSYS_88AC1043&REV_A1\\4&2B9F5D1&0&0008"
+  }
+ ],
+ "disks": [
+  {
+   "number": 0,
+   "model": "Samsung SSD 990 PRO 2TB",
+   "serial": "S6Z2NJ0W123456",
+   "firmware": "4B2QJXD7",
+   "size": 2000398934016,
+   "bus_type": 17,
+   "media_type": 4,
+   "health": 0,
+   "removable": false,
+   "temperature_c": 41,
+   "wear_percent": 2,
+   "power_on_hours": 1234,
+   "read_errors_uncorrected": 0,
+   "partition_style": "GPT"
+  }
+ ],
+ "nics": [
+  {
+   "name": "Ethernet",
+   "description": "Realtek Gaming 2.5GbE Family Controller",
+   "mac": "A8A159123456",
+   "speed_mbps": 2500,
+   "up": true,
+   "kind": "Ethernet"
+  },
+  {
+   "name": "Loopback Pseudo-Interface 1",
+   "kind": "Loopback"
+  }
+ ],
+ "pnp": [
+  {
+   "id": "PCI\\VEN_10DE&DEV_2684&SUBSYS_88AC1043&REV_A1\\4&2B9F5D1&0&0008",
+   "name": "NVIDIA GeForce RTX 4090",
+   "manufacturer": "NVIDIA",
+   "class": "Display",
+   "service": "nvlddmkm"
+  },
+  {
+   "id": "USB\\VID_046D&PID_C52B\\6&1A2B3C4D&0&1",
+   "name": "USB Composite Device",
+   "manufacturer": "(Standard USB Host Controller)",
+   "class": "USB",
+   "service": "usbccgp"
+  },
+  {
+   "id": "USB\\VID_046D&PID_C52B&MI_00\\7&ABC&0&0000",
+   "name": "Logitech USB Input Device",
+   "class": "HIDClass"
+  }
+ ],
+ "batteries": [],
+ "ac_online": true,
+ "pawnio": {
+  "installed": true,
+  "version": "2.0.1",
+  "loaded": true
+ },
+ "frame": {
+  "at_ms": 1796140000000,
+  "hardware": [
+   {
+    "type": "Cpu",
+    "name": "AMD Ryzen 9 7950X",
+    "id": "/amdcpu/0",
+    "sensors": [
+     {
+      "name": "CPU Total",
+      "type": "Load",
+      "value": 12.5,
+      "id": "/amdcpu/0/load/0"
+     },
+     {
+      "name": "CPU Core #1",
+      "type": "Load",
+      "value": 20.0,
+      "id": "/amdcpu/0/load/1"
+     },
+     {
+      "name": "CPU Core #2",
+      "type": "Load",
+      "value": 5.0,
+      "id": "/amdcpu/0/load/2"
+     },
+     {
+      "name": "Core #1",
+      "type": "Clock",
+      "value": 4800.0,
+      "id": "/amdcpu/0/clock/1"
+     },
+     {
+      "name": "Core #2",
+      "type": "Clock",
+      "value": 4700.0,
+      "id": "/amdcpu/0/clock/2"
+     },
+     {
+      "name": "CPU Package",
+      "type": "Temperature",
+      "value": 52.3,
+      "max": 71.0,
+      "id": "/amdcpu/0/temperature/2"
+     },
+     {
+      "name": "Package",
+      "type": "Power",
+      "value": 48.0,
+      "id": "/amdcpu/0/power/0"
+     }
+    ]
+   },
+   {
+    "type": "SuperIO",
+    "name": "Nuvoton NCT6799D",
+    "id": "/lpc/nct6799d/0",
+    "sensors": [
+     {
+      "name": "+12V",
+      "type": "Voltage",
+      "value": 12.096,
+      "id": "/lpc/nct6799d/0/voltage/4"
+     },
+     {
+      "name": "+5V",
+      "type": "Voltage",
+      "value": 5.04,
+      "id": "/lpc/nct6799d/0/voltage/1"
+     },
+     {
+      "name": "CMOS Battery",
+      "type": "Voltage",
+      "value": 3.12,
+      "id": "/lpc/nct6799d/0/voltage/8"
+     },
+     {
+      "name": "Voltage #7",
+      "type": "Voltage",
+      "value": 1.68,
+      "id": "/lpc/nct6799d/0/voltage/6"
+     },
+     {
+      "name": "CPU Fan",
+      "type": "Fan",
+      "value": 1120.0,
+      "id": "/lpc/nct6799d/0/fan/1"
+     }
+    ]
+   },
+   {
+    "type": "GpuNvidia",
+    "name": "NVIDIA GeForce RTX 4090",
+    "id": "/gpu-nvidia/0",
+    "sensors": [
+     {
+      "name": "GPU Core",
+      "type": "Temperature",
+      "value": 44.0,
+      "id": "/gpu-nvidia/0/temperature/0"
+     },
+     {
+      "name": "GPU Core",
+      "type": "Load",
+      "value": 3.0,
+      "id": "/gpu-nvidia/0/load/0"
+     }
+    ]
+   },
+   {
+    "type": "Memory",
+    "name": "Generic Memory",
+    "id": "/ram",
+    "sensors": [
+     {
+      "name": "Memory Used",
+      "type": "Data",
+      "value": 16.0,
+      "id": "/ram/data/0"
+     }
+    ]
+   },
+   {
+    "type": "Storage",
+    "name": "Samsung SSD 990 PRO 2TB",
+    "id": "/nvme/0",
+    "sensors": [
+     {
+      "name": "Composite Temperature",
+      "type": "Temperature",
+      "value": 41.0,
+      "id": "/nvme/0/temperature/0"
+     }
+    ]
+   }
+  ]
+ }
+}

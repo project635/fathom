@@ -24,6 +24,7 @@ pub mod stress;
 pub mod text;
 pub mod voltage_boards;
 pub mod voltages;
+pub mod winlive;
 
 use model::{DataSource, Snapshot, SCHEMA_VERSION};
 use root::Root;

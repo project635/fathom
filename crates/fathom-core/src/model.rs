@@ -11,7 +11,7 @@ use ts_rs::TS;
 pub const SCHEMA_VERSION: u32 = 4;
 
 /// One complete read of the machine.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../app/src/types/generated/")]
 pub struct Snapshot {
     pub schema_version: u32,
@@ -62,10 +62,11 @@ pub struct Snapshot {
 }
 
 /// Where the data came from. The UI shows a banner for anything but `Live`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "../../../app/src/types/generated/")]
 pub enum DataSource {
+    #[default]
     Live,
     Sample,
 }
