@@ -434,8 +434,7 @@ internal static class Program
 }
 
 /// One-click PawnIO: the official installer from PawnIO's own release page,
-/// accepted only with a valid Authenticode signature, run with "-install" as
-/// LibreHardwareMonitor does.
+/// accepted only with a valid Authenticode signature, run silently.
 internal static class PawnIoInstaller
 {
     private const string Url = "https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe";
@@ -475,8 +474,18 @@ internal static class PawnIoInstaller
                 result["error"] = "The downloaded PawnIO installer does not carry a valid digital signature, so it was not run.";
                 return result;
             }
-            using Process p = Process.Start(new ProcessStartInfo(path, "-install") { UseShellExecute = false })!;
-            p.WaitForExit();
+            // "-install -silent" are the publisher's declared silent switches (winget
+            // manifest namazso.PawnIO). "-install" alone opens a window that waits for
+            // a click; the person already chose Install in Fathom.
+            using Process p = Process.Start(new ProcessStartInfo(path, "-install -silent") { UseShellExecute = false })!;
+            if (!p.WaitForExit(TimeSpan.FromMinutes(3)))
+            {
+                try { p.Kill(true); } catch { /* already gone */ }
+                result["ok"] = false;
+                result["error"] = "PawnIO's installer did not finish within 3 minutes and was stopped.";
+                result["status"] = Program.PawnIoStatus();
+                return result;
+            }
             result["exit_code"] = p.ExitCode;
             JsonObject status = Program.PawnIoStatus();
             result["status"] = status.DeepClone();

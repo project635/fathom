@@ -148,10 +148,13 @@ jobs:
           if ($r.frame.hardware.Count -lt 1) { throw "no sensor devices" }
       - name: PawnIO one-click install (and whether it needs a restart)
         shell: pwsh
+        timeout-minutes: 6
         run: |
           $i = helper\fathom-sensors.exe install-pawnio | ConvertFrom-Json
           $i | ConvertTo-Json -Depth 4
           if (-not $i.ok) { throw "PawnIO install failed: $($i.error)" }
+          $u = Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO -ErrorAction SilentlyContinue
+          Write-Host "Installed apps entry: $($u.DisplayName) $($u.DisplayVersion) (uninstall: $($u.UninstallString))"
           if ($i.restart_needed) { Write-Host "::warning::PawnIO installed but its device did not open until a restart" }
           else { Write-Host "PawnIO installed and running without a restart" }
       - name: Test the Windows build of fathom-core (library, verified move, reports, this runner's report)
