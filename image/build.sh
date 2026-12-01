@@ -62,6 +62,7 @@ mmdebstrap \
   --customize-hook="copy-in $DEB /tmp/" \
   --customize-hook='chroot "$1" sh -c "apt-get install -y /tmp/*.deb && rm -f /tmp/*.deb"' \
   --customize-hook="sync-in $HERE/rootfs /" \
+  --customize-hook="cd '$HERE/rootfs' && find . -mindepth 1 -printf '/%P\\n' | chroot \"\$1\" xargs -d '\\n' chown -h root:root" \
   "${DRIVER_HOOK[@]}" \
   --customize-hook="copy-in $HERE/configure.sh /tmp/" \
   --customize-hook="chroot \"\$1\" bash /tmp/configure.sh $VERSION" \
