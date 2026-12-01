@@ -319,11 +319,13 @@ mod tests {
         assert!(!hibernated(d.path()));
         std::fs::write(d.path().join("hiberfil.sys"), [0u8; 4096]).unwrap();
         assert!(!hibernated(d.path()));
+        // Any letter case, as NTFS names are case-insensitive (a fresh folder:
+        // on Windows the two names would be the same file).
+        let d2 = tempfile::tempdir().unwrap();
         let mut b = b"HIBR".to_vec();
         b.resize(4096, 0);
-        std::fs::write(d.path().join("HIBERFIL.SYS"), &b).unwrap();
-        std::fs::remove_file(d.path().join("hiberfil.sys")).unwrap();
-        assert!(hibernated(d.path()));
+        std::fs::write(d2.path().join("HIBERFIL.SYS"), &b).unwrap();
+        assert!(hibernated(d2.path()));
     }
 
     #[test]
