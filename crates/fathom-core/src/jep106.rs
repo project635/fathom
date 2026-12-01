@@ -299,7 +299,10 @@ const TABLE: &[(u16, &str)] = &[
 /// Look up a manufacturer from the two SPD bytes (bank/continuation, id).
 pub fn manufacturer(bank: u8, id: u8) -> Option<&'static str> {
     let code = (((bank & 0x7F) as u16) << 8) | (id & 0x7F) as u16;
-    TABLE.binary_search_by_key(&code, |&(c, _)| c).ok().map(|i| TABLE[i].1)
+    TABLE
+        .binary_search_by_key(&code, |&(c, _)| c)
+        .ok()
+        .map(|i| TABLE[i].1)
 }
 
 #[cfg(test)]

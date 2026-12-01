@@ -41,7 +41,12 @@ pub enum ItemKind {
 }
 
 impl ItemKind {
-    pub const ALL: [ItemKind; 4] = [ItemKind::Report, ItemKind::Benchmark, ItemKind::Stability, ItemKind::Snapshot];
+    pub const ALL: [ItemKind; 4] = [
+        ItemKind::Report,
+        ItemKind::Benchmark,
+        ItemKind::Stability,
+        ItemKind::Snapshot,
+    ];
 
     /// Sub-folder of "Fathom" that holds this kind.
     pub fn folder(self) -> &'static str {
@@ -128,13 +133,17 @@ pub struct MoveReport {
 
 /// Total and free bytes on the volume holding `path`.
 pub fn space(path: &Path) -> Option<Space> {
-    Some(Space { total: fs4::total_space(path).ok()?, free: fs4::available_space(path).ok()? })
+    Some(Space {
+        total: fs4::total_space(path).ok()?,
+        free: fs4::available_space(path).ok()?,
+    })
 }
 
 /// True if `dir` looks like a Fathom data folder.
 fn is_fathom_dir(dir: &Path) -> bool {
     dir.is_dir()
-        && (dir.join("last-snapshot.json").is_file() || ItemKind::ALL.iter().any(|k| dir.join(k.folder()).is_dir()))
+        && (dir.join("last-snapshot.json").is_file()
+            || ItemKind::ALL.iter().any(|k| dir.join(k.folder()).is_dir()))
 }
 
 /// Connected sticks. `FATHOM_STICK` (a Fathom folder) overrides the search,
@@ -144,7 +153,10 @@ pub fn find_sticks() -> Vec<Stick> {
     if let Ok(p) = std::env::var("FATHOM_STICK") {
         let p = PathBuf::from(p);
         if p.is_dir() {
-            let drive = p.parent().map(|d| d.display().to_string()).unwrap_or_default();
+            let drive = p
+                .parent()
+                .map(|d| d.display().to_string())
+                .unwrap_or_default();
             dirs.push((p, drive));
         }
     } else if cfg!(windows) {
@@ -164,7 +176,11 @@ pub fn find_sticks() -> Vec<Stick> {
         }
     }
     dirs.into_iter()
-        .map(|(dir, drive)| Stick { space: space(&dir), path: dir.display().to_string(), drive })
+        .map(|(dir, drive)| Stick {
+            space: space(&dir),
+            path: dir.display().to_string(),
+            drive,
+        })
         .collect()
 }
 
@@ -174,7 +190,9 @@ pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 120
         && !name.starts_with('.')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
 
 /// Every saved result under `dir` (a Fathom folder), newest first.
@@ -182,18 +200,31 @@ pub fn scan(dir: &Path, place: Place) -> Vec<Item> {
     let mut out = Vec::new();
     for kind in ItemKind::ALL {
         let folder = dir.join(kind.folder());
-        let Ok(rd) = std::fs::read_dir(&folder) else { continue };
+        let Ok(rd) = std::fs::read_dir(&folder) else {
+            continue;
+        };
         // Group files by name (a report is .json + .html + .pdf).
         let mut groups: std::collections::BTreeMap<String, Vec<(String, u64)>> = Default::default();
         for e in rd.flatten() {
-            let Some(file) = e.file_name().to_str().map(str::to_owned) else { continue };
+            let Some(file) = e.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
             let Ok(meta) = e.metadata() else { continue };
             // Skip folders, half-written files and anything with an odd name.
-            if !meta.is_file() || !valid_name(&file) || file.ends_with(".tmp") || file.ends_with(".part") {
+            if !meta.is_file()
+                || !valid_name(&file)
+                || file.ends_with(".tmp")
+                || file.ends_with(".part")
+            {
                 continue;
             }
-            let Some((stem, _)) = file.rsplit_once('.') else { continue };
-            groups.entry(stem.to_string()).or_default().push((file.clone(), meta.len()));
+            let Some((stem, _)) = file.rsplit_once('.') else {
+                continue;
+            };
+            groups
+                .entry(stem.to_string())
+                .or_default()
+                .push((file.clone(), meta.len()));
         }
         for (name, files) in groups {
             let json = format!("{name}.json");
@@ -252,7 +283,11 @@ fn describe(item: &mut Item, bytes: &[u8]) {
                 item.pc = r.machine.label;
                 item.pc_key = Some(r.machine.key);
                 item.date = r.started_at;
-                item.summary = format!("{} result{}", r.results.len(), if r.results.len() == 1 { "" } else { "s" });
+                item.summary = format!(
+                    "{} result{}",
+                    r.results.len(),
+                    if r.results.len() == 1 { "" } else { "s" }
+                );
                 item.readable = true;
             }
         }
@@ -288,12 +323,18 @@ fn describe(item: &mut Item, bytes: &[u8]) {
 /// UI can only open files the library listed.
 pub fn read_json(dir: &Path, place: Place, id: &str) -> Option<Vec<u8>> {
     let item = scan(dir, place).into_iter().find(|i| i.id == id)?;
-    std::fs::read(dir.join(item.kind.folder()).join(format!("{}.json", item.name))).ok()
+    std::fs::read(
+        dir.join(item.kind.folder())
+            .join(format!("{}.json", item.name)),
+    )
+    .ok()
 }
 
 /// A report's HTML (same checks as `read_json`).
 pub fn read_report_html(dir: &Path, place: Place, id: &str) -> Option<String> {
-    let item = scan(dir, place).into_iter().find(|i| i.id == id && i.kind == ItemKind::Report)?;
+    let item = scan(dir, place)
+        .into_iter()
+        .find(|i| i.id == id && i.kind == ItemKind::Report)?;
     std::fs::read_to_string(dir.join("reports").join(format!("{}.html", item.name))).ok()
 }
 
@@ -327,7 +368,10 @@ fn sha256(path: &Path) -> std::io::Result<[u8; 32]> {
 /// Copy `src` to `dst` through a ".part" file, flushed to disk, then compare
 /// both files' SHA-256 read back from disk.
 fn copy_verified(src: &Path, dst: &Path) -> Result<(), String> {
-    let part = dst.with_file_name(format!("{}.part", dst.file_name().and_then(|n| n.to_str()).unwrap_or("file")));
+    let part = dst.with_file_name(format!(
+        "{}.part",
+        dst.file_name().and_then(|n| n.to_str()).unwrap_or("file")
+    ));
     let result = (|| -> std::io::Result<bool> {
         let mut input = File::open(src)?;
         let mut out = File::create(&part)?;
@@ -364,7 +408,10 @@ fn target_name(dest: &Path, item: &Item, src: &Path) -> String {
     if same(&item.name) {
         return item.name.clone();
     }
-    (2..).map(|n| format!("{}-{n}", item.name)).find(|n| same(n)).unwrap_or_default()
+    (2..)
+        .map(|n| format!("{}-{n}", item.name))
+        .find(|n| same(n))
+        .unwrap_or_default()
 }
 
 /// Move results from the stick's Fathom folder to the PC's. Each result is
@@ -374,13 +421,19 @@ pub fn move_to_pc(stick: &Path, pc: &Path, ids: &[String]) -> MoveReport {
     let mut report = MoveReport::default();
     for id in ids {
         let Some(item) = items.iter().find(|i| &i.id == id) else {
-            report.failed.push(MoveFailure { id: id.clone(), reason: "It is no longer on the stick.".into() });
+            report.failed.push(MoveFailure {
+                id: id.clone(),
+                reason: "It is no longer on the stick.".into(),
+            });
             continue;
         };
         let src = stick.join(item.kind.folder());
         let dest = pc.join(item.kind.folder());
         if let Err(e) = std::fs::create_dir_all(&dest) {
-            report.failed.push(MoveFailure { id: id.clone(), reason: format!("Could not create {} ({e}).", dest.display()) });
+            report.failed.push(MoveFailure {
+                id: id.clone(),
+                reason: format!("Could not create {} ({e}).", dest.display()),
+            });
             continue;
         }
         let name = target_name(&dest, item, &src);
@@ -403,11 +456,18 @@ pub fn move_to_pc(stick: &Path, pc: &Path, ids: &[String]) -> MoveReport {
                     let _ = std::fs::remove_file(c);
                 }
             }
-            report.failed.push(MoveFailure { id: id.clone(), reason });
+            report.failed.push(MoveFailure {
+                id: id.clone(),
+                reason,
+            });
             continue;
         }
         // Verified: now remove the stick's copy.
-        let not_deleted: Vec<_> = item.files.iter().filter(|f| std::fs::remove_file(src.join(f)).is_err()).collect();
+        let not_deleted: Vec<_> = item
+            .files
+            .iter()
+            .filter(|f| std::fs::remove_file(src.join(f)).is_err())
+            .collect();
         if not_deleted.is_empty() {
             report.moved += 1;
             report.bytes += item.bytes;
@@ -438,15 +498,37 @@ mod tests {
         let run = crate::sample::bench_runs().remove(0);
         let fb = d.join("benchmarks");
         std::fs::create_dir_all(&fb).unwrap();
-        std::fs::write(fb.join("20261129T1500-abc.json"), serde_json::to_vec(&run).unwrap()).unwrap();
+        std::fs::write(
+            fb.join("20261129T1500-abc.json"),
+            serde_json::to_vec(&run).unwrap(),
+        )
+        .unwrap();
         let fs = d.join("stability");
         std::fs::create_dir_all(&fs).unwrap();
-        std::fs::write(fs.join("20261129T1510-abc.json"), serde_json::to_vec(&crate::sample::stress_run()).unwrap()).unwrap();
-        let r = crate::report::build(snap, Some(run), Some(crate::sample::stress_run()), false, Some("quick"));
+        std::fs::write(
+            fs.join("20261129T1510-abc.json"),
+            serde_json::to_vec(&crate::sample::stress_run()).unwrap(),
+        )
+        .unwrap();
+        let r = crate::report::build(
+            snap,
+            Some(run),
+            Some(crate::sample::stress_run()),
+            false,
+            Some("quick"),
+        );
         let fr = d.join("reports");
         std::fs::create_dir_all(&fr).unwrap();
-        std::fs::write(fr.join("2026-11-29_15-20_sample.json"), serde_json::to_vec(&r).unwrap()).unwrap();
-        std::fs::write(fr.join("2026-11-29_15-20_sample.html"), crate::report::to_html(&r)).unwrap();
+        std::fs::write(
+            fr.join("2026-11-29_15-20_sample.json"),
+            serde_json::to_vec(&r).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            fr.join("2026-11-29_15-20_sample.html"),
+            crate::report::to_html(&r),
+        )
+        .unwrap();
         std::fs::write(fr.join("2026-11-29_15-20_sample.pdf"), b"%PDF-1.7 test").unwrap();
         // Noise that must be ignored.
         std::fs::write(fr.join("stray.pdf"), b"x").unwrap();
@@ -466,7 +548,9 @@ mod tests {
         let report = items.iter().find(|i| i.kind == ItemKind::Report).unwrap();
         assert_eq!(report.files.len(), 3);
         assert!(report.readable && !report.pc.is_empty() && !report.summary.is_empty());
-        assert!(items.iter().all(|i| i.id.starts_with("stick/") && !i.date.is_empty()));
+        assert!(items
+            .iter()
+            .all(|i| i.id.starts_with("stick/") && !i.date.is_empty()));
     }
 
     #[test]
@@ -476,7 +560,14 @@ mod tests {
         let items = scan(t.path(), Place::Stick);
         let originals: Vec<(String, [u8; 32])> = items
             .iter()
-            .flat_map(|i| i.files.iter().map(|f| (format!("{}/{f}", i.kind.folder()), sha256(&t.path().join(i.kind.folder()).join(f)).unwrap())))
+            .flat_map(|i| {
+                i.files.iter().map(|f| {
+                    (
+                        format!("{}/{f}", i.kind.folder()),
+                        sha256(&t.path().join(i.kind.folder()).join(f)).unwrap(),
+                    )
+                })
+            })
             .collect();
         let ids: Vec<_> = items.iter().map(|i| i.id.clone()).collect();
         let r = move_to_pc(t.path(), pc.path(), &ids);
@@ -496,20 +587,38 @@ mod tests {
     fn same_name_different_result_is_kept_apart() {
         let t = stick();
         let pc = tempfile::tempdir().unwrap();
-        let item = scan(t.path(), Place::Stick).into_iter().find(|i| i.kind == ItemKind::Stability).unwrap();
+        let item = scan(t.path(), Place::Stick)
+            .into_iter()
+            .find(|i| i.kind == ItemKind::Stability)
+            .unwrap();
         std::fs::create_dir_all(pc.path().join("stability")).unwrap();
-        std::fs::write(pc.path().join("stability").join(&item.files[0]), b"{\"other\":1}").unwrap();
+        std::fs::write(
+            pc.path().join("stability").join(&item.files[0]),
+            b"{\"other\":1}",
+        )
+        .unwrap();
         let r = move_to_pc(t.path(), pc.path(), std::slice::from_ref(&item.id));
         assert_eq!(r.moved, 1);
-        assert!(pc.path().join("stability").join(format!("{}-2.json", item.name)).exists());
-        assert_eq!(std::fs::read(pc.path().join("stability").join(&item.files[0])).unwrap(), b"{\"other\":1}");
+        assert!(pc
+            .path()
+            .join("stability")
+            .join(format!("{}-2.json", item.name))
+            .exists());
+        assert_eq!(
+            std::fs::read(pc.path().join("stability").join(&item.files[0])).unwrap(),
+            b"{\"other\":1}"
+        );
     }
 
     #[test]
     fn unknown_or_escaping_ids_move_nothing() {
         let t = stick();
         let pc = tempfile::tempdir().unwrap();
-        let r = move_to_pc(t.path(), pc.path(), &["stick/reports/../../etc".into(), "nope".into()]);
+        let r = move_to_pc(
+            t.path(),
+            pc.path(),
+            &["stick/reports/../../etc".into(), "nope".into()],
+        );
         assert_eq!((r.moved, r.failed.len()), (0, 2));
         assert_eq!(scan(t.path(), Place::Stick).len(), 4);
         assert!(read_json(t.path(), Place::Stick, "stick/../x").is_none());

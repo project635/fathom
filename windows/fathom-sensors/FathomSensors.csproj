@@ -1,0 +1,29 @@
+<!-- Fathom for Windows' sensor helper: LibreHardwareMonitor (built from source
+     at the pinned commit the stick's voltage table came from) plus the Windows
+     APIs Fathom needs for a full hardware report. Prints JSON for fathom-core's
+     winlive module. Built self-contained, single file, by CI. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>fathom-sensors</AssemblyName>
+    <RootNamespace>FathomSensors</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- CI checks LibreHardwareMonitor out next to this folder (see build.yml). -->
+    <ProjectReference Include="$(LhmDir)/LibreHardwareMonitorLib/LibreHardwareMonitorLib.csproj" />
+    <PackageReference Include="System.Management" Version="11.0.0" />
+  </ItemGroup>
+</Project>

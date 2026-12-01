@@ -52,38 +52,116 @@ fn edid() -> Vec<u8> {
 fn build(r: &Path) {
     // ID databases
     put(r, "usr/share/misc/pci.ids", "10de  NVIDIA Corporation\n\t2684  AD102 [GeForce RTX 4090]\n\t\t1043 889d  ROG Strix GeForce RTX 4090\n144d  Samsung Electronics Co Ltd\n\ta80c  NVMe SSD Controller S4LV008[Pascal]\n8086  Intel Corporation\n\t125c  Ethernet Controller I226-V\nC 03  Display controller\n\t00  VGA compatible controller\nC 01  Mass storage controller\n\t08  Non-Volatile memory controller\n\t\t02  NVM Express\nC 02  Network controller\n\t00  Ethernet controller\n");
-    put(r, "usr/share/misc/usb.ids", "0781  SanDisk Corp.\n\t5583  Ultra Fit\n");
-    put(r, "usr/share/hwdata/pnp.ids", "GSM\tGoldstar Company Ltd\nDEL\tDell Inc.\n");
+    put(
+        r,
+        "usr/share/misc/usb.ids",
+        "0781  SanDisk Corp.\n\t5583  Ultra Fit\n",
+    );
+    put(
+        r,
+        "usr/share/hwdata/pnp.ids",
+        "GSM\tGoldstar Company Ltd\nDEL\tDell Inc.\n",
+    );
 
     // PCI: GPU (running x8 Gen3 in a x16 Gen4 slot), NVMe, Ethernet.
-    let pci = |r: &Path, addr: &str, v: &str, d: &str, class: &str, drv: &str, cur: (&str, u8), max: (&str, u8)| {
+    let pci = |r: &Path,
+               addr: &str,
+               v: &str,
+               d: &str,
+               class: &str,
+               drv: &str,
+               cur: (&str, u8),
+               max: (&str, u8)| {
         let dir = format!("sys/devices/pci0000:00/{addr}");
         put(r, &format!("{dir}/vendor"), format!("0x{v}\n"));
         put(r, &format!("{dir}/device"), format!("0x{d}\n"));
         put(r, &format!("{dir}/class"), format!("{class}\n"));
-        put(r, &format!("{dir}/current_link_speed"), format!("{} GT/s PCIe\n", cur.0));
-        put(r, &format!("{dir}/current_link_width"), format!("{}\n", cur.1));
-        put(r, &format!("{dir}/max_link_speed"), format!("{} GT/s PCIe\n", max.0));
+        put(
+            r,
+            &format!("{dir}/current_link_speed"),
+            format!("{} GT/s PCIe\n", cur.0),
+        );
+        put(
+            r,
+            &format!("{dir}/current_link_width"),
+            format!("{}\n", cur.1),
+        );
+        put(
+            r,
+            &format!("{dir}/max_link_speed"),
+            format!("{} GT/s PCIe\n", max.0),
+        );
         put(r, &format!("{dir}/max_link_width"), format!("{}\n", max.1));
-        link(r, &format!("{dir}/driver"), &format!("../../../bus/pci/drivers/{drv}"));
-        link(r, &format!("sys/bus/pci/devices/{addr}"), &format!("../../../devices/pci0000:00/{addr}"));
+        link(
+            r,
+            &format!("{dir}/driver"),
+            &format!("../../../bus/pci/drivers/{drv}"),
+        );
+        link(
+            r,
+            &format!("sys/bus/pci/devices/{addr}"),
+            &format!("../../../devices/pci0000:00/{addr}"),
+        );
     };
-    pci(r, "0000:01:00.0", "10de", "2684", "0x030000", "nouveau", ("8.0", 8), ("16.0", 16));
-    put(r, "sys/devices/pci0000:00/0000:01:00.0/subsystem_vendor", "0x1043\n");
-    put(r, "sys/devices/pci0000:00/0000:01:00.0/subsystem_device", "0x889d\n");
+    pci(
+        r,
+        "0000:01:00.0",
+        "10de",
+        "2684",
+        "0x030000",
+        "nouveau",
+        ("8.0", 8),
+        ("16.0", 16),
+    );
+    put(
+        r,
+        "sys/devices/pci0000:00/0000:01:00.0/subsystem_vendor",
+        "0x1043\n",
+    );
+    put(
+        r,
+        "sys/devices/pci0000:00/0000:01:00.0/subsystem_device",
+        "0x889d\n",
+    );
     put(r, "sys/devices/pci0000:00/0000:01:00.0/boot_vga", "1\n");
-    pci(r, "0000:04:00.0", "144d", "a80c", "0x010802", "nvme", ("16.0", 4), ("16.0", 4));
-    pci(r, "0000:05:00.0", "8086", "125c", "0x020000", "igc", ("5.0", 1), ("5.0", 1));
+    pci(
+        r,
+        "0000:04:00.0",
+        "144d",
+        "a80c",
+        "0x010802",
+        "nvme",
+        ("16.0", 4),
+        ("16.0", 4),
+    );
+    pci(
+        r,
+        "0000:05:00.0",
+        "8086",
+        "125c",
+        "0x020000",
+        "igc",
+        ("5.0", 1),
+        ("5.0", 1),
+    );
 
     // Display on DP-1.
     put(r, "sys/class/drm/card0-DP-1/status", "connected\n");
     put(r, "sys/class/drm/card0-DP-1/edid", edid());
-    put(r, "sys/class/drm/card0-DP-1/modes", "3840x2160\n3840x2160\n2560x1440\n");
+    put(
+        r,
+        "sys/class/drm/card0-DP-1/modes",
+        "3840x2160\n3840x2160\n2560x1440\n",
+    );
     put(r, "sys/class/drm/card0-HDMI-A-1/status", "disconnected\n");
 
     // NVMe: /sys/block/nvme0n1 -> namespace under controller nvme0 (PCI 04:00.0).
     let ctrl = "sys/devices/pci0000:00/0000:04:00.0/nvme/nvme0";
-    put(r, &format!("{ctrl}/model"), "Samsung SSD 990 PRO 2TB                 \n");
+    put(
+        r,
+        &format!("{ctrl}/model"),
+        "Samsung SSD 990 PRO 2TB                 \n",
+    );
     put(r, &format!("{ctrl}/serial"), "S6Z2NJ0W123456\n");
     put(r, &format!("{ctrl}/firmware_rev"), "4B2QJXD7\n");
     link(r, &format!("{ctrl}/device"), "../../../0000:04:00.0");
@@ -96,9 +174,17 @@ fn build(r: &Path) {
     put(r, &format!("{ns}/nvme0n1p1/partition"), "1\n");
     put(r, &format!("{ns}/nvme0n1p1/size"), "204800\n");
     put(r, &format!("{ns}/nvme0n1p1/dev"), "259:1\n");
-    link(r, "sys/block/nvme0n1", "../devices/pci0000:00/0000:04:00.0/nvme/nvme0/nvme0n1");
+    link(
+        r,
+        "sys/block/nvme0n1",
+        "../devices/pci0000:00/0000:04:00.0/nvme/nvme0/nvme0n1",
+    );
     put(r, "run/udev/data/b259:0", "E:ID_PART_TABLE_TYPE=gpt\n");
-    put(r, "run/udev/data/b259:1", "E:ID_FS_TYPE=vfat\nE:ID_PART_ENTRY_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b\n");
+    put(
+        r,
+        "run/udev/data/b259:1",
+        "E:ID_FS_TYPE=vfat\nE:ID_PART_ENTRY_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b\n",
+    );
 
     // USB stick sdb (the Fathom boot medium).
     let usbdev = "sys/devices/pci0000:00/0000:00:14.0/usb2/2-1";
@@ -108,10 +194,26 @@ fn build(r: &Path) {
     put(r, &format!("{usbdev}/speed"), "5000\n");
     put(r, &format!("{usbdev}/version"), " 3.20\n");
     put(r, &format!("{usbdev}/2-1:1.0/bInterfaceClass"), "08\n");
-    link(r, &format!("{usbdev}/2-1:1.0/driver"), "../../../../../../bus/usb/drivers/usb-storage");
-    link(r, "sys/bus/usb/devices/2-1", "../../../devices/pci0000:00/0000:00:14.0/usb2/2-1");
-    link(r, "sys/bus/usb/devices/2-1:1.0", "../../../devices/pci0000:00/0000:00:14.0/usb2/2-1/2-1:1.0");
-    link(r, "sys/bus/usb/devices/usb2", "../../../devices/pci0000:00/0000:00:14.0/usb2");
+    link(
+        r,
+        &format!("{usbdev}/2-1:1.0/driver"),
+        "../../../../../../bus/usb/drivers/usb-storage",
+    );
+    link(
+        r,
+        "sys/bus/usb/devices/2-1",
+        "../../../devices/pci0000:00/0000:00:14.0/usb2/2-1",
+    );
+    link(
+        r,
+        "sys/bus/usb/devices/2-1:1.0",
+        "../../../devices/pci0000:00/0000:00:14.0/usb2/2-1/2-1:1.0",
+    );
+    link(
+        r,
+        "sys/bus/usb/devices/usb2",
+        "../../../devices/pci0000:00/0000:00:14.0/usb2",
+    );
     let sdb = format!("{usbdev}/2-1:1.0/host6/block/sdb");
     put(r, &format!("{sdb}/size"), "62531584\n");
     put(r, &format!("{sdb}/dev"), "8:16\n");
@@ -121,9 +223,21 @@ fn build(r: &Path) {
     put(r, &format!("{sdb}/sdb1/partition"), "1\n");
     put(r, &format!("{sdb}/sdb1/size"), "1331200\n");
     put(r, &format!("{sdb}/sdb1/dev"), "8:17\n");
-    link(r, "sys/block/sdb", "../devices/pci0000:00/0000:00:14.0/usb2/2-1/2-1:1.0/host6/block/sdb");
-    put(r, "run/udev/data/b8:17", "E:ID_FS_TYPE=vfat\nE:ID_FS_LABEL=FATHOM\nE:ID_PART_ENTRY_NAME=FATHOM\n");
-    put(r, "proc/mounts", "/dev/sdb1 /run/live/medium vfat ro 0 0\noverlay / overlay rw 0 0\n");
+    link(
+        r,
+        "sys/block/sdb",
+        "../devices/pci0000:00/0000:00:14.0/usb2/2-1/2-1:1.0/host6/block/sdb",
+    );
+    put(
+        r,
+        "run/udev/data/b8:17",
+        "E:ID_FS_TYPE=vfat\nE:ID_FS_LABEL=FATHOM\nE:ID_PART_ENTRY_NAME=FATHOM\n",
+    );
+    put(
+        r,
+        "proc/mounts",
+        "/dev/sdb1 /run/live/medium vfat ro 0 0\noverlay / overlay rw 0 0\n",
+    );
     // A loop device must be ignored.
     put(r, "sys/block/loop0/size", "100\n");
 
@@ -134,7 +248,11 @@ fn build(r: &Path) {
     put(r, &format!("{net}/operstate"), "up\n");
     put(r, &format!("{net}/speed"), "2500\n");
     link(r, &format!("{net}/device"), "../../../0000:05:00.0");
-    link(r, "sys/class/net/enp5s0", "../../devices/pci0000:00/0000:05:00.0/net/enp5s0");
+    link(
+        r,
+        "sys/class/net/enp5s0",
+        "../../devices/pci0000:00/0000:05:00.0/net/enp5s0",
+    );
     put(r, "sys/class/net/lo/type", "772\n");
 
     // Battery at 85% health, plus mains adapter; a mouse battery to ignore.
@@ -148,8 +266,16 @@ fn build(r: &Path) {
     put(r, &format!("{bat}/technology"), "Li-ion\n");
     put(r, "sys/class/power_supply/AC/type", "Mains\n");
     put(r, "sys/class/power_supply/AC/online", "0\n");
-    put(r, "sys/class/power_supply/hidpp_battery_0/type", "Battery\n");
-    put(r, "sys/class/power_supply/hidpp_battery_0/scope", "Device\n");
+    put(
+        r,
+        "sys/class/power_supply/hidpp_battery_0/type",
+        "Battery\n",
+    );
+    put(
+        r,
+        "sys/class/power_supply/hidpp_battery_0/scope",
+        "Device\n",
+    );
 }
 
 #[test]
@@ -171,7 +297,10 @@ fn desktop_devices() {
     assert!(g.primary && !g.integrated);
     assert_eq!(g.board.as_deref(), Some("ROG Strix GeForce RTX 4090"));
     let l = g.link.as_ref().unwrap();
-    assert_eq!((l.gen, l.width, l.max_gen, l.max_width), (Some(3), Some(8), Some(4), Some(16)));
+    assert_eq!(
+        (l.gen, l.width, l.max_gen, l.max_width),
+        (Some(3), Some(8), Some(4), Some(16))
+    );
 
     // Display
     assert_eq!(s.displays.len(), 1, "disconnected HDMI ignored");
@@ -180,7 +309,11 @@ fn desktop_devices() {
     assert_eq!(d.name.as_deref(), Some("LG ULTRAFINE"));
     assert_eq!(d.manufacturer.as_deref(), Some("Goldstar Company Ltd"));
     assert_eq!((d.native_width, d.native_height), (Some(3840), Some(2160)));
-    assert_eq!(d.modes, vec!["3840x2160", "2560x1440"], "duplicates collapsed");
+    assert_eq!(
+        d.modes,
+        vec!["3840x2160", "2560x1440"],
+        "duplicates collapsed"
+    );
     assert_eq!(d.diagonal_in, Some(27.2)); // 60x34 cm = 27.15"
 
     // Storage: loop skipped, NVMe first, stick last and flagged.

@@ -149,10 +149,34 @@ fn build() -> Snapshot {
                 boot_medium: false,
                 partition_table: Some("GPT".into()),
                 partitions: vec![
-                    part("nvme0n1p1", 100 * MIB, Some("vfat"), None, Some("EFI system partition")),
-                    part("nvme0n1p2", 16 * MIB, None, None, Some("Microsoft reserved partition")),
-                    part("nvme0n1p3", 1_999_000 * MIB, Some("ntfs"), Some("Windows"), Some("Basic data partition")),
-                    part("nvme0n1p4", 750 * MIB, Some("ntfs"), None, Some("Windows recovery")),
+                    part(
+                        "nvme0n1p1",
+                        100 * MIB,
+                        Some("vfat"),
+                        None,
+                        Some("EFI system partition"),
+                    ),
+                    part(
+                        "nvme0n1p2",
+                        16 * MIB,
+                        None,
+                        None,
+                        Some("Microsoft reserved partition"),
+                    ),
+                    part(
+                        "nvme0n1p3",
+                        1_999_000 * MIB,
+                        Some("ntfs"),
+                        Some("Windows"),
+                        Some("Basic data partition"),
+                    ),
+                    part(
+                        "nvme0n1p4",
+                        750 * MIB,
+                        Some("ntfs"),
+                        None,
+                        Some("Windows recovery"),
+                    ),
                 ],
                 link: Some(link(4, 4, 4, 4)),
                 smart: Some(SmartInfo {
@@ -181,7 +205,13 @@ fn build() -> Snapshot {
                 removable: false,
                 boot_medium: false,
                 partition_table: Some("GPT".into()),
-                partitions: vec![part("sda1", 3_815_447 * MIB, Some("ntfs"), Some("Storage"), Some("Basic data partition"))],
+                partitions: vec![part(
+                    "sda1",
+                    3_815_447 * MIB,
+                    Some("ntfs"),
+                    Some("Storage"),
+                    Some("Basic data partition"),
+                )],
                 link: None,
                 smart: Some(SmartInfo {
                     passed: Some(true),
@@ -209,8 +239,20 @@ fn build() -> Snapshot {
                 boot_medium: true,
                 partition_table: Some("GPT".into()),
                 partitions: vec![
-                    part("sdb1", 650 * MIB, Some("vfat"), Some("FATHOM"), Some("FATHOM")),
-                    part("sdb2", 29_880 * MIB, Some("exfat"), Some("FATHOM-DATA"), Some("FATHOM-DATA")),
+                    part(
+                        "sdb1",
+                        650 * MIB,
+                        Some("vfat"),
+                        Some("FATHOM"),
+                        Some("FATHOM"),
+                    ),
+                    part(
+                        "sdb2",
+                        29_880 * MIB,
+                        Some("exfat"),
+                        Some("FATHOM-DATA"),
+                        Some("FATHOM-DATA"),
+                    ),
                 ],
                 link: None,
                 smart: None,
@@ -239,34 +281,156 @@ fn build() -> Snapshot {
             },
         ],
         pci: vec![
-            pci("0000:00:00.0", "1022", "14d8", "Advanced Micro Devices, Inc. [AMD]", "Raphael/Granite Ridge Root Complex", "Host bridge", "0x060000", None, None),
-            pci("0000:01:00.0", "10de", "2782", "NVIDIA Corporation", "AD104 [GeForce RTX 4070 Ti]", "VGA compatible controller", "0x030000", Some("nouveau"), Some(link(4, 16, 4, 16))),
-            pci("0000:01:00.1", "10de", "22bc", "NVIDIA Corporation", "AD104 High Definition Audio Controller", "Audio device", "0x040300", Some("snd_hda_intel"), Some(link(4, 16, 4, 16))),
-            pci("0000:04:00.0", "144d", "a80c", "Samsung Electronics Co Ltd", "NVMe SSD Controller S4LV008[Pascal]", "NVM Express", "0x010802", Some("nvme"), Some(link(4, 4, 4, 4))),
-            pci("0000:09:00.0", "14c3", "0616", "MEDIATEK Corp.", "MT7922 802.11ax PCI Express Wireless Network Adapter", "Network controller", "0x028000", Some("mt7921e"), Some(link(2, 1, 2, 1))),
-            pci("0000:0a:00.0", "8086", "15f3", "Intel Corporation", "Ethernet Controller I225-V", "Ethernet controller", "0x020000", Some("igc"), Some(link(2, 1, 2, 1))),
-            pci("0000:13:00.0", "1002", "164e", "Advanced Micro Devices, Inc. [AMD/ATI]", "Raphael", "VGA compatible controller", "0x030000", Some("amdgpu"), Some(link(4, 16, 4, 16))),
-            pci("0000:13:00.3", "1022", "15b6", "Advanced Micro Devices, Inc. [AMD]", "Raphael/Granite Ridge USB 3.1 xHCI", "USB controller", "0x0c0330", Some("xhci_hcd"), Some(link(4, 16, 4, 16))),
+            pci(
+                "0000:00:00.0",
+                "1022",
+                "14d8",
+                "Advanced Micro Devices, Inc. [AMD]",
+                "Raphael/Granite Ridge Root Complex",
+                "Host bridge",
+                "0x060000",
+                None,
+                None,
+            ),
+            pci(
+                "0000:01:00.0",
+                "10de",
+                "2782",
+                "NVIDIA Corporation",
+                "AD104 [GeForce RTX 4070 Ti]",
+                "VGA compatible controller",
+                "0x030000",
+                Some("nouveau"),
+                Some(link(4, 16, 4, 16)),
+            ),
+            pci(
+                "0000:01:00.1",
+                "10de",
+                "22bc",
+                "NVIDIA Corporation",
+                "AD104 High Definition Audio Controller",
+                "Audio device",
+                "0x040300",
+                Some("snd_hda_intel"),
+                Some(link(4, 16, 4, 16)),
+            ),
+            pci(
+                "0000:04:00.0",
+                "144d",
+                "a80c",
+                "Samsung Electronics Co Ltd",
+                "NVMe SSD Controller S4LV008[Pascal]",
+                "NVM Express",
+                "0x010802",
+                Some("nvme"),
+                Some(link(4, 4, 4, 4)),
+            ),
+            pci(
+                "0000:09:00.0",
+                "14c3",
+                "0616",
+                "MEDIATEK Corp.",
+                "MT7922 802.11ax PCI Express Wireless Network Adapter",
+                "Network controller",
+                "0x028000",
+                Some("mt7921e"),
+                Some(link(2, 1, 2, 1)),
+            ),
+            pci(
+                "0000:0a:00.0",
+                "8086",
+                "15f3",
+                "Intel Corporation",
+                "Ethernet Controller I225-V",
+                "Ethernet controller",
+                "0x020000",
+                Some("igc"),
+                Some(link(2, 1, 2, 1)),
+            ),
+            pci(
+                "0000:13:00.0",
+                "1002",
+                "164e",
+                "Advanced Micro Devices, Inc. [AMD/ATI]",
+                "Raphael",
+                "VGA compatible controller",
+                "0x030000",
+                Some("amdgpu"),
+                Some(link(4, 16, 4, 16)),
+            ),
+            pci(
+                "0000:13:00.3",
+                "1022",
+                "15b6",
+                "Advanced Micro Devices, Inc. [AMD]",
+                "Raphael/Granite Ridge USB 3.1 xHCI",
+                "USB controller",
+                "0x0c0330",
+                Some("xhci_hcd"),
+                Some(link(4, 16, 4, 16)),
+            ),
         ],
         usb: vec![
-            usb("1-2", "046d", "c52b", "Logitech, Inc.", "Unifying Receiver", "Human interface (keyboard, mouse…)", 12.0, "2.00", Some("usbhid")),
-            usb("1-5", "0b05", "19af", "ASUSTek Computer, Inc.", "AURA LED Controller", "Human interface (keyboard, mouse…)", 12.0, "2.00", Some("usbhid")),
-            usb("2-1", "0781", "5583", "SanDisk Corp.", "Ultra Fit", "Mass storage", 5000.0, "3.20", Some("usb-storage")),
+            usb(
+                "1-2",
+                "046d",
+                "c52b",
+                "Logitech, Inc.",
+                "Unifying Receiver",
+                "Human interface (keyboard, mouse…)",
+                12.0,
+                "2.00",
+                Some("usbhid"),
+            ),
+            usb(
+                "1-5",
+                "0b05",
+                "19af",
+                "ASUSTek Computer, Inc.",
+                "AURA LED Controller",
+                "Human interface (keyboard, mouse…)",
+                12.0,
+                "2.00",
+                Some("usbhid"),
+            ),
+            usb(
+                "2-1",
+                "0781",
+                "5583",
+                "SanDisk Corp.",
+                "Ultra Fit",
+                "Mass storage",
+                5000.0,
+                "3.20",
+                Some("usb-storage"),
+            ),
         ],
-        power: PowerInfo { batteries: vec![], ac_online: None },
+        power: PowerInfo {
+            batteries: vec![],
+            ac_online: None,
+        },
         privileged: true,
         kernel_events: Some(vec![]),
         sensors: Some(sensors()),
         // Secure Boot on and the Fathom key not yet enrolled, so the RTX card
         // fell back to nouveau: shows the one-time key setup on Graphics.
-        bench_key: Some(crate::bench::machine_key("3f1c9a2e-5b7d-4e21-9a0c-6d2b8f4e1a77", "AMD Ryzen 9 7950X 16-Core Processor")),
+        bench_key: Some(crate::bench::machine_key(
+            "3f1c9a2e-5b7d-4e21-9a0c-6d2b8f4e1a77",
+            "AMD Ryzen 9 7950X 16-Core Processor",
+        )),
         drivers: Some(DriverStatus {
             nvidia_version: Some("620.70.10-1".into()),
             key: KeyState::NotEnrolled,
             gpu: Some(GpuDriverChoice::Key),
             sensors: vec![
-                SensorDriver { module: "it87".into(), state: SensorDriverState::Absent },
-                SensorDriver { module: "nct6687".into(), state: SensorDriverState::Absent },
+                SensorDriver {
+                    module: "it87".into(),
+                    state: SensorDriverState::Absent,
+                },
+                SensorDriver {
+                    module: "nct6687".into(),
+                    state: SensorDriverState::Absent,
+                },
             ],
             key_would_help: true,
         }),
@@ -282,7 +446,12 @@ const MIB: u64 = 1024 * 1024;
 const GIB: u64 = 1024 * MIB;
 
 fn link(gen: u8, width: u8, max_gen: u8, max_width: u8) -> PciLink {
-    PciLink { gen: Some(gen), width: Some(width), max_gen: Some(max_gen), max_width: Some(max_width) }
+    PciLink {
+        gen: Some(gen),
+        width: Some(width),
+        max_gen: Some(max_gen),
+        max_width: Some(max_width),
+    }
 }
 
 /// 32 GB DDR5 EXPO kit running at JEDEC 4800 (EXPO not enabled in the BIOS).
@@ -326,7 +495,13 @@ fn dimm(locator: &str, serial: &str) -> MemoryModule {
     }
 }
 
-fn part(name: &str, size: u64, fs: Option<&str>, label: Option<&str>, kind: Option<&str>) -> PartitionInfo {
+fn part(
+    name: &str,
+    size: u64,
+    fs: Option<&str>,
+    label: Option<&str>,
+    kind: Option<&str>,
+) -> PartitionInfo {
     PartitionInfo {
         name: name.into(),
         size_bytes: size,
@@ -337,7 +512,17 @@ fn part(name: &str, size: u64, fs: Option<&str>, label: Option<&str>, kind: Opti
 }
 
 #[allow(clippy::too_many_arguments)]
-fn pci(addr: &str, v: &str, d: &str, vendor: &str, name: &str, class: &str, code: &str, driver: Option<&str>, link: Option<PciLink>) -> PciDevice {
+fn pci(
+    addr: &str,
+    v: &str,
+    d: &str,
+    vendor: &str,
+    name: &str,
+    class: &str,
+    code: &str,
+    driver: Option<&str>,
+    link: Option<PciLink>,
+) -> PciDevice {
     PciDevice {
         address: addr.into(),
         vendor_id: v.into(),
@@ -353,7 +538,17 @@ fn pci(addr: &str, v: &str, d: &str, vendor: &str, name: &str, class: &str, code
 }
 
 #[allow(clippy::too_many_arguments)]
-fn usb(port: &str, v: &str, p: &str, vendor: &str, name: &str, class: &str, speed: f64, ver: &str, driver: Option<&str>) -> UsbDevice {
+fn usb(
+    port: &str,
+    v: &str,
+    p: &str,
+    vendor: &str,
+    name: &str,
+    class: &str,
+    speed: f64,
+    ver: &str,
+    driver: Option<&str>,
+) -> UsbDevice {
     UsbDevice {
         port: port.into(),
         vendor_id: v.into(),
@@ -369,7 +564,13 @@ fn usb(port: &str, v: &str, p: &str, vendor: &str, name: &str, class: &str, spee
 
 /// Typical idle readings for the sample desktop.
 pub fn sensors() -> SensorFrame {
-    let t = |id: &str, device: &str, label: &str, v: f64, max: Option<f64>, crit: Option<f64>, chip: &str| Sensor {
+    let t = |id: &str,
+             device: &str,
+             label: &str,
+             v: f64,
+             max: Option<f64>,
+             crit: Option<f64>,
+             chip: &str| Sensor {
         id: id.into(),
         device: device.into(),
         label: label.into(),
@@ -379,8 +580,27 @@ pub fn sensors() -> SensorFrame {
         crit,
         chip: chip.into(),
         labelled: true,
+        nominal: None,
+        unscaled: false,
     };
-    let other = |id: &str, device: &str, label: &str, kind: SensorKind, v: f64, chip: &str, labelled: bool| Sensor {
+    let rail = |id: &str, label: &str, v: f64, nominal: Option<f64>| Sensor {
+        id: id.into(),
+        device: "Motherboard".into(),
+        label: label.into(),
+        kind: SensorKind::Voltage,
+        value: v,
+        chip: "nct6799".into(),
+        labelled: true,
+        nominal,
+        ..Default::default()
+    };
+    let other = |id: &str,
+                 device: &str,
+                 label: &str,
+                 kind: SensorKind,
+                 v: f64,
+                 chip: &str,
+                 labelled: bool| Sensor {
         id: id.into(),
         device: device.into(),
         label: label.into(),
@@ -390,34 +610,184 @@ pub fn sensors() -> SensorFrame {
         crit: None,
         chip: chip.into(),
         labelled,
+        nominal: None,
+        unscaled: false,
     };
     SensorFrame {
         at_ms: 0,
         cpu_usage: Some(3.5),
         cpu_mhz: Some(3120),
-        cores: (0..32).map(|c| CoreLive { cpu: c, mhz: Some(2900 + (c * 37) % 900), usage: Some(((c * 7) % 11) as f32) }).collect(),
+        cores: (0..32)
+            .map(|c| CoreLive {
+                cpu: c,
+                mhz: Some(2900 + (c * 37) % 900),
+                usage: Some(((c * 7) % 11) as f32),
+            })
+            .collect(),
         cpu_power_w: Some(38.4),
         memory_used_bytes: Some(6 * GIB),
         sensors: vec![
-            t("k10temp/temp1", "CPU", "CPU (Tctl)", 46.5, None, None, "k10temp"),
-            t("k10temp/temp3", "CPU", "Core complex 1", 41.0, None, None, "k10temp"),
-            t("k10temp/temp4", "CPU", "Core complex 2", 39.75, None, None, "k10temp"),
-            t("nct6799/temp1", "Motherboard", "SYSTIN", 33.0, None, None, "nct6799"),
-            t("nct6799/temp2", "Motherboard", "CPUTIN", 38.5, None, None, "nct6799"),
-            other("nct6799/fan1", "Motherboard", "CPU_FAN", SensorKind::Fan, 1180.0, "nct6799", true),
-            other("nct6799/fan2", "Motherboard", "Fan 2", SensorKind::Fan, 860.0, "nct6799", false),
-            other("nct6799/fan4", "Motherboard", "Fan 4", SensorKind::Fan, 0.0, "nct6799", false),
-            other("nct6799/in0", "Motherboard", "Vcore", SensorKind::Voltage, 1.02, "nct6799", true),
-            other("nct6799/in1", "Motherboard", "Voltage input 1", SensorKind::Voltage, 1.016, "nct6799", false),
-            t("nvme/temp1", "NVMe: Samsung SSD 990 PRO 2TB", "Drive", 41.85, Some(81.85), Some(84.85), "nvme"),
-            t("drivetemp/temp1", "Drive: WDC WD40EZAZ-00SF3B0", "Drive", 36.0, Some(60.0), None, "drivetemp"),
-            t("spd5118-1-0051/temp1", "Memory module (1-0051)", "Module", 38.25, Some(55.0), Some(85.0), "spd5118"),
-            t("spd5118-1-0053/temp1", "Memory module (1-0053)", "Module", 37.5, Some(55.0), Some(85.0), "spd5118"),
-            t("nvidia0/temp", "GPU: NVIDIA GeForce RTX 4070 Ti", "GPU", 37.0, None, None, "nvidia"),
-            other("nvidia0/fan", "GPU: NVIDIA GeForce RTX 4070 Ti", "Fan speed", SensorKind::Percent, 0.0, "nvidia", true),
-            other("nvidia0/power", "GPU: NVIDIA GeForce RTX 4070 Ti", "Power", SensorKind::Power, 14.2, "nvidia", true),
-            other("nvidia0/clock_gr", "GPU: NVIDIA GeForce RTX 4070 Ti", "Graphics clock", SensorKind::Clock, 210.0, "nvidia", true),
-            other("nvidia0/load", "GPU: NVIDIA GeForce RTX 4070 Ti", "Load", SensorKind::Percent, 2.0, "nvidia", true),
+            t(
+                "k10temp/temp1",
+                "CPU",
+                "CPU (Tctl)",
+                46.5,
+                None,
+                None,
+                "k10temp",
+            ),
+            t(
+                "k10temp/temp3",
+                "CPU",
+                "Core complex 1",
+                41.0,
+                None,
+                None,
+                "k10temp",
+            ),
+            t(
+                "k10temp/temp4",
+                "CPU",
+                "Core complex 2",
+                39.75,
+                None,
+                None,
+                "k10temp",
+            ),
+            t(
+                "nct6799/temp1",
+                "Motherboard",
+                "SYSTIN",
+                33.0,
+                None,
+                None,
+                "nct6799",
+            ),
+            t(
+                "nct6799/temp2",
+                "Motherboard",
+                "CPUTIN",
+                38.5,
+                None,
+                None,
+                "nct6799",
+            ),
+            other(
+                "nct6799/fan1",
+                "Motherboard",
+                "CPU_FAN",
+                SensorKind::Fan,
+                1180.0,
+                "nct6799",
+                true,
+            ),
+            other(
+                "nct6799/fan2",
+                "Motherboard",
+                "Fan 2",
+                SensorKind::Fan,
+                860.0,
+                "nct6799",
+                false,
+            ),
+            other(
+                "nct6799/fan4",
+                "Motherboard",
+                "Fan 4",
+                SensorKind::Fan,
+                0.0,
+                "nct6799",
+                false,
+            ),
+            // A recognized board: rails named and scaled (see voltages.rs).
+            rail("nct6799/in0", "CPU core", 1.02, None),
+            rail("nct6799/in4", "+12V", 12.096, Some(12.0)),
+            rail("nct6799/in1", "+5V", 5.04, Some(5.0)),
+            rail("nct6799/in3", "+3.3V", 3.344, Some(3.3)),
+            rail("nct6799/in7", "+3.3V standby", 3.36, Some(3.3)),
+            rail("nct6799/in9", "DRAM", 1.352, None),
+            rail("nct6799/in8", crate::voltages::CMOS_BATTERY, 3.12, None),
+            t(
+                "nvme/temp1",
+                "NVMe: Samsung SSD 990 PRO 2TB",
+                "Drive",
+                41.85,
+                Some(81.85),
+                Some(84.85),
+                "nvme",
+            ),
+            t(
+                "drivetemp/temp1",
+                "Drive: WDC WD40EZAZ-00SF3B0",
+                "Drive",
+                36.0,
+                Some(60.0),
+                None,
+                "drivetemp",
+            ),
+            t(
+                "spd5118-1-0051/temp1",
+                "Memory module (1-0051)",
+                "Module",
+                38.25,
+                Some(55.0),
+                Some(85.0),
+                "spd5118",
+            ),
+            t(
+                "spd5118-1-0053/temp1",
+                "Memory module (1-0053)",
+                "Module",
+                37.5,
+                Some(55.0),
+                Some(85.0),
+                "spd5118",
+            ),
+            t(
+                "nvidia0/temp",
+                "GPU: NVIDIA GeForce RTX 4070 Ti",
+                "GPU",
+                37.0,
+                None,
+                None,
+                "nvidia",
+            ),
+            other(
+                "nvidia0/fan",
+                "GPU: NVIDIA GeForce RTX 4070 Ti",
+                "Fan speed",
+                SensorKind::Percent,
+                0.0,
+                "nvidia",
+                true,
+            ),
+            other(
+                "nvidia0/power",
+                "GPU: NVIDIA GeForce RTX 4070 Ti",
+                "Power",
+                SensorKind::Power,
+                14.2,
+                "nvidia",
+                true,
+            ),
+            other(
+                "nvidia0/clock_gr",
+                "GPU: NVIDIA GeForce RTX 4070 Ti",
+                "Graphics clock",
+                SensorKind::Clock,
+                210.0,
+                "nvidia",
+                true,
+            ),
+            other(
+                "nvidia0/load",
+                "GPU: NVIDIA GeForce RTX 4070 Ti",
+                "Load",
+                SensorKind::Percent,
+                2.0,
+                "nvidia",
+                true,
+            ),
         ],
     }
 }
@@ -428,7 +798,9 @@ pub fn sensors_at(at_ms: u64) -> SensorFrame {
     let mut f = sensors();
     f.at_ms = at_ms;
     let t = at_ms as f64 / 1000.0;
-    let wobble = |i: usize, amp: f64| ((t * 0.7 + i as f64 * 1.3).sin() + (t * 0.23 + i as f64).cos() * 0.5) * amp;
+    let wobble = |i: usize, amp: f64| {
+        ((t * 0.7 + i as f64 * 1.3).sin() + (t * 0.23 + i as f64).cos() * 0.5) * amp
+    };
     for (i, s) in f.sensors.iter_mut().enumerate() {
         let amp = match s.kind {
             SensorKind::Temperature => 1.5,
@@ -493,13 +865,21 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
     const LAPTOP: [f64; 28] = [55.8, 44.2, 49.5, 112.3, 3190.0, 1600.0, 3120.0, 0.9, 1270.0, 790.0, 1150.0, 2.9,
         720.0, 520.0, 650.0, 12.0, 255.0, 2660.0, 88.0, 820.0, 44.0, 405.0, 11.6, 88.0, 2.4, 27.3, 58.0, 590.0];
 
-    let make = |at: &str, machine: BenchMachine, values: &[f64; 28], scale: f64, theory: Option<(f64, &str)>| BenchRun {
+    let make = |at: &str,
+                machine: BenchMachine,
+                values: &[f64; 28],
+                scale: f64,
+                theory: Option<(f64, &str)>| BenchRun {
         schema_version: BENCH_SCHEMA_VERSION,
         started_at: at.into(),
         duration_ms: 131_000,
         app_version: env!("CARGO_PKG_VERSION").into(),
         machine,
-        conditions: BenchConditions { performance_mode: true, max_cpu_temp_c: Some(88.4), ..Default::default() },
+        conditions: BenchConditions {
+            performance_mode: true,
+            max_cpu_temp_c: Some(88.4),
+            ..Default::default()
+        },
         results: TESTS
             .iter()
             .zip(values)
@@ -522,16 +902,29 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
         skipped: Vec::new(),
     };
     let sample_pc = BenchMachine {
-        key: crate::bench::machine_key("3f1c9a2e-5b7d-4e21-9a0c-6d2b8f4e1a77", "AMD Ryzen 9 7950X 16-Core Processor"),
+        key: crate::bench::machine_key(
+            "3f1c9a2e-5b7d-4e21-9a0c-6d2b8f4e1a77",
+            "AMD Ryzen 9 7950X 16-Core Processor",
+        ),
         label: "ASUS ROG STRIX X670E-E GAMING WIFI".into(),
         cpu: Some("AMD Ryzen 9 7950X 16-Core Processor".into()),
         memory: Some("2 × 32 GB DDR5-4800, dual-channel".into()),
         gpu: Some("NVIDIA GeForce RTX 4070".into()),
     };
-    let ddr5 = Some((76.8, "dual-channel memory at 4800 MT/s × 8 bytes = 76.8 GB/s"));
+    let ddr5 = Some((
+        76.8,
+        "dual-channel memory at 4800 MT/s × 8 bytes = 76.8 GB/s",
+    ));
     // The sample desktop's drives: NVMe, a hard disk and the Fathom stick.
     // (device, subject, test, name, MB/s, link limit and note)
-    type DriveRow = (&'static str, &'static str, &'static str, &'static str, f64, Option<(f64, &'static str)>);
+    type DriveRow = (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        f64,
+        Option<(f64, &'static str)>,
+    );
     let drives = |scale: f64| -> Vec<BenchResult> {
         #[rustfmt::skip]
         let rows: [DriveRow; 10] = [
@@ -563,21 +956,25 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
     };
     // The sample desktop's graphics card (Vulkan compute).
     let gpu = |scale: f64| -> Vec<BenchResult> {
-        [("fp32", "Compute, single precision", "GFLOPS", 24_600.0), ("fp64", "Compute, double precision", "GFLOPS", 402.0), ("mem", "Video memory copy", "GB/s", 431.0)]
-            .iter()
-            .map(|&(k, name, unit, v)| BenchResult {
-                id: format!("gpu.nvidia-geforce-rtx-4070.{k}"),
-                group: BenchGroup::Gpu,
-                name: name.into(),
-                unit: unit.into(),
-                value: (v * scale * 100.0).round() / 100.0,
-                higher_is_better: true,
-                theoretical: None,
-                theoretical_note: None,
-                subject: Some("NVIDIA GeForce RTX 4070".into()),
-                spread_pct: None,
-            })
-            .collect()
+        [
+            ("fp32", "Compute, single precision", "GFLOPS", 24_600.0),
+            ("fp64", "Compute, double precision", "GFLOPS", 402.0),
+            ("mem", "Video memory copy", "GB/s", 431.0),
+        ]
+        .iter()
+        .map(|&(k, name, unit, v)| BenchResult {
+            id: format!("gpu.nvidia-geforce-rtx-4070.{k}"),
+            group: BenchGroup::Gpu,
+            name: name.into(),
+            unit: unit.into(),
+            value: (v * scale * 100.0).round() / 100.0,
+            higher_is_better: true,
+            theoretical: None,
+            theoretical_note: None,
+            subject: Some("NVIDIA GeForce RTX 4070".into()),
+            spread_pct: None,
+        })
+        .collect()
     };
     let with_drives = |mut run: BenchRun, scale: f64| {
         run.results.extend(drives(scale));
@@ -585,22 +982,49 @@ pub fn bench_runs() -> Vec<crate::bench::model::BenchRun> {
         run
     };
     vec![
-        with_drives(make("2026-11-20T15:42:10Z", sample_pc.clone(), &SAMPLE_PC, 1.0, ddr5), 1.0),
-        with_drives(make("2026-11-12T19:03:55Z", sample_pc, &SAMPLE_PC, 0.985, ddr5), 0.99),
-        make("2026-11-08T14:20:31Z", BenchMachine {
-            key: "office-pc-sample".into(),
-            label: "Dell OptiPlex 7090".into(),
-            cpu: Some("Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz".into()),
-            memory: Some("2 × 8 GB DDR4-2933, dual-channel".into()),
-            gpu: Some("Intel UHD Graphics 630".into()),
-        }, &OFFICE_PC, 1.0, Some((46.9, "dual-channel memory at 2933 MT/s × 8 bytes = 46.9 GB/s"))),
-        make("2026-10-30T17:11:02Z", BenchMachine {
-            key: "laptop-sample".into(),
-            label: "Lenovo ThinkPad T14 Gen 3".into(),
-            cpu: Some("AMD Ryzen 7 PRO 6850U with Radeon Graphics".into()),
-            memory: Some("32 GB LPDDR5-6400".into()),
-            gpu: Some("AMD Radeon 680M".into()),
-        }, &LAPTOP, 1.0, None),
+        with_drives(
+            make(
+                "2026-11-20T15:42:10Z",
+                sample_pc.clone(),
+                &SAMPLE_PC,
+                1.0,
+                ddr5,
+            ),
+            1.0,
+        ),
+        with_drives(
+            make("2026-11-12T19:03:55Z", sample_pc, &SAMPLE_PC, 0.985, ddr5),
+            0.99,
+        ),
+        make(
+            "2026-11-08T14:20:31Z",
+            BenchMachine {
+                key: "office-pc-sample".into(),
+                label: "Dell OptiPlex 7090".into(),
+                cpu: Some("Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz".into()),
+                memory: Some("2 × 8 GB DDR4-2933, dual-channel".into()),
+                gpu: Some("Intel UHD Graphics 630".into()),
+            },
+            &OFFICE_PC,
+            1.0,
+            Some((
+                46.9,
+                "dual-channel memory at 2933 MT/s × 8 bytes = 46.9 GB/s",
+            )),
+        ),
+        make(
+            "2026-10-30T17:11:02Z",
+            BenchMachine {
+                key: "laptop-sample".into(),
+                label: "Lenovo ThinkPad T14 Gen 3".into(),
+                cpu: Some("AMD Ryzen 7 PRO 6850U with Radeon Graphics".into()),
+                memory: Some("32 GB LPDDR5-6400".into()),
+                gpu: Some("AMD Radeon 680M".into()),
+            },
+            &LAPTOP,
+            1.0,
+            None,
+        ),
     ]
 }
 
@@ -623,7 +1047,13 @@ pub fn stress_run() -> crate::stress::model::StressRun {
             }
         })
         .collect();
-    let part = |part, rounds, detail: &str, note: &str| PartStatus { part, active: true, rounds, detail: detail.into(), note: Some(note.into()) };
+    let part = |part, rounds, detail: &str, note: &str| PartStatus {
+        part,
+        active: true,
+        rounds,
+        detail: detail.into(),
+        note: Some(note.into()),
+    };
     StressRun {
         schema_version: STRESS_SCHEMA_VERSION,
         started_at: "2026-11-21T16:05:00Z".into(),
@@ -631,10 +1061,30 @@ pub fn stress_run() -> crate::stress::model::StressRun {
         elapsed_s: 900.4,
         outcome: StressOutcome::Passed,
         parts: vec![
-            part(StressPart::Cpu, 2_481_220, "2,481,220 rounds checked", "32 threads, all cores"),
-            part(StressPart::Memory, 3_904, "1352.6 GB written and verified", "39.2 GB of memory, 8 threads"),
-            part(StressPart::Gpu, 4_390, "4,390 rounds checked", "NVIDIA GeForce RTX 4070"),
-            part(StressPart::Drives, 96, "312.4 GB read", "3 drives, read only"),
+            part(
+                StressPart::Cpu,
+                2_481_220,
+                "2,481,220 rounds checked",
+                "32 threads, all cores",
+            ),
+            part(
+                StressPart::Memory,
+                3_904,
+                "1352.6 GB written and verified",
+                "39.2 GB of memory, 8 threads",
+            ),
+            part(
+                StressPart::Gpu,
+                4_390,
+                "4,390 rounds checked",
+                "NVIDIA GeForce RTX 4070",
+            ),
+            part(
+                StressPart::Drives,
+                96,
+                "312.4 GB read",
+                "3 drives, read only",
+            ),
         ],
         errors: Vec::new(),
         warnings: Vec::new(),

@@ -42,7 +42,10 @@ impl Pattern {
 }
 
 fn open_direct(dev: &Path) -> std::io::Result<File> {
-    OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(dev)
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECT)
+        .open(dev)
 }
 
 /// Read speed in MB/s (10^6 bytes/s) of `dev` (size `size` bytes) for about `dur`.
@@ -67,10 +70,12 @@ pub fn read(dev: &Path, size: u64, p: Pattern, dur: Duration) -> std::io::Result
                 let bytes = buf.bytes().min(block);
                 let raw = buf.slice_mut();
                 // SAFETY: viewing the u64 buffer as bytes (same allocation).
-                let b = unsafe { std::slice::from_raw_parts_mut(raw.as_mut_ptr() as *mut u8, bytes) };
+                let b =
+                    unsafe { std::slice::from_raw_parts_mut(raw.as_mut_ptr() as *mut u8, bytes) };
                 // Each sequential stream owns a quarter of the drive.
                 let (first, span) = (blocks * t as u64 / threads as u64, blocks / threads as u64);
-                let mut rng = 0x9E37_79B9_7F4A_7C15u64 ^ (t as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03);
+                let mut rng =
+                    0x9E37_79B9_7F4A_7C15u64 ^ (t as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03);
                 let mut i = 0u64;
                 barrier.wait();
                 let start = Instant::now();
@@ -96,7 +101,9 @@ pub fn read(dev: &Path, size: u64, p: Pattern, dur: Duration) -> std::io::Result
     let mut total = 0u64;
     let mut longest = Duration::ZERO;
     for h in handles {
-        let (d, t) = h.join().map_err(|_| std::io::Error::other("drive test thread panicked"))??;
+        let (d, t) = h
+            .join()
+            .map_err(|_| std::io::Error::other("drive test thread panicked"))??;
         total += d;
         longest = longest.max(t);
     }
@@ -109,7 +116,12 @@ pub fn read(dev: &Path, size: u64, p: Pattern, dur: Duration) -> std::io::Result
 pub fn write(dir: &Path, max_bytes: u64, dur: Duration) -> std::io::Result<f64> {
     let path = dir.join(".fathom-bench-write.tmp");
     let result = (|| {
-        let f = OpenOptions::new().write(true).create(true).truncate(true).custom_flags(libc::O_DIRECT).open(&path)?;
+        let f = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .custom_flags(libc::O_DIRECT)
+            .open(&path)?;
         let mut buf = Buf::new(1 << 20);
         for (i, w) in buf.slice_mut().iter_mut().enumerate() {
             *w = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15); // incompressible
@@ -166,7 +178,10 @@ pub fn link_limit(d: &DriveInfo) -> Option<(f64, String)> {
             _ => return None,
         };
         let mbs = per_lane * w as f64;
-        return Some((mbs, format!("PCIe {g}.0 ×{w} connection: up to {mbs:.0} MB/s")));
+        return Some((
+            mbs,
+            format!("PCIe {g}.0 ×{w} connection: up to {mbs:.0} MB/s"),
+        ));
     }
     let cur = d.smart.as_ref()?.link_current.as_deref()?;
     let gbps: f64 = cur.split_whitespace().next()?.parse().ok()?;
@@ -182,27 +197,63 @@ mod tests {
 
     #[test]
     fn link_limits() {
-        let nvme = DriveInfo { link: Some(PciLink { gen: Some(4), width: Some(4), ..Default::default() }), ..Default::default() };
+        let nvme = DriveInfo {
+            link: Some(PciLink {
+                gen: Some(4),
+                width: Some(4),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
         assert_eq!(link_limit(&nvme).unwrap().0.round(), 7877.0);
         let mut sata = DriveInfo {
             media: "SSD".into(),
-            smart: Some(SmartInfo { link_current: Some("6.0 Gb/s".into()), ..Default::default() }),
+            smart: Some(SmartInfo {
+                link_current: Some("6.0 Gb/s".into()),
+                ..Default::default()
+            }),
             ..Default::default()
         };
         assert_eq!(link_limit(&sata).unwrap().0, 600.0);
         sata.media = "HDD".into();
-        assert!(link_limit(&sata).is_none(), "hard disks are limited by their platters");
+        assert!(
+            link_limit(&sata).is_none(),
+            "hard disks are limited by their platters"
+        );
         assert!(link_limit(&DriveInfo::default()).is_none());
     }
 
     #[test]
     fn failing_drives_are_left_alone() {
-        let d = |s: SmartInfo| DriveInfo { smart: Some(s), ..Default::default() };
-        assert!(unsafe_to_test(&d(SmartInfo { passed: Some(false), ..Default::default() })).is_some());
-        assert!(unsafe_to_test(&d(SmartInfo { pending_sectors: Some(3), ..Default::default() })).is_some());
-        assert!(unsafe_to_test(&d(SmartInfo { critical_warning: Some(0b100), ..Default::default() })).is_some());
-        assert!(unsafe_to_test(&d(SmartInfo { critical_warning: Some(0b10), ..Default::default() })).is_none()); // temperature only
-        assert!(unsafe_to_test(&d(SmartInfo { passed: Some(true), ..Default::default() })).is_none());
+        let d = |s: SmartInfo| DriveInfo {
+            smart: Some(s),
+            ..Default::default()
+        };
+        assert!(unsafe_to_test(&d(SmartInfo {
+            passed: Some(false),
+            ..Default::default()
+        }))
+        .is_some());
+        assert!(unsafe_to_test(&d(SmartInfo {
+            pending_sectors: Some(3),
+            ..Default::default()
+        }))
+        .is_some());
+        assert!(unsafe_to_test(&d(SmartInfo {
+            critical_warning: Some(0b100),
+            ..Default::default()
+        }))
+        .is_some());
+        assert!(unsafe_to_test(&d(SmartInfo {
+            critical_warning: Some(0b10),
+            ..Default::default()
+        }))
+        .is_none()); // temperature only
+        assert!(unsafe_to_test(&d(SmartInfo {
+            passed: Some(true),
+            ..Default::default()
+        }))
+        .is_none());
     }
 
     #[test]
@@ -215,7 +266,10 @@ mod tests {
             Err(e) if e.raw_os_error() == Some(libc::EINVAL) => return,
             Err(e) => panic!("{e}"),
         }
-        assert!(!dir.path().join(".fathom-bench-write.tmp").exists(), "temp file removed");
+        assert!(
+            !dir.path().join(".fathom-bench-write.tmp").exists(),
+            "temp file removed"
+        );
         let f = dir.path().join("disk.img");
         std::fs::write(&f, vec![7u8; 16 << 20]).unwrap();
         for p in [Pattern::Seq, Pattern::Rand32, Pattern::Rand1] {

@@ -59,9 +59,13 @@ pub fn link(root: &Root, dev_dir: &str) -> Option<PciLink> {
     let read = |f: &str| root.value(&format!("{dev_dir}/{f}"));
     let l = PciLink {
         gen: read("current_link_speed").and_then(|s| speed_to_gen(&s)),
-        width: read("current_link_width").and_then(|w| w.parse().ok()).filter(|&w| w > 0),
+        width: read("current_link_width")
+            .and_then(|w| w.parse().ok())
+            .filter(|&w| w > 0),
         max_gen: read("max_link_speed").and_then(|s| speed_to_gen(&s)),
-        max_width: read("max_link_width").and_then(|w| w.parse().ok()).filter(|&w| w > 0),
+        max_width: read("max_link_width")
+            .and_then(|w| w.parse().ok())
+            .filter(|&w| w > 0),
     };
     (l.gen.is_some() || l.max_gen.is_some()).then_some(l)
 }

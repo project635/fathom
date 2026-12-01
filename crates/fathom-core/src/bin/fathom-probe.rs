@@ -25,7 +25,13 @@ fn main() {
                 let dir = args.next().unwrap_or_else(|| ".".into());
                 let mut snap = fathom_core::sample::snapshot();
                 snap.insights = fathom_core::insights::analyze(&snap);
-                let r = fathom_core::report::build(snap, fathom_core::sample::bench_runs().into_iter().next(), Some(fathom_core::sample::stress_run()), false, Some("quick"));
+                let r = fathom_core::report::build(
+                    snap,
+                    fathom_core::sample::bench_runs().into_iter().next(),
+                    Some(fathom_core::sample::stress_run()),
+                    false,
+                    Some("quick"),
+                );
                 match fathom_core::report::save(std::path::Path::new(&dir), &r) {
                     Ok(s) => println!("{}", serde_json::to_string_pretty(&s).unwrap_or_default()),
                     Err(e) => eprintln!("fathom-probe: {e}"),
@@ -33,11 +39,18 @@ fn main() {
                 return;
             }
             "--sample-stress" => {
-                println!("{}", serde_json::to_string(&fathom_core::sample::stress_run()).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string(&fathom_core::sample::stress_run()).unwrap_or_default()
+                );
                 return;
             }
             "--sample-bench" => {
-                println!("{}", serde_json::to_string_pretty(&fathom_core::sample::bench_runs()).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&fathom_core::sample::bench_runs())
+                        .unwrap_or_default()
+                );
                 return;
             }
             "-h" | "--help" => {
@@ -61,7 +74,10 @@ fn main() {
     if text {
         print!("{}", fathom_core::text::summary(&snap));
     } else if pretty {
-        println!("{}", serde_json::to_string_pretty(&snap).expect("serializable"));
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&snap).expect("serializable")
+        );
     } else {
         println!("{}", serde_json::to_string(&snap).expect("serializable"));
     }

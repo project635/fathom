@@ -74,8 +74,14 @@ pub fn collect(root: &Root, notes: &mut Vec<Note>) -> CpuInfo {
             .filter_map(|c| root.u64(&format!("{CPU_SYS}/cpu{c}/cpufreq/{file}")))
             .collect()
     };
-    info.max_mhz = khz("cpuinfo_max_freq").into_iter().max().map(|k| (k / 1000) as u32);
-    info.min_mhz = khz("cpuinfo_min_freq").into_iter().min().map(|k| (k / 1000) as u32);
+    info.max_mhz = khz("cpuinfo_max_freq")
+        .into_iter()
+        .max()
+        .map(|k| (k / 1000) as u32);
+    info.min_mhz = khz("cpuinfo_min_freq")
+        .into_iter()
+        .min()
+        .map(|k| (k / 1000) as u32);
     // intel_pstate exposes the rated base clock; other drivers do not.
     info.base_mhz = root
         .u64(&format!("{CPU_SYS}/cpu0/cpufreq/base_frequency"))
@@ -92,7 +98,10 @@ pub fn collect(root: &Root, notes: &mut Vec<Note>) -> CpuInfo {
 }
 
 fn note(message: String) -> Note {
-    Note { area: "cpu".into(), message }
+    Note {
+        area: "cpu".into(),
+        message,
+    }
 }
 
 /// Split cpuinfo into one key/value map per logical processor.
@@ -141,7 +150,11 @@ fn hybrid(root: &Root) -> Option<HybridInfo> {
     }
     let count_cores = |cpus: &[u32]| -> u32 {
         let set: BTreeSet<String> = cpus.iter().filter_map(|&c| sibling_list(root, c)).collect();
-        if set.is_empty() { cpus.len() as u32 } else { set.len() as u32 }
+        if set.is_empty() {
+            cpus.len() as u32
+        } else {
+            set.len() as u32
+        }
     };
     Some(HybridInfo {
         performance_cores: count_cores(&p),
@@ -159,12 +172,17 @@ fn caches(root: &Root, cpus: &[u32]) -> Vec<CacheInfo> {
 
     for &cpu in cpus {
         let base = format!("{CPU_SYS}/cpu{cpu}/cache");
-        for idx in root.list(&base).into_iter().filter(|n| n.starts_with("index")) {
+        for idx in root
+            .list(&base)
+            .into_iter()
+            .filter(|n| n.starts_with("index"))
+        {
             let d = format!("{base}/{idx}");
             let (Some(level), Some(kind), Some(size)) = (
                 root.u64(&format!("{d}/level")),
                 root.value(&format!("{d}/type")),
-                root.value(&format!("{d}/size")).and_then(|s| parse_size_kib(&s)),
+                root.value(&format!("{d}/size"))
+                    .and_then(|s| parse_size_kib(&s)),
             ) else {
                 continue;
             };
@@ -172,8 +190,10 @@ fn caches(root: &Root, cpus: &[u32]) -> Vec<CacheInfo> {
                 level as u8,
                 kind.to_ascii_lowercase(),
                 size,
-                root.u64(&format!("{d}/ways_of_associativity")).map(|v| v as u32),
-                root.u64(&format!("{d}/coherency_line_size")).map(|v| v as u32),
+                root.u64(&format!("{d}/ways_of_associativity"))
+                    .map(|v| v as u32),
+                root.u64(&format!("{d}/coherency_line_size"))
+                    .map(|v| v as u32),
             );
             let shared = root
                 .value(&format!("{d}/shared_cpu_list"))
@@ -184,24 +204,29 @@ fn caches(root: &Root, cpus: &[u32]) -> Vec<CacheInfo> {
 
     let mut out: Vec<CacheInfo> = groups
         .into_iter()
-        .map(|((level, kind, size_kib, ways, line_bytes), shared)| CacheInfo {
-            level,
-            kind,
-            size_kib,
-            ways,
-            line_bytes,
-            instances: shared.len() as u32,
-            shared_by: shared
-                .iter()
-                .next()
-                .map(|s| parse_cpu_list(s).len() as u32)
-                .unwrap_or(1),
-        })
+        .map(
+            |((level, kind, size_kib, ways, line_bytes), shared)| CacheInfo {
+                level,
+                kind,
+                size_kib,
+                ways,
+                line_bytes,
+                instances: shared.len() as u32,
+                shared_by: shared
+                    .iter()
+                    .next()
+                    .map(|s| parse_cpu_list(s).len() as u32)
+                    .unwrap_or(1),
+            },
+        )
         .collect();
     // L1d, L1i, L2, L3 … with larger caches first within a level.
     out.sort_by(|a, b| {
-        (a.level, kind_rank(&a.kind), std::cmp::Reverse(a.size_kib))
-            .cmp(&(b.level, kind_rank(&b.kind), std::cmp::Reverse(b.size_kib)))
+        (a.level, kind_rank(&a.kind), std::cmp::Reverse(a.size_kib)).cmp(&(
+            b.level,
+            kind_rank(&b.kind),
+            std::cmp::Reverse(b.size_kib),
+        ))
     });
     out
 }
@@ -244,7 +269,12 @@ const FEATURES: &[(&str, &str, FeatureGroup, Option<&str>)] = &[
     ("AVX-512VL", "avx512vl", FeatureGroup::Simd, None),
     ("AVX-512 VNNI", "avx512_vnni", FeatureGroup::Simd, None),
     ("AVX-512 BF16", "avx512_bf16", FeatureGroup::Simd, None),
-    ("AVX-512 FP16", "avx512_fp16", FeatureGroup::Simd, Some("Intel")),
+    (
+        "AVX-512 FP16",
+        "avx512_fp16",
+        FeatureGroup::Simd,
+        Some("Intel"),
+    ),
     ("AMX-TILE", "amx_tile", FeatureGroup::Simd, Some("Intel")),
     ("AES-NI", "aes", FeatureGroup::Crypto, None),
     ("VAES", "vaes", FeatureGroup::Crypto, None),
@@ -254,15 +284,30 @@ const FEATURES: &[(&str, &str, FeatureGroup, Option<&str>)] = &[
     ("GFNI", "gfni", FeatureGroup::Crypto, None),
     ("RDRAND", "rdrand", FeatureGroup::Crypto, None),
     ("RDSEED", "rdseed", FeatureGroup::Crypto, None),
-    ("Intel VT-x", "vmx", FeatureGroup::Virtualization, Some("Intel")),
+    (
+        "Intel VT-x",
+        "vmx",
+        FeatureGroup::Virtualization,
+        Some("Intel"),
+    ),
     ("EPT", "ept", FeatureGroup::Virtualization, Some("Intel")),
     ("AMD-V", "svm", FeatureGroup::Virtualization, Some("AMD")),
-    ("Nested paging", "npt", FeatureGroup::Virtualization, Some("AMD")),
+    (
+        "Nested paging",
+        "npt",
+        FeatureGroup::Virtualization,
+        Some("AMD"),
+    ),
     ("NX / XD", "nx", FeatureGroup::Security, None),
     ("SMEP", "smep", FeatureGroup::Security, None),
     ("SMAP", "smap", FeatureGroup::Security, None),
     ("UMIP", "umip", FeatureGroup::Security, None),
-    ("Shadow stack (CET)", "user_shstk", FeatureGroup::Security, None),
+    (
+        "Shadow stack (CET)",
+        "user_shstk",
+        FeatureGroup::Security,
+        None,
+    ),
     ("IBT (CET)", "ibt", FeatureGroup::Security, Some("Intel")),
     ("SME", "sme", FeatureGroup::Security, Some("AMD")),
     ("SEV", "sev", FeatureGroup::Security, Some("AMD")),
@@ -293,13 +338,26 @@ pub(crate) fn x86_64_level(flags: &BTreeSet<String>) -> Option<u8> {
     if !has(&["lm", "cmov", "cx8", "fpu", "fxsr", "mmx", "sse", "sse2"]) {
         return None;
     }
-    let v2 = has(&["cx16", "lahf_lm", "popcnt", "pni", "sse4_1", "sse4_2", "ssse3"]);
-    let v3 = v2 && has(&["avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave"]);
+    let v2 = has(&[
+        "cx16", "lahf_lm", "popcnt", "pni", "sse4_1", "sse4_2", "ssse3",
+    ]);
+    let v3 = v2
+        && has(&[
+            "avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave",
+        ]);
     let v4 = v3 && has(&["avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"]);
-    Some(if v4 { 4 } else if v3 { 3 } else if v2 { 2 } else { 1 })
+    Some(if v4 {
+        4
+    } else if v3 {
+        3
+    } else if v2 {
+        2
+    } else {
+        1
+    })
 }
 
-fn vendor_name(id: &str) -> &str {
+pub(crate) fn vendor_name(id: &str) -> &str {
     match id {
         "GenuineIntel" => "Intel",
         "AuthenticAMD" => "AMD",
@@ -330,7 +388,11 @@ mod tests {
         let v2 = format!("{base} cx16 lahf_lm popcnt pni sse4_1 sse4_2 ssse3");
         let v3 = format!("{v2} avx avx2 bmi1 bmi2 f16c fma abm movbe xsave");
         let v4 = format!("{v3} avx512f avx512bw avx512cd avx512dq avx512vl");
-        let set = |s: &str| s.split_whitespace().map(str::to_string).collect::<BTreeSet<_>>();
+        let set = |s: &str| {
+            s.split_whitespace()
+                .map(str::to_string)
+                .collect::<BTreeSet<_>>()
+        };
         assert_eq!(x86_64_level(&set(base)), Some(1));
         assert_eq!(x86_64_level(&set(&v2)), Some(2));
         assert_eq!(x86_64_level(&set(&v3)), Some(3));

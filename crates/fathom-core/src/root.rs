@@ -15,7 +15,9 @@ pub struct Root {
 impl Root {
     /// The real machine.
     pub fn live() -> Self {
-        Self { base: PathBuf::from("/") }
+        Self {
+            base: PathBuf::from("/"),
+        }
     }
 
     /// A fixture tree laid out like `/` (e.g. `<dir>/proc/cpuinfo`).
@@ -98,7 +100,12 @@ pub fn clean_value(raw: &str) -> Option<String> {
 /// Parse a kernel CPU list such as `0-3,8,10-11` into sorted indices.
 pub fn parse_cpu_list(list: &str) -> Vec<u32> {
     let mut out = Vec::new();
-    for part in list.trim().split(',').map(str::trim).filter(|p| !p.is_empty()) {
+    for part in list
+        .trim()
+        .split(',')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+    {
         match part.split_once('-') {
             Some((a, b)) => {
                 if let (Ok(a), Ok(b)) = (a.parse::<u32>(), b.parse::<u32>()) {
@@ -132,6 +139,9 @@ mod tests {
     fn placeholders_are_dropped() {
         assert_eq!(clean_value("To Be Filled By O.E.M.\n"), None);
         assert_eq!(clean_value("  Default string "), None);
-        assert_eq!(clean_value("ASUSTeK COMPUTER INC.\n").as_deref(), Some("ASUSTeK COMPUTER INC."));
+        assert_eq!(
+            clean_value("ASUSTeK COMPUTER INC.\n").as_deref(),
+            Some("ASUSTeK COMPUTER INC.")
+        );
     }
 }

@@ -41,8 +41,14 @@ impl Buf {
         let len = words * 8;
         // SAFETY: anonymous private mapping; checked for MAP_FAILED below.
         let p = unsafe {
-            libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0)
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+                -1,
+                0,
+            )
         };
         if p == libc::MAP_FAILED {
             return None;
@@ -51,7 +57,10 @@ impl Buf {
         unsafe {
             libc::madvise(p, len, libc::MADV_HUGEPAGE);
         }
-        let mut b = Buf { ptr: p as *mut u64, words };
+        let mut b = Buf {
+            ptr: p as *mut u64,
+            words,
+        };
         // Touch every page so page faults are not timed.
         b.slice_mut().fill(1);
         Some(b)
@@ -102,7 +111,12 @@ unsafe fn sum_avx512(s: &[u64]) -> u64 {
     use std::arch::x86_64::*;
     let n = s.len() / 32 * 32; // 32 words = 4 × 512-bit vectors
     let p = s.as_ptr() as *const __m512i;
-    let (mut a, mut b, mut c, mut d) = (_mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512());
+    let (mut a, mut b, mut c, mut d) = (
+        _mm512_setzero_si512(),
+        _mm512_setzero_si512(),
+        _mm512_setzero_si512(),
+        _mm512_setzero_si512(),
+    );
     let mut i = 0;
     while i < n / 8 {
         a = _mm512_add_epi64(a, _mm512_loadu_si512(p.add(i)));
@@ -121,7 +135,12 @@ unsafe fn sum_avx2(s: &[u64]) -> u64 {
     use std::arch::x86_64::*;
     let n = s.len() / 16 * 16; // 16 words = 4 × 256-bit vectors
     let p = s.as_ptr() as *const __m256i;
-    let (mut a, mut b, mut c, mut d) = (_mm256_setzero_si256(), _mm256_setzero_si256(), _mm256_setzero_si256(), _mm256_setzero_si256());
+    let (mut a, mut b, mut c, mut d) = (
+        _mm256_setzero_si256(),
+        _mm256_setzero_si256(),
+        _mm256_setzero_si256(),
+        _mm256_setzero_si256(),
+    );
     let mut i = 0;
     while i < n / 4 {
         a = _mm256_add_epi64(a, _mm256_loadu_si256(p.add(i)));
@@ -133,7 +152,9 @@ unsafe fn sum_avx2(s: &[u64]) -> u64 {
     let v = _mm256_add_epi64(_mm256_add_epi64(a, b), _mm256_add_epi64(c, d));
     let mut lanes = [0u64; 4];
     _mm256_storeu_si256(lanes.as_mut_ptr() as *mut __m256i, v);
-    lanes.iter().fold(sum_body(&s[n..]), |x, y| x.wrapping_add(*y))
+    lanes
+        .iter()
+        .fold(sum_body(&s[n..]), |x, y| x.wrapping_add(*y))
 }
 
 /// Read every word of `s` using the widest vector loads this CPU has.
@@ -171,10 +192,13 @@ fn pass(op: Op, buf: &mut Buf, round: u64) -> usize {
             let half = s.len() / 2;
             let (a, b) = s.split_at_mut(half);
             // Alternate direction so both halves stay hot in the same way.
-            if round.is_multiple_of(2) { b.copy_from_slice(a) } else { a.copy_from_slice(b) }
+            if round.is_multiple_of(2) {
+                b.copy_from_slice(a)
+            } else {
+                a.copy_from_slice(b)
+            }
             black_box(&*s);
             half * 8 * 2 // read + written
-
         }
     }
 }

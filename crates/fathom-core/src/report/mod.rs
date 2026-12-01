@@ -97,10 +97,13 @@ pub struct ReportSummary {
 /// failed or overheated; needs attention for findings worth checking or a
 /// processor that throttled; healthy otherwise.
 pub fn verdict(s: &Snapshot, stability: Option<&StressRun>) -> Verdict {
-    let st_bad = stability.is_some_and(|r| matches!(r.outcome, StressOutcome::Failed | StressOutcome::Overheated));
+    let st_bad = stability
+        .is_some_and(|r| matches!(r.outcome, StressOutcome::Failed | StressOutcome::Overheated));
     if st_bad || s.insights.iter().any(|i| i.severity == Severity::Risk) {
         Verdict::ProblemsFound
-    } else if s.insights.iter().any(|i| i.severity == Severity::Watch) || stability.is_some_and(|r| r.throttled) {
+    } else if s.insights.iter().any(|i| i.severity == Severity::Watch)
+        || stability.is_some_and(|r| r.throttled)
+    {
         Verdict::NeedsAttention
     } else {
         Verdict::Healthy
@@ -139,7 +142,13 @@ pub fn redact(r: &mut Report) {
     }
 }
 
-pub fn build(snapshot: Snapshot, benchmark: Option<BenchRun>, stability: Option<StressRun>, serials: bool, checkup: Option<&str>) -> Report {
+pub fn build(
+    snapshot: Snapshot,
+    benchmark: Option<BenchRun>,
+    stability: Option<StressRun>,
+    serials: bool,
+    checkup: Option<&str>,
+) -> Report {
     let mut r = Report {
         schema_version: REPORT_SCHEMA_VERSION,
         generated_at: crate::now_rfc3339(),
@@ -167,28 +176,67 @@ pub fn reports_dir(data_dir: &Path) -> PathBuf {
 
 /// A label usable in a file name: "asus-rog-strix-x670e".
 fn slug(s: &str) -> String {
-    let mut out: String = s.to_ascii_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let mut out: String = s
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
     while out.contains("--") {
         out = out.replace("--", "-");
     }
-    out.trim_matches('-').chars().take(40).collect::<String>().trim_end_matches('-').to_string()
+    out.trim_matches('-')
+        .chars()
+        .take(40)
+        .collect::<String>()
+        .trim_end_matches('-')
+        .to_string()
 }
 
 /// "2026-11-29_14-58_asus-rog-strix" from a timestamp and a PC label.
 pub fn file_name(at: &str, label: &str) -> String {
-    let stamp: String = at.chars().take(16).map(|c| if c == 'T' { '_' } else if c == ':' { '-' } else { c }).collect();
-    format!("{stamp}_{}", if label.is_empty() { "pc".into() } else { slug(label) })
+    let stamp: String = at
+        .chars()
+        .take(16)
+        .map(|c| {
+            if c == 'T' {
+                '_'
+            } else if c == ':' {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
+    format!(
+        "{stamp}_{}",
+        if label.is_empty() {
+            "pc".into()
+        } else {
+            slug(label)
+        }
+    )
 }
 
 pub fn pc_label(s: &Snapshot) -> String {
     let sys = &s.system;
     let generic = |p: &str| {
         let p = p.to_ascii_lowercase();
-        ["system product name", "to be filled", "default string", "o.e.m."].iter().any(|g| p.contains(g))
+        [
+            "system product name",
+            "to be filled",
+            "default string",
+            "o.e.m.",
+        ]
+        .iter()
+        .any(|g| p.contains(g))
     };
     match (&sys.manufacturer, &sys.product) {
         (Some(m), Some(p)) if !generic(p) => format!("{m} {p}"),
-        _ => [sys.board_vendor.as_deref(), sys.board_name.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "),
+        _ => [sys.board_vendor.as_deref(), sys.board_name.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" "),
     }
 }
 
@@ -206,7 +254,11 @@ pub fn save(dir: &Path, r: &Report) -> std::io::Result<ReportSummary> {
     };
     write("json", &serde_json::to_vec_pretty(r).unwrap_or_default())?;
     write("html", html.as_bytes())?;
-    let has_pdf = pdf(&dir.join(format!("{name}.html")), &dir.join(format!("{name}.pdf"))).is_ok();
+    let has_pdf = pdf(
+        &dir.join(format!("{name}.html")),
+        &dir.join(format!("{name}.pdf")),
+    )
+    .is_ok();
     Ok(ReportSummary {
         name,
         generated_at: r.generated_at.clone(),
@@ -229,13 +281,21 @@ pub fn pdf(html: &Path, out: &Path) -> Result<(), String> {
     if o.status.success() && out.exists() {
         Ok(())
     } else {
-        Err(format!("WeasyPrint failed: {}", String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("")))
+        Err(format!(
+            "WeasyPrint failed: {}",
+            String::from_utf8_lossy(&o.stderr)
+                .lines()
+                .last()
+                .unwrap_or("")
+        ))
     }
 }
 
 /// Every saved report, newest first.
 pub fn list(dir: &Path) -> Vec<ReportSummary> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut out: Vec<ReportSummary> = rd
         .flatten()
         .filter_map(|e| {
@@ -262,8 +322,13 @@ pub fn list(dir: &Path) -> Vec<ReportSummary> {
 
 /// A report's HTML by name (names are checked so no path can escape `dir`).
 pub fn read_html(dir: &Path, name: &str) -> Option<String> {
-    let ok = !name.is_empty() && name.len() <= 80 && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c));
-    ok.then(|| std::fs::read_to_string(dir.join(format!("{name}.html"))).ok()).flatten()
+    let ok = !name.is_empty()
+        && name.len() <= 80
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c));
+    ok.then(|| std::fs::read_to_string(dir.join(format!("{name}.html"))).ok())
+        .flatten()
 }
 
 #[cfg(test)]
@@ -272,7 +337,13 @@ mod tests {
 
     fn report(serials: bool) -> Report {
         let runs = crate::sample::bench_runs();
-        build(crate::sample::snapshot(), runs.into_iter().next(), Some(crate::sample::stress_run()), serials, Some("quick"))
+        build(
+            crate::sample::snapshot(),
+            runs.into_iter().next(),
+            Some(crate::sample::stress_run()),
+            serials,
+            Some("quick"),
+        )
     }
 
     #[test]
@@ -281,7 +352,14 @@ mod tests {
         let json = serde_json::to_string(&r).unwrap();
         let html = to_html(&r);
         let s = crate::sample::snapshot();
-        let mut secrets: Vec<String> = [s.system.serial.clone(), s.system.uuid.clone(), s.system.board_serial.clone()].into_iter().flatten().collect();
+        let mut secrets: Vec<String> = [
+            s.system.serial.clone(),
+            s.system.uuid.clone(),
+            s.system.board_serial.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         secrets.extend(s.storage.iter().filter_map(|d| d.serial.clone()));
         secrets.extend(s.memory.modules.iter().filter_map(|m| m.serial.clone()));
         secrets.extend(s.network.iter().filter_map(|n| n.mac.clone()));
@@ -291,7 +369,10 @@ mod tests {
             assert!(!html.contains(secret.as_str()), "HTML leaks {secret}");
         }
         let with = report(true);
-        assert!(to_html(&with).contains(secrets[0].as_str()), "serials appear when asked for");
+        assert!(
+            to_html(&with).contains(secrets[0].as_str()),
+            "serials appear when asked for"
+        );
     }
 
     #[test]
@@ -313,8 +394,18 @@ mod tests {
     #[test]
     fn html_has_plain_first_page_and_details() {
         let html = to_html(&report(false));
-        for want in ["Fathom report", "Healthy", "What we found", "Stability test", "Benchmarks", "Memory modules", "<svg"] {
-            let ok = html.contains(want) || (want == "Healthy" && (html.contains("Needs attention") || html.contains("Problems found")));
+        for want in [
+            "Fathom report",
+            "Healthy",
+            "What we found",
+            "Stability test",
+            "Benchmarks",
+            "Memory modules",
+            "<svg",
+        ] {
+            let ok = html.contains(want)
+                || (want == "Healthy"
+                    && (html.contains("Needs attention") || html.contains("Problems found")));
             assert!(ok, "missing {want}");
         }
         assert!(!html.contains("<script"), "reports are static");

@@ -10,11 +10,18 @@ const SECURE_BOOT_VAR: &str =
 pub fn collect(root: &Root) -> OsInfo {
     let uefi = root.exists("/sys/firmware/efi");
     OsInfo {
-        distro: root.read("/etc/os-release").ok().and_then(|t| pretty_name(&t)),
+        distro: root
+            .read("/etc/os-release")
+            .ok()
+            .and_then(|t| pretty_name(&t)),
         kernel_release: root.value("/proc/sys/kernel/osrelease"),
         kernel_version: root.value("/proc/sys/kernel/version"),
         hostname: root.value("/proc/sys/kernel/hostname"),
-        boot_mode: Some(if uefi { BootMode::Uefi } else { BootMode::Legacy }),
+        boot_mode: Some(if uefi {
+            BootMode::Uefi
+        } else {
+            BootMode::Legacy
+        }),
         secure_boot: if uefi { secure_boot(root) } else { None },
         uptime_secs: root
             .read("/proc/uptime")

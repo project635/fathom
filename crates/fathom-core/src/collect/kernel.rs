@@ -12,20 +12,48 @@ type Matcher = fn(&str) -> bool;
 
 /// (kind, test). First matching kind wins, so specific patterns come first.
 const KINDS: &[(&str, Matcher)] = &[
-    ("memory_uncorrected", |m| m.contains("EDAC") && (m.contains(" UE ") || m.contains("uncorrected") || m.contains("Uncorrected"))),
-    ("memory_corrected", |m| m.contains("EDAC") && (m.contains(" CE ") || m.contains("corrected"))),
-    ("machine_check", |m| m.contains("Machine check events logged") || m.contains("[Hardware Error]")),
-    ("pcie_uncorrected", |m| m.contains("AER:") && (m.contains("Uncorrected") || m.contains("Fatal"))),
-    ("pcie_corrected", |m| m.contains("AER:") && m.contains("Corrected error")),
-    ("nvme_error", |m| m.starts_with("nvme") && (m.contains("timeout") || m.contains("controller is down") || m.contains("I/O") && m.contains("error"))),
-    ("disk_io", |m| m.contains("I/O error, dev ") && !m.contains("dev loop") && !m.contains("dev sr")),
-    ("sata_error", |m| m.starts_with("ata") && (m.contains("exception Emask") || m.contains("failed command"))),
-    ("thermal_throttle", |m| m.contains("temperature above threshold") || m.contains("cpu clock throttled")),
-    ("lockup", |m| m.contains("soft lockup") || m.contains("hard LOCKUP") || m.contains("detected stall")),
+    ("memory_uncorrected", |m| {
+        m.contains("EDAC")
+            && (m.contains(" UE ") || m.contains("uncorrected") || m.contains("Uncorrected"))
+    }),
+    ("memory_corrected", |m| {
+        m.contains("EDAC") && (m.contains(" CE ") || m.contains("corrected"))
+    }),
+    ("machine_check", |m| {
+        m.contains("Machine check events logged") || m.contains("[Hardware Error]")
+    }),
+    ("pcie_uncorrected", |m| {
+        m.contains("AER:") && (m.contains("Uncorrected") || m.contains("Fatal"))
+    }),
+    ("pcie_corrected", |m| {
+        m.contains("AER:") && m.contains("Corrected error")
+    }),
+    ("nvme_error", |m| {
+        m.starts_with("nvme")
+            && (m.contains("timeout")
+                || m.contains("controller is down")
+                || m.contains("I/O") && m.contains("error"))
+    }),
+    ("disk_io", |m| {
+        m.contains("I/O error, dev ") && !m.contains("dev loop") && !m.contains("dev sr")
+    }),
+    ("sata_error", |m| {
+        m.starts_with("ata") && (m.contains("exception Emask") || m.contains("failed command"))
+    }),
+    ("thermal_throttle", |m| {
+        m.contains("temperature above threshold") || m.contains("cpu clock throttled")
+    }),
+    ("lockup", |m| {
+        m.contains("soft lockup") || m.contains("hard LOCKUP") || m.contains("detected stall")
+    }),
 ];
 
 pub fn collect(root: &Root) -> Option<Vec<KernelEvent>> {
-    let records = if root.is_live() { read_kmsg_live()? } else { read_kmsg_fixture(root)? };
+    let records = if root.is_live() {
+        read_kmsg_live()?
+    } else {
+        read_kmsg_fixture(root)?
+    };
     Some(classify(records.iter().map(String::as_str)))
 }
 
@@ -60,7 +88,11 @@ fn read_kmsg_live() -> Option<Vec<String>> {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     const O_NONBLOCK: i32 = 0o4000; // Linux x86-64 / aarch64
-    let mut f = std::fs::OpenOptions::new().read(true).custom_flags(O_NONBLOCK).open("/dev/kmsg").ok()?;
+    let mut f = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(O_NONBLOCK)
+        .open("/dev/kmsg")
+        .ok()?;
     let mut out = Vec::new();
     let mut buf = vec![0u8; 8192];
     loop {
@@ -107,7 +139,13 @@ mod tests {
             "3,8,800,-;EDAC MC0: 1 CE memory read error on CPU_SrcID#0_Ha#0_Chan#1_DIMM#0",
             "4,9,900,-;nvme nvme0: I/O 12 QID 3 timeout, aborting",
         ];
-        let ev = classify(log.iter().map(|r| record_message(r)).collect::<Vec<_>>().iter().map(String::as_str));
+        let ev = classify(
+            log.iter()
+                .map(|r| record_message(r))
+                .collect::<Vec<_>>()
+                .iter()
+                .map(String::as_str),
+        );
         let get = |k: &str| ev.iter().find(|e| e.kind == k).map(|e| e.count);
         assert_eq!(get("machine_check"), Some(2));
         assert_eq!(get("pcie_corrected"), Some(1));

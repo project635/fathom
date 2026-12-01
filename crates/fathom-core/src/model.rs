@@ -11,7 +11,7 @@ use ts_rs::TS;
 pub const SCHEMA_VERSION: u32 = 4;
 
 /// One complete read of the machine.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../app/src/types/generated/")]
 pub struct Snapshot {
     pub schema_version: u32,
@@ -62,10 +62,11 @@ pub struct Snapshot {
 }
 
 /// Where the data came from. The UI shows a banner for anything but `Live`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "../../../app/src/types/generated/")]
 pub enum DataSource {
+    #[default]
     Live,
     Sample,
 }
@@ -528,6 +529,14 @@ pub struct Sensor {
     pub chip: String,
     /// True when the label is a real name rather than a numbered input.
     pub labelled: bool,
+    /// Motherboard voltages: the rail's expected value (12.0 for +12V), when
+    /// Fathom knows the board. Absent in records saved before 1.2.
+    #[serde(default)]
+    pub nominal: Option<f64>,
+    /// Motherboard voltage input shown as the chip reads it, because the
+    /// board's wiring (which rail, which divider) is not known.
+    #[serde(default)]
+    pub unscaled: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -561,7 +570,9 @@ pub struct KernelEvent {
     pub example: String,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "../../../app/src/types/generated/")]
 pub enum Severity {

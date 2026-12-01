@@ -30,7 +30,13 @@ impl Jobs {
 
     /// Start `exe` (fathom-bench) for `filters`; results are saved under
     /// `save_dir` when given. Fails if a run is already going.
-    pub fn start(&self, exe: &Path, filters: &[String], quick: bool, save_dir: Option<PathBuf>) -> Result<(), String> {
+    pub fn start(
+        &self,
+        exe: &Path,
+        filters: &[String],
+        quick: bool,
+        save_dir: Option<PathBuf>,
+    ) -> Result<(), String> {
         if filters.is_empty() || !filters.iter().all(|f| super::valid_filter(f)) {
             return Err("unknown test name".into());
         }
@@ -46,9 +52,16 @@ impl Jobs {
         if let Some(d) = &save_dir {
             cmd.arg("--save").arg(d);
         }
-        let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("could not start the benchmark ({e})"))?;
+        let mut child = cmd
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("could not start the benchmark ({e})"))?;
         let out = child.stdout.take().expect("stdout was piped");
-        g.status = BenchStatus { running: true, ..Default::default() };
+        g.status = BenchStatus {
+            running: true,
+            ..Default::default()
+        };
         g.child = Some(child);
         g.cancelled = false;
         drop(g);
@@ -56,7 +69,9 @@ impl Jobs {
         let inner = self.inner.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(out).lines().map_while(Result::ok) {
-                let Ok(ev) = serde_json::from_str::<BenchEvent>(&line) else { continue };
+                let Ok(ev) = serde_json::from_str::<BenchEvent>(&line) else {
+                    continue;
+                };
                 let mut g = inner.lock().unwrap_or_else(|p| p.into_inner());
                 let s = &mut g.status;
                 match ev {
@@ -77,7 +92,11 @@ impl Jobs {
             }
             // Output closed: the process finished, crashed or was killed.
             let mut g = inner.lock().unwrap_or_else(|p| p.into_inner());
-            let ok = g.child.take().and_then(|mut c| c.wait().ok()).is_some_and(|st| st.success());
+            let ok = g
+                .child
+                .take()
+                .and_then(|mut c| c.wait().ok())
+                .is_some_and(|st| st.success());
             let finished = g.status.done == g.status.total && g.status.total > 0;
             g.status.running = false;
             g.status.current = None;
@@ -89,7 +108,11 @@ impl Jobs {
     }
 
     pub fn status(&self) -> BenchStatus {
-        self.inner.lock().unwrap_or_else(|p| p.into_inner()).status.clone()
+        self.inner
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .status
+            .clone()
     }
 
     /// Stop the run; results measured so far stay in `status()`, unsaved.

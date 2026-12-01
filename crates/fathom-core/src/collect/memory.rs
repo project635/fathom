@@ -29,7 +29,9 @@ pub fn collect(root: &Root, notes: &mut Vec<Note>) -> MemorySummary {
                 std::io::ErrorKind::PermissionDenied => {
                     "Module details need the Fathom service (the SMBIOS table is root-only)".into()
                 }
-                std::io::ErrorKind::NotFound => "This machine's firmware does not provide an SMBIOS table".into(),
+                std::io::ErrorKind::NotFound => {
+                    "This machine's firmware does not provide an SMBIOS table".into()
+                }
                 k => format!("SMBIOS table unreadable ({k})"),
             },
         }),
@@ -51,7 +53,10 @@ fn read_spd(root: &Root) -> Vec<SpdInfo> {
     root.list(I2C)
         .into_iter()
         .filter(|dev| {
-            matches!(root.value(&format!("{I2C}/{dev}/name")).as_deref(), Some("ee1004" | "spd5118"))
+            matches!(
+                root.value(&format!("{I2C}/{dev}/name")).as_deref(),
+                Some("ee1004" | "spd5118")
+            )
         })
         .filter_map(|dev| {
             let bytes = root.read_bytes(&format!("{I2C}/{dev}/eeprom")).ok()?;
@@ -61,7 +66,10 @@ fn read_spd(root: &Root) -> Vec<SpdInfo> {
 }
 
 fn norm_serial(s: &str) -> String {
-    s.trim().trim_start_matches("0x").trim_start_matches('0').to_ascii_uppercase()
+    s.trim()
+        .trim_start_matches("0x")
+        .trim_start_matches('0')
+        .to_ascii_uppercase()
 }
 
 /// Pair SPD records with SMBIOS modules: by serial number, then by part
@@ -86,7 +94,8 @@ fn attach_spd(modules: &mut Vec<MemoryModule>, spds: Vec<SpdInfo>) {
     for s in spds {
         let by_serial = s.serial.as_deref().map(norm_serial).and_then(|ser| {
             modules.iter().position(|m| {
-                m.spd.is_none() && m.serial.as_deref().map(norm_serial).as_deref() == Some(ser.as_str())
+                m.spd.is_none()
+                    && m.serial.as_deref().map(norm_serial).as_deref() == Some(ser.as_str())
             })
         });
         let by_part = || {
@@ -124,14 +133,29 @@ mod tests {
     use super::*;
 
     fn spd(serial: &str, part: &str) -> SpdInfo {
-        SpdInfo { serial: Some(serial.into()), part_number: Some(part.into()), source: serial.into(), ..Default::default() }
+        SpdInfo {
+            serial: Some(serial.into()),
+            part_number: Some(part.into()),
+            source: serial.into(),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn matches_by_serial_then_part() {
         let mut mods = vec![
-            MemoryModule { locator: Some("A1".into()), serial: Some("0x0000ABCD".into()), part_number: Some("P".into()), ..Default::default() },
-            MemoryModule { locator: Some("B1".into()), serial: Some("1234".into()), part_number: Some("P".into()), ..Default::default() },
+            MemoryModule {
+                locator: Some("A1".into()),
+                serial: Some("0x0000ABCD".into()),
+                part_number: Some("P".into()),
+                ..Default::default()
+            },
+            MemoryModule {
+                locator: Some("B1".into()),
+                serial: Some("1234".into()),
+                part_number: Some("P".into()),
+                ..Default::default()
+            },
         ];
         // Arrive in the "wrong" order; serials must win.
         attach_spd(&mut mods, vec![spd("00001234", "P"), spd("0000ABCD", "P")]);

@@ -25,7 +25,10 @@ pub fn collect(root: &Root, run_smart: bool, notes: &mut Vec<Note>) -> Vec<Drive
         for d in &mut drives {
             match smartctl(&d.name) {
                 Ok(json) => d.smart = parse_smart(&json),
-                Err(e) => notes.push(Note { area: "storage".into(), message: format!("SMART for {}: {e}", d.name) }),
+                Err(e) => notes.push(Note {
+                    area: "storage".into(),
+                    message: format!("SMART for {}: {e}", d.name),
+                }),
             }
         }
     }
@@ -46,8 +49,8 @@ fn drive(root: &Root, name: &str, boot_disk: Option<&str>) -> Option<DriveInfo> 
         .unwrap_or_default();
     let interface = interface(name, &real, udev.get("ID_BUS").map(String::as_str));
     let rotational = root.value(&format!("{base}/queue/rotational")).as_deref() == Some("1");
-    let removable = root.value(&format!("{base}/removable")).as_deref() == Some("1")
-        || interface == "USB";
+    let removable =
+        root.value(&format!("{base}/removable")).as_deref() == Some("1") || interface == "USB";
     let media = match interface.as_str() {
         "NVMe" => "SSD",
         "SD/eMMC" => "Flash",
@@ -80,7 +83,11 @@ fn drive(root: &Root, name: &str, boot_disk: Option<&str>) -> Option<DriveInfo> 
                     .get("ID_PART_ENTRY_NAME")
                     .cloned()
                     .filter(|n| !n.is_empty())
-                    .or_else(|| u.get("ID_PART_ENTRY_TYPE").and_then(|t| part_type(t)).map(str::to_string)),
+                    .or_else(|| {
+                        u.get("ID_PART_ENTRY_TYPE")
+                            .and_then(|t| part_type(t))
+                            .map(str::to_string)
+                    }),
                 name: p,
             }
         })
@@ -156,7 +163,9 @@ fn boot_disk(root: &Root) -> Option<String> {
     })?;
     let part = Path::new(&dev).file_name()?.to_string_lossy().into_owned();
     // Find the /sys/block entry that contains this partition.
-    root.list(BLOCK).into_iter().find(|d| part.starts_with(d.as_str()) && root.exists(&format!("{BLOCK}/{d}/{part}")))
+    root.list(BLOCK)
+        .into_iter()
+        .find(|d| part.starts_with(d.as_str()) && root.exists(&format!("{BLOCK}/{d}/{part}")))
 }
 
 fn part_type(guid: &str) -> Option<&'static str> {
@@ -242,7 +251,8 @@ pub fn parse_smart(j: &serde_json::Value) -> Option<SmartInfo> {
         rpm: u("/rotation_rate").map(|r| r as u32).filter(|&r| r > 1),
     };
     // A device smartctl could not talk to yields an empty record: drop it.
-    let any = info.passed.is_some() || info.temperature_c.is_some() || info.power_on_hours.is_some();
+    let any =
+        info.passed.is_some() || info.temperature_c.is_some() || info.power_on_hours.is_some();
     any.then_some(info)
 }
 
@@ -300,22 +310,47 @@ mod tests {
         .unwrap();
         let s = parse_smart(&j).unwrap();
         assert_eq!(s.passed, Some(false));
-        assert_eq!((s.reallocated_sectors, s.pending_sectors, s.uncorrectable_sectors), (Some(112), Some(8), Some(8)));
+        assert_eq!(
+            (
+                s.reallocated_sectors,
+                s.pending_sectors,
+                s.uncorrectable_sectors
+            ),
+            (Some(112), Some(8), Some(8))
+        );
         assert_eq!(s.rpm, Some(7200));
         assert_eq!(s.link_current.as_deref(), Some("3.0 Gb/s"));
     }
 
     #[test]
     fn unreachable_device_is_none() {
-        let j: serde_json::Value = serde_json::from_str(r#"{"smartctl": {"exit_status": 2}}"#).unwrap();
+        let j: serde_json::Value =
+            serde_json::from_str(r#"{"smartctl": {"exit_status": 2}}"#).unwrap();
         assert!(parse_smart(&j).is_none());
     }
 
     #[test]
     fn interfaces() {
-        assert_eq!(interface("nvme0n1", "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1", None), "NVMe");
-        assert_eq!(interface("sda", "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda", None), "SATA");
+        assert_eq!(
+            interface(
+                "nvme0n1",
+                "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/nvme0n1",
+                None
+            ),
+            "NVMe"
+        );
+        assert_eq!(
+            interface(
+                "sda",
+                "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda",
+                None
+            ),
+            "SATA"
+        );
         assert_eq!(interface("sdb", "/sys/devices/pci0000:00/0000:00:14.0/usb2/2-3/2-3:1.0/host6/target6:0:0/6:0:0:0/block/sdb", None), "USB");
-        assert_eq!(interface("mmcblk0", "/sys/devices/platform/mmc/mmcblk0", None), "SD/eMMC");
+        assert_eq!(
+            interface("mmcblk0", "/sys/devices/platform/mmc/mmcblk0", None),
+            "SD/eMMC"
+        );
     }
 }

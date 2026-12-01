@@ -3,16 +3,15 @@
 #[path = "workers.rs"]
 mod workers;
 
-
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
+use super::model::*;
 use super::{CPU_LIMIT_C, GPU_LIMIT_C};
 use crate::bench::{self, sys};
 use crate::model::{SensorFrame, SensorKind};
 use crate::root::Root;
-use super::model::*;
 
 pub struct Options {
     pub parts: Vec<StressPart>,
@@ -45,7 +44,10 @@ impl Shared {
 }
 
 fn idx(p: StressPart) -> usize {
-    StressPart::ALL.iter().position(|&x| x == p).expect("listed")
+    StressPart::ALL
+        .iter()
+        .position(|&x| x == p)
+        .expect("listed")
 }
 
 /// Run the stability test; `on_update` is called about once a second.
@@ -74,7 +76,11 @@ pub fn run(o: &Options, mut on_update: impl FnMut(&StressRun)) -> StressRun {
         app_version: env!("CARGO_PKG_VERSION").into(),
         machine: crate::bench::model::BenchMachine {
             key: bench::pc_key(&sysinfo, &cpu_info, &memory),
-            label: [sysinfo.manufacturer.as_deref(), sysinfo.product.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "),
+            label: [sysinfo.manufacturer.as_deref(), sysinfo.product.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" "),
             cpu: cpu_info.brand.clone(),
             memory: None,
             gpu: None,
@@ -86,9 +92,21 @@ pub fn run(o: &Options, mut on_update: impl FnMut(&StressRun)) -> StressRun {
     let mut handles = Vec::new();
     for part in StressPart::ALL {
         let wanted = o.parts.contains(&part);
-        let mut status = PartStatus { part, active: false, rounds: 0, detail: String::new(), note: None };
+        let mut status = PartStatus {
+            part,
+            active: false,
+            rounds: 0,
+            detail: String::new(),
+            note: None,
+        };
         if wanted {
-            match workers::start(part, &shared, &cpus, &o.parts, memory.available_bytes.unwrap_or(1 << 30)) {
+            match workers::start(
+                part,
+                &shared,
+                &cpus,
+                &o.parts,
+                memory.available_bytes.unwrap_or(1 << 30),
+            ) {
                 Ok((hs, note)) => {
                     handles.extend(hs);
                     status.active = true;
@@ -122,30 +140,52 @@ pub fn run(o: &Options, mut on_update: impl FnMut(&StressRun)) -> StressRun {
         gpu_temp_seen |= s.gpu_temp_c.is_some();
         run.max_cpu_temp_c = max_opt(run.max_cpu_temp_c, s.cpu_temp_c);
         run.max_gpu_temp_c = max_opt(run.max_gpu_temp_c, s.gpu_temp_c);
-        let (cpu_hot, gpu_hot) = (s.cpu_temp_c.is_some_and(|c| c >= CPU_LIMIT_C), s.gpu_temp_c.is_some_and(|g| g >= GPU_LIMIT_C));
+        let (cpu_hot, gpu_hot) = (
+            s.cpu_temp_c.is_some_and(|c| c >= CPU_LIMIT_C),
+            s.gpu_temp_c.is_some_and(|g| g >= GPU_LIMIT_C),
+        );
         run.samples.push(s);
         run.elapsed_s = t;
 
         for (part, msg) in rx.try_iter() {
-            run.errors.push(StressError { at_s: t, part, message: msg });
+            run.errors.push(StressError {
+                at_s: t,
+                part,
+                message: msg,
+            });
         }
         if tick.is_multiple_of(2) {
             for msg in new_kernel_errors(&kernel_base) {
-                run.errors.push(StressError { at_s: t, part: StressPart::Cpu, message: msg });
+                run.errors.push(StressError {
+                    at_s: t,
+                    part: StressPart::Cpu,
+                    message: msg,
+                });
             }
         }
         run.throttled |= sys::throttle_events(&root) > throttle_base;
         for (i, p) in run.parts.iter_mut().enumerate() {
             p.rounds = shared.rounds[i].load(Ordering::Relaxed);
-            p.detail = workers::detail(p.part, p.rounds, shared.bytes[i].load(Ordering::Relaxed), p.active);
+            p.detail = workers::detail(
+                p.part,
+                p.rounds,
+                shared.bytes[i].load(Ordering::Relaxed),
+                p.active,
+            );
         }
 
         // Decide whether to stop, most serious reason first.
         let outcome = if !run.errors.is_empty() {
             Some(StressOutcome::Failed)
         } else if cpu_hot || gpu_hot {
-            let which = if cpu_hot { "processor" } else { "graphics card" };
-            run.warnings.push(format!("Stopped because the {which} reached its temperature limit."));
+            let which = if cpu_hot {
+                "processor"
+            } else {
+                "graphics card"
+            };
+            run.warnings.push(format!(
+                "Stopped because the {which} reached its temperature limit."
+            ));
             Some(StressOutcome::Overheated)
         } else if o.duration.is_some_and(|d| started.elapsed() >= d) {
             Some(StressOutcome::Passed)
@@ -170,15 +210,26 @@ pub fn run(o: &Options, mut on_update: impl FnMut(&StressRun)) -> StressRun {
     }
     // Errors found while the workers were stopping still count.
     for (part, msg) in rx.try_iter() {
-        run.errors.push(StressError { at_s: started.elapsed().as_secs_f64(), part, message: msg });
+        run.errors.push(StressError {
+            at_s: started.elapsed().as_secs_f64(),
+            part,
+            message: msg,
+        });
         run.outcome = StressOutcome::Failed;
     }
     drop(perf);
-    if o.parts.contains(&StressPart::Gpu) && !gpu_temp_seen && run.parts.iter().any(|p| p.part == StressPart::Gpu && p.active) {
+    if o.parts.contains(&StressPart::Gpu)
+        && !gpu_temp_seen
+        && run
+            .parts
+            .iter()
+            .any(|p| p.part == StressPart::Gpu && p.active)
+    {
         run.warnings.push("No graphics card temperature was available, so the graphics part ran without a heat limit.".into());
     }
     if run.throttled {
-        run.warnings.push("The processor slowed itself down from heat during the test.".into());
+        run.warnings
+            .push("The processor slowed itself down from heat during the test.".into());
     }
     run.elapsed_s = started.elapsed().as_secs_f64();
     run
@@ -208,7 +259,10 @@ pub fn sample_from(f: &SensorFrame, t_s: f64) -> StressSample {
         gpu_temp_c: temps(&|s| {
             s.device.starts_with("GPU") && {
                 let l = s.label.to_ascii_lowercase();
-                !l.contains("hotspot") && !l.contains("junction") && !l.contains("memory") && !l.contains("mem")
+                !l.contains("hotspot")
+                    && !l.contains("junction")
+                    && !l.contains("memory")
+                    && !l.contains("mem")
             }
         }),
         cpu_mhz: f.cpu_mhz,
@@ -219,17 +273,33 @@ pub fn sample_from(f: &SensorFrame, t_s: f64) -> StressSample {
 
 /// Kinds of kernel log events that mean a hardware fault.
 const FAULT_KINDS: [(&str, &str); 7] = [
-    ("machine_check", "The processor reported a hardware error (machine check)"),
-    ("memory_uncorrected", "The memory controller reported an uncorrectable memory error"),
-    ("memory_corrected", "The memory controller corrected a memory error (ECC)"),
-    ("pcie_uncorrected", "A PCIe device reported an uncorrectable error"),
+    (
+        "machine_check",
+        "The processor reported a hardware error (machine check)",
+    ),
+    (
+        "memory_uncorrected",
+        "The memory controller reported an uncorrectable memory error",
+    ),
+    (
+        "memory_corrected",
+        "The memory controller corrected a memory error (ECC)",
+    ),
+    (
+        "pcie_uncorrected",
+        "A PCIe device reported an uncorrectable error",
+    ),
     ("nvme_error", "An NVMe drive reported an error"),
     ("disk_io", "A drive returned a read error"),
     ("lockup", "The kernel detected a stalled processor core"),
 ];
 
 fn kernel_errors() -> std::collections::BTreeMap<String, u32> {
-    crate::collect::kernel::collect(&Root::live()).unwrap_or_default().into_iter().map(|e| (e.kind, e.count)).collect()
+    crate::collect::kernel::collect(&Root::live())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| (e.kind, e.count))
+        .collect()
 }
 
 /// New fault events since `base`, as messages.
@@ -239,7 +309,8 @@ fn new_kernel_errors(base: &std::collections::BTreeMap<String, u32>) -> Vec<Stri
         .iter()
         .filter_map(|(kind, text)| {
             let e = now.iter().find(|e| e.kind == *kind)?;
-            (e.count > base.get(*kind).copied().unwrap_or(0)).then(|| format!("{text}: {}", e.example))
+            (e.count > base.get(*kind).copied().unwrap_or(0))
+                .then(|| format!("{text}: {}", e.example))
         })
         .collect()
 }
@@ -256,7 +327,13 @@ mod tests {
     }
 
     fn sensor(device: &str, label: &str, v: f64) -> Sensor {
-        Sensor { device: device.into(), label: label.into(), kind: SensorKind::Temperature, value: v, ..Default::default() }
+        Sensor {
+            device: device.into(),
+            label: label.into(),
+            kind: SensorKind::Temperature,
+            value: v,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -274,13 +351,21 @@ mod tests {
         };
         let s = sample_from(&f, 1.0);
         assert_eq!(s.cpu_temp_c, Some(71.0));
-        assert_eq!(s.gpu_temp_c, Some(66.0), "hotspot and memory have higher limits of their own");
+        assert_eq!(
+            s.gpu_temp_c,
+            Some(66.0),
+            "hotspot and memory have higher limits of their own"
+        );
     }
 
     #[test]
     fn short_run_passes_and_counts_rounds() {
         let _one = serial();
-        let o = Options { parts: vec![StressPart::Cpu, StressPart::Memory], duration: Some(Duration::from_secs(3)), stop: Default::default() };
+        let o = Options {
+            parts: vec![StressPart::Cpu, StressPart::Memory],
+            duration: Some(Duration::from_secs(3)),
+            stop: Default::default(),
+        };
         let mut updates = 0;
         let run = run(&o, |_| updates += 1);
         assert_eq!(run.outcome, StressOutcome::Passed, "{:?}", run.errors);
@@ -297,12 +382,20 @@ mod tests {
     fn injected_fault_fails_the_test() {
         let _one = serial();
         // FATHOM_STRESS_INJECT makes one processor worker report a wrong answer.
-        let o = Options { parts: vec![StressPart::Cpu], duration: Some(Duration::from_secs(20)), stop: Default::default() };
+        let o = Options {
+            parts: vec![StressPart::Cpu],
+            duration: Some(Duration::from_secs(20)),
+            stop: Default::default(),
+        };
         workers::INJECT.store(true, Ordering::Relaxed);
         let run = run(&o, |_| {});
         workers::INJECT.store(false, Ordering::Relaxed);
         assert_eq!(run.outcome, StressOutcome::Failed);
-        assert!(run.errors[0].message.contains("wrong result"), "{:?}", run.errors);
+        assert!(
+            run.errors[0].message.contains("wrong result"),
+            "{:?}",
+            run.errors
+        );
         assert!(run.elapsed_s < 10.0, "stops at the first error");
     }
 
@@ -310,7 +403,11 @@ mod tests {
     fn stop_flag_stops() {
         let _one = serial();
         let stop = Arc::new(AtomicBool::new(false));
-        let o = Options { parts: vec![StressPart::Cpu], duration: None, stop: stop.clone() };
+        let o = Options {
+            parts: vec![StressPart::Cpu],
+            duration: None,
+            stop: stop.clone(),
+        };
         let s2 = stop.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(1500));

@@ -7,15 +7,16 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: 1.1.** The image boots into the app and reads the processor, board and
+> **Status: 1.2.** The image boots into the app and reads the processor, board and
 > firmware, memory modules with XMP/EXPO profiles, graphics, displays, drives with
 > SMART health, network adapters, every PCI and USB device, and batteries. Sensors
 > update every second with graphs, the Insights page lists everything worth acting
 > on, the Benchmarks page measures memory, cache, processor, drives and the graphics
 > card, the Stability test puts them all under checked full load, and one click runs
 > a full checkup that saves a report as HTML, PDF and JSON. NVIDIA's own driver and
-> newer motherboard sensor drivers are included. **Fathom for Windows** opens the
-> stick's saved results inside Windows and moves them to the PC to free space.
+> newer motherboard sensor drivers are included, and motherboard voltages are named
+> and checked against spec. **Fathom for Windows** reads the PC it runs on live,
+> opens the stick's saved results inside Windows and moves them to the PC to free space.
 
 ## Using it
 
@@ -85,10 +86,28 @@ Where the hardware itself shows a problem, the page says so in plain words:
 - Battery capacity below 80% of new
 - Hot or throttling processor, fans that report 0 RPM, hardware errors in the
   kernel log (machine checks, PCIe errors, disk I/O errors)
+- Power supply rails: +12V, +5V or +3.3V more than 5% from their rated value
+  (the ATX limit; more than 10% is a risk), and a CMOS battery under 2.8 V
 
 The **Insights** page collects every finding, most serious first, and the
 **Sensors** page shows each reading live with its lowest and highest value
 since Fathom started.
+
+**Motherboard voltages** (on the Sensors page and in reports) show each rail
+(CPU core, +12V, +5V, +3.3V, standby, DRAM, CMOS battery…) with its expected
+value and whether it is within spec. The motherboard's sensor chip measures the
+12 V and 5 V rails through resistor dividers, and which input carries which rail
+is the board maker's choice, so Fathom needs to know the board:
+
+- **99 boards** (ASUS, ASRock and others with Nuvoton NCT6776–NCT6799 chips) are
+  named and scaled from LibreHardwareMonitor's board tables.
+- On **other boards with an NCT6779-or-newer chip**, the rails the chip measures
+  itself (+3.3V, +3.3V standby, AVCC, CMOS battery) are still named; the rest
+  are shown as read and marked *unscaled*.
+- **MSI boards** (NCT6687) are named and scaled by their driver. Gigabyte boards
+  (ITE chips) show unscaled inputs for now.
+- **In Fathom for Windows**, LibreHardwareMonitor reads the chip and Fathom applies
+  the same tables, so a board shows the same rails on the stick and in Windows.
 
 Easy mode explains each value; Pro mode shows every field, timing tables, IDs and
 the read notes (what could not be read on this machine, and why).
@@ -186,6 +205,19 @@ Plug the stick into a Windows PC and open **`Fathom.exe`** on its **FATHOM-DATA*
 drive. The stick puts it there the first time it starts a PC; it is also on the
 release page as a portable `.exe` and as an installer.
 
+- **This PC, live.** Fathom for Windows opens on the PC it runs on: every hardware
+  page (processor, board and firmware, memory modules, graphics, drives with
+  health and wear, displays, network, PCI and USB devices, battery) and the
+  Insights page, with sensors updating every second on the Sensors page and in
+  the status bar. A saved record opened from Saved results replaces it until you
+  choose **Back to this PC**.
+- **Motherboard sensors need PawnIO.** Windows only lets programs read the
+  motherboard's sensor chip (voltages, most fans, board temperatures) through a
+  kernel driver. The Sensors page offers **Install PawnIO**: Fathom downloads
+  PawnIO's installer from its official release page, accepts it only with a valid
+  digital signature, and installs it; the readings appear without reopening
+  Fathom. If Windows does not start the driver straight away, Fathom says so:
+  **this requires a restart**. PawnIO can be removed from Installed apps.
 - **Saved results** lists every report, benchmark run, stability test and hardware
   record (the stick saves one each time it starts a PC), whether it is still on the
   stick or already moved to this PC. Each one is marked **On stick** or **On this
@@ -206,8 +238,7 @@ release page as a portable `.exe` and as an installer.
   code-signed yet, so the first time SmartScreen says "Windows protected your PC":
   choose **More info**, then **Run anyway**.
 - Benchmarks and the stability test run only on the stick: inside Windows the
-  numbers would measure Windows' background work too. Reading this PC's own
-  hardware live inside Windows comes in 1.2.
+  numbers would measure Windows' background work too.
 
 ## Roadmap
 
@@ -219,7 +250,7 @@ release page as a portable `.exe` and as an installer.
 | 3 | Benchmarks: memory and cache, CPU integer/float/crypto, GPU (Vulkan), drives; saved history and PC ranking ✔ |
 | 4 | Stability test with temperature cut-offs and result verification ✔ |
 | 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 ✔ |
-| 6 | Fathom for Windows: saved results and verified move off the stick (1.1) ✔; this PC's hardware live inside Windows (1.2) |
+| 6 | Fathom for Windows: saved results and verified move off the stick (1.1) ✔; this PC's hardware live inside Windows, motherboard voltages (1.2) ✔ |
 
 ## How it is built
 
@@ -229,6 +260,7 @@ crates/fathom-core   Rust hardware engine (reads /proc, /sys, SMBIOS, SPD, EDID,
                      fathom-probe CLI, fathomd (privileged service) and fathom-bench
                      (benchmark and stability runner)
 app/                 Tauri 2 shell + Svelte 5 UI (the stick's app and Fathom for Windows)
+windows/fathom-sensors  Fathom for Windows' sensor helper (C#, LibreHardwareMonitor)
 image/               Debian 13 live image recipe, boot menus, first-boot services
 .github/workflows    CI: tests, .deb, signed drivers, image, QEMU boot test, release
 ```
@@ -256,6 +288,15 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   Windows does not show, and `fathom-data.service` copies it to FATHOM-DATA.
   `FATHOM_VIEWER=1 FATHOM_STICK=<folder> FATHOM_PC_FOLDER=<folder>` runs viewer
   mode on Linux against test folders.
+- **Reading Windows live:** `fathom-sensors.exe` (built in CI from
+  LibreHardwareMonitor at the commit the voltage tables came from) reports the raw
+  SMBIOS table, display EDIDs, drives and their reliability counters, network
+  adapters, PCI and USB devices, batteries and LibreHardwareMonitor's sensor tree
+  as JSON. `fathom-core`'s `winlive` module turns that into the same snapshot and
+  sensor frames the stick produces, through the stick's own SMBIOS, EDID and
+  voltage code. The helper is embedded in `Fathom.exe` (`FATHOM_SENSORS_EXE` at
+  build time), so the portable exe works on its own; it is written once to
+  Fathom's app-data folder and runs without a console window.
 - **Signed drivers:** the CI job `drivers` builds NVIDIA's open kernel modules
   (from NVIDIA's Debian 13 repository), `it87` and `nct6687` for the image's kernel
   in a throwaway container, and signs them with the Fathom key. The image receives
@@ -272,9 +313,11 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   test and saves a report by itself; the test checks both saved runs and that the
   report has its HTML, JSON and a real PDF, with no serial numbers or MAC addresses.
   It also checks that `Fathom.exe` reached FATHOM-DATA and a dated hardware record
-  was saved. The Windows job runs the library tests on Windows (including the
-  verified move), builds the portable `.exe` and the installer, and checks that
-  `Fathom.exe` starts. The core job also compares
+  was saved. The Windows job builds the sensor helper, has it read the runner and
+  checks the report converts into a full snapshot, installs PawnIO with the
+  one-click path and records whether it needed a restart, runs the library tests
+  on Windows (including the verified move), builds the portable `.exe` and the
+  installer, and checks that `Fathom.exe` starts. The core job also compares
   Fathom's memory speed with an independent STREAM-style reference on the same
   machine and fails the build if Fathom reads more than 15% lower.
 
@@ -292,7 +335,8 @@ cd app
 npm install
 npm run sample        # regenerate public/sample/snapshot.json
 npm run dev           # http://localhost:1420
-                      # add ?viewer for Fathom for Windows (?viewer=empty: no stick)
+                      # add ?viewer for Fathom for Windows (?viewer=empty: no stick,
+                      # ?viewer=live: reading this PC)
 
 # Desktop window (Windows: Fathom for Windows; Linux reads real hardware)
 npx tauri dev
@@ -331,3 +375,16 @@ open kernel modules are MIT/GPLv2; each runtime package's license is in
 `/usr/share/doc/<package>/copyright` on the image). `it87` and `nct6687` are GPLv2;
 the exact source commits are listed at the end of the `.packages` file and in
 `/usr/share/fathom/drivers.env` on the image.
+
+`crates/fathom-core/src/voltage_boards.rs` (the motherboard voltage layouts) is
+generated by `tools/port-lhm-voltages.py` from
+[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+and, like its source, is under the Mozilla Public License 2.0; the file names
+the source commit. The input scaling it relies on is checked against the Linux
+`nct6775` driver (`scale_in`, `scale_in_6798`).
+
+Fathom for Windows embeds `fathom-sensors.exe`, which includes
+LibreHardwareMonitorLib (MPL-2.0) built unmodified from the pinned commit named in
+`.github/workflows/build.yml`; its source is at that commit on GitHub. PawnIO is
+not shipped with Fathom: it is downloaded from its publisher when you choose to
+install it.

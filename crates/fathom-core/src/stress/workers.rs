@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::stress::model::StressPart;
 use super::{idx, Shared};
 use crate::bench::{cpu, disk, gpu, memory::Buf, sys};
+use crate::stress::model::StressPart;
 
 /// Test hook: makes one processor worker report a wrong answer once.
 pub(crate) static INJECT: AtomicBool = AtomicBool::new(false);
@@ -16,7 +16,13 @@ pub(crate) static INJECT: AtomicBool = AtomicBool::new(false);
 type Started = (Vec<JoinHandle<()>>, String);
 
 /// Start the workers for `part`. Err explains why the part cannot run here.
-pub(super) fn start(part: StressPart, sh: &Arc<Shared>, cpus: &[usize], parts: &[StressPart], available: u64) -> Result<Started, String> {
+pub(super) fn start(
+    part: StressPart,
+    sh: &Arc<Shared>,
+    cpus: &[usize],
+    parts: &[StressPart],
+    available: u64,
+) -> Result<Started, String> {
     match part {
         StressPart::Cpu => start_cpu(sh, cpus),
         StressPart::Memory => start_memory(sh, cpus, parts, available),
@@ -107,7 +113,10 @@ fn start_cpu(sh: &Arc<Shared>, cpus: &[usize]) -> Result<Started, String> {
                         got ^= 1;
                     }
                     if got != reference[k % 4] {
-                        sh.fail(StressPart::Cpu, format!("CPU {cpu_id} gave a wrong result in {what}"));
+                        sh.fail(
+                            StressPart::Cpu,
+                            format!("CPU {cpu_id} gave a wrong result in {what}"),
+                        );
                         return;
                     }
                     sh.rounds[idx(StressPart::Cpu)].fetch_add(1, Ordering::Relaxed);
@@ -127,12 +136,22 @@ fn start_cpu(sh: &Arc<Shared>, cpus: &[usize]) -> Result<Started, String> {
 /// address mix-ups show up too.
 #[inline(always)]
 fn pattern(i: usize, r: u64) -> u64 {
-    let x = (i as u64 ^ (r / 2).wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_mul(0xD1B5_4A32_D192_ED03);
+    let x = (i as u64 ^ (r / 2).wrapping_mul(0x9E37_79B9_7F4A_7C15))
+        .wrapping_mul(0xD1B5_4A32_D192_ED03);
     let x = x ^ (x >> 29);
-    if r.is_multiple_of(2) { x } else { !x }
+    if r.is_multiple_of(2) {
+        x
+    } else {
+        !x
+    }
 }
 
-fn start_memory(sh: &Arc<Shared>, cpus: &[usize], parts: &[StressPart], available: u64) -> Result<Started, String> {
+fn start_memory(
+    sh: &Arc<Shared>,
+    cpus: &[usize],
+    parts: &[StressPart],
+    available: u64,
+) -> Result<Started, String> {
     // 70% of free memory, leaving at least 512 MiB for the app and kernel.
     let total = ((available as f64 * 0.7) as u64).min(available.saturating_sub(512 << 20));
     if total < 64 << 20 {
@@ -140,10 +159,17 @@ fn start_memory(sh: &Arc<Shared>, cpus: &[usize], parts: &[StressPart], availabl
     }
     // Sharing the processor with its own workers: a quarter of the CPUs
     // stream memory; alone, all of them do.
-    let n = if parts.contains(&StressPart::Cpu) { (cpus.len() / 4).max(1) } else { cpus.len() };
+    let n = if parts.contains(&StressPart::Cpu) {
+        (cpus.len() / 4).max(1)
+    } else {
+        cpus.len()
+    };
     let per = (total / n as u64) as usize;
     // Reserve everything first, so a shortfall starts nothing.
-    let bufs: Vec<Buf> = (0..n).map(|_| Buf::try_new(per)).collect::<Option<_>>().ok_or("Could not reserve memory to test")?;
+    let bufs: Vec<Buf> = (0..n)
+        .map(|_| Buf::try_new(per))
+        .collect::<Option<_>>()
+        .ok_or("Could not reserve memory to test")?;
     let mut handles = Vec::new();
     for (t, mut buf) in bufs.into_iter().enumerate() {
         let cpu_id = cpus[(t * 4) % cpus.len()];
@@ -182,13 +208,22 @@ fn start_memory(sh: &Arc<Shared>, cpus: &[usize], parts: &[StressPart], availabl
         }));
     }
     let gib = (per * n) as f64 / (1u64 << 30) as f64;
-    Ok((handles, format!("{gib:.1} GB of memory, {n} thread{}", if n == 1 { "" } else { "s" })))
+    Ok((
+        handles,
+        format!(
+            "{gib:.1} GB of memory, {n} thread{}",
+            if n == 1 { "" } else { "s" }
+        ),
+    ))
 }
 
 // --- Graphics -----------------------------------------------------------------------
 
 fn start_gpu(sh: &Arc<Shared>) -> Result<Started, String> {
-    let g = gpu::list().into_iter().next().ok_or("No Vulkan driver for a graphics card")?;
+    let g = gpu::list()
+        .into_iter()
+        .next()
+        .ok_or("No Vulkan driver for a graphics card")?;
     let index = g.index;
     let name = g.name.clone();
     // Prepare on the worker thread (Vulkan objects stay on it).
@@ -213,8 +248,14 @@ fn start_gpu(sh: &Arc<Shared>) -> Result<Started, String> {
             sh.rounds[idx(StressPart::Gpu)].fetch_add(1, Ordering::Relaxed);
         }
     });
-    ready_rx.recv().unwrap_or(Err("the graphics worker stopped".into()))?;
-    let what = if g.software { format!("{name} (software renderer: no GPU driver, loads the processor)") } else { name };
+    ready_rx
+        .recv()
+        .unwrap_or(Err("the graphics worker stopped".into()))?;
+    let what = if g.software {
+        format!("{name} (software renderer: no GPU driver, loads the processor)")
+    } else {
+        name
+    };
     Ok((vec![h], what))
 }
 
@@ -230,12 +271,17 @@ fn start_drives(sh: &Arc<Shared>) -> Result<Started, String> {
     // Only drives in good health that open for direct reads. A drive that
     // cannot be opened is left out (not a fault); read errors later are.
     let open = |d: &crate::model::DriveInfo| {
-        std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(std::path::Path::new("/dev").join(&d.name)).is_ok()
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECT)
+            .open(std::path::Path::new("/dev").join(&d.name))
+            .is_ok()
     };
-    let drives: Vec<_> = crate::collect::storage::collect(&crate::root::Root::live(), true, &mut notes)
-        .into_iter()
-        .filter(|d| disk::unsafe_to_test(d).is_none() && d.size_bytes > 64 << 20 && open(d))
-        .collect();
+    let drives: Vec<_> =
+        crate::collect::storage::collect(&crate::root::Root::live(), true, &mut notes)
+            .into_iter()
+            .filter(|d| disk::unsafe_to_test(d).is_none() && d.size_bytes > 64 << 20 && open(d))
+            .collect();
     if drives.is_empty() {
         return Err("No drive that is safe to read".into());
     }
@@ -247,12 +293,21 @@ fn start_drives(sh: &Arc<Shared>) -> Result<Started, String> {
             std::thread::spawn(move || {
                 let dev = std::path::Path::new("/dev").join(&d.name);
                 if let Err(e) = read_loop(&dev, d.size_bytes, &sh) {
-                    sh.fail(StressPart::Drives, format!("Drive {}: read failed ({e})", d.model.as_deref().unwrap_or(&d.name)));
+                    sh.fail(
+                        StressPart::Drives,
+                        format!(
+                            "Drive {}: read failed ({e})",
+                            d.model.as_deref().unwrap_or(&d.name)
+                        ),
+                    );
                 }
             })
         })
         .collect();
-    Ok((handles, format!("{n} drive{}, read only", if n == 1 { "" } else { "s" })))
+    Ok((
+        handles,
+        format!("{n} drive{}, read only", if n == 1 { "" } else { "s" }),
+    ))
 }
 
 /// Sequential 1 MiB reads across the whole drive, wrapping around. Every
@@ -260,21 +315,30 @@ fn start_drives(sh: &Arc<Shared>) -> Result<Started, String> {
 fn read_loop(dev: &std::path::Path, size: u64, sh: &Shared) -> std::io::Result<()> {
     use std::os::unix::fs::{FileExt, OpenOptionsExt};
     const BLOCK: usize = 1 << 20;
-    let f = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(dev)?;
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECT)
+        .open(dev)?;
     let (mut a, mut b) = (Buf::new(BLOCK), Buf::new(BLOCK));
     let blocks = size / BLOCK as u64;
     let mut i = 0u64;
     while !sh.stopped() {
         let off = (i % blocks) * BLOCK as u64;
         // SAFETY: byte views of our own page-aligned buffers.
-        let ab = unsafe { std::slice::from_raw_parts_mut(a.slice_mut().as_mut_ptr() as *mut u8, BLOCK) };
+        let ab =
+            unsafe { std::slice::from_raw_parts_mut(a.slice_mut().as_mut_ptr() as *mut u8, BLOCK) };
         f.read_exact_at(ab, off)?;
         if i.is_multiple_of(64) {
             // SAFETY: as above.
-            let bb = unsafe { std::slice::from_raw_parts_mut(b.slice_mut().as_mut_ptr() as *mut u8, BLOCK) };
+            let bb = unsafe {
+                std::slice::from_raw_parts_mut(b.slice_mut().as_mut_ptr() as *mut u8, BLOCK)
+            };
             f.read_exact_at(bb, off)?;
             if a.slice() != b.slice() {
-                return Err(std::io::Error::other(format!("the same data read twice came back different at {}", off)));
+                return Err(std::io::Error::other(format!(
+                    "the same data read twice came back different at {}",
+                    off
+                )));
             }
         }
         sh.bytes[idx(StressPart::Drives)].fetch_add(BLOCK as u64, Ordering::Relaxed);
@@ -300,7 +364,11 @@ mod tests {
     #[test]
     fn patterns_test_every_bit_both_ways() {
         for i in [0usize, 1, 4095, 1 << 30] {
-            assert_eq!(pattern(i, 6), !pattern(i, 7), "each pair is a pattern and its inverse");
+            assert_eq!(
+                pattern(i, 6),
+                !pattern(i, 7),
+                "each pair is a pattern and its inverse"
+            );
             assert_ne!(pattern(i, 4), pattern(i + 1, 4), "address-dependent");
             assert_ne!(pattern(i, 4), pattern(i, 6), "new pattern every pair");
         }
