@@ -72,6 +72,13 @@ mmdebstrap \
 
 need "$ROOT/usr/bin/fathom"
 need "$ROOT/usr/bin/fathom-probe"
+need "$ROOT/usr/bin/fathom-drives"
+need "$ROOT/usr/bin/ntfs-3g"
+need "$ROOT/usr/sbin/cryptsetup"
+need "$ROOT/usr/bin/sudo"
+need "$ROOT/etc/sudoers.d/fathom"
+need "$ROOT/usr/lib/fathom/root-shell"
+ls "$ROOT"/usr/lib/x86_64-linux-gnu/libhivex.so.0* >/dev/null || { echo "libhivex missing" >&2; exit 1; }
 need "$ROOT/usr/bin/cage"
 if [[ -n $DRIVERS ]]; then
   need "$ROOT/usr/bin/nvidia-smi"

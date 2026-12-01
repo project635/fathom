@@ -18,3 +18,8 @@ serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+
+# The stick's terminal (pseudo-terminal) and its output stream.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+base64 = "0.22"

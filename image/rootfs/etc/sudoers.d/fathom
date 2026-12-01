@@ -1,0 +1,5 @@
+# Fathom stick: the kiosk user may run exactly these as root, without a password.
+#   fathom-drives  mounts, unmounts and unlocks the PC's own partitions (Drives panel)
+#   root-shell     the Terminal page's shell
+fathom ALL=(root) NOPASSWD: /usr/bin/fathom-drives, /usr/lib/fathom/root-shell
+Defaults!/usr/lib/fathom/root-shell env_keep += "TERM"

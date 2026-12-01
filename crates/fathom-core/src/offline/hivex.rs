@@ -66,11 +66,18 @@ fn lib() -> Result<&'static Lib, String> {
 /// A looked-up symbol as the function pointer type of its Lib field.
 /// SAFETY: the caller declares the correct C signature; function pointers
 /// and data pointers have the same size on Linux.
+#[cfg(unix)]
 unsafe fn cast<F: Copy>(p: *mut c_void) -> F {
     assert_eq!(std::mem::size_of::<F>(), std::mem::size_of::<*mut c_void>());
     std::mem::transmute_copy::<*mut c_void, F>(&p)
 }
 
+#[cfg(not(unix))]
+fn load() -> Result<Lib, String> {
+    Err("The offline registry tools run on the Fathom stick only.".into())
+}
+
+#[cfg(unix)]
 fn load() -> Result<Lib, String> {
     // SAFETY: dlopen/dlsym with NUL-terminated names; each symbol is cast to
     // the signature declared in hivex.h (hivex 1.3).

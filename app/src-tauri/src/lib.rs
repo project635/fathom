@@ -6,6 +6,7 @@
 
 use std::sync::Mutex;
 
+mod tools;
 mod viewer;
 mod winhelper;
 
@@ -294,6 +295,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(Sampler::new()))
+        .manage(tools::Tools::default())
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             get_sensors,
@@ -323,7 +325,28 @@ pub fn run() {
             viewer::choose_pc_folder,
             viewer::open_pc_folder,
             winhelper::pawnio_status,
-            winhelper::pawnio_install
+            winhelper::pawnio_install,
+            tools::drives_list,
+            tools::drive_mount,
+            tools::drive_unmount,
+            tools::drive_unlock,
+            tools::drive_lock,
+            tools::term_open,
+            tools::term_write,
+            tools::term_resize,
+            tools::term_close,
+            tools::hw_open,
+            tools::hw_close,
+            tools::hw_current,
+            tools::hw_scan,
+            tools::hw_clean,
+            tools::hw_tweaks,
+            tools::hw_tweak_apply,
+            tools::hw_editor_roots,
+            tools::hw_editor_key,
+            tools::hw_editor_change,
+            tools::hw_undo_list,
+            tools::hw_undo
         ])
         .setup(|app| {
             app.manage(viewer::ViewerState::load(app.handle()));

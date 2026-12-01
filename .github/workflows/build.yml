@@ -34,8 +34,11 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan software driver and WeasyPrint (GPU benchmark, PDF reports)
-        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint
+        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint libhivex0
       - name: Test fathom-core
+        # The offline registry tests must run here, not skip.
+        env:
+          FATHOM_REQUIRE_HIVEX: "1"
         run: cargo test -p fathom-core
       - name: Clippy
         run: cargo clippy -p fathom-core --all-targets -- -D warnings
@@ -85,7 +88,7 @@ jobs:
         with:
           node-version: 22
       - name: Build probe and service (bundled into the .deb)
-        run: cargo build --release -p fathom-core --bin fathom-probe --bin fathomd --bin fathom-bench
+        run: cargo build --release -p fathom-core --bin fathom-probe --bin fathomd --bin fathom-bench --bin fathom-drives
       - name: Build app
         working-directory: app
         run: |

@@ -43,7 +43,8 @@
         "files": {
           "/usr/bin/fathom-probe": "../../target/release/fathom-probe",
           "/usr/bin/fathomd": "../../target/release/fathomd",
-          "/usr/bin/fathom-bench": "../../target/release/fathom-bench"
+          "/usr/bin/fathom-bench": "../../target/release/fathom-bench",
+          "/usr/bin/fathom-drives": "../../target/release/fathom-drives"
         }
       }
     }
