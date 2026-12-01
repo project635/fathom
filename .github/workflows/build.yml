@@ -327,7 +327,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm || echo "no KVM; falling back to software emulation"
+      # A disk with two made-up Windows installations (one hibernated) for the
+      # offline tools self-check (Drives, Hivewright, Terminal).
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test disk with made-up Windows
+        run: |
+          sudo apt-get install -y -qq ntfs-3g libhivex0 >/dev/null
+          cargo build -q -p fathom-core --example fake-windows
+          sudo image/make-test-windows.sh /tmp/sata-windows.img target/debug/examples/fake-windows
       - name: Boot (UEFI Secure Boot + legacy BIOS)
+        env:
+          FATHOM_TEST_WINDOWS: /tmp/sata-windows.img
         run: python3 image/test-boot.py out/*.img boot-test
       - uses: actions/upload-artifact@v4
         if: always()
@@ -402,7 +412,7 @@ jobs:
 
             Boot the PC from the stick (UEFI with Secure Boot, or legacy BIOS). `.sha256` has checksums; `.packages` lists every Debian package inside.
 
-            **Fathom for Windows** shows the stick's saved results and moves them to your PC to free space. After the stick has started a PC once, open `Fathom.exe` on its FATHOM-DATA drive, or use `Fathom-…-portable.exe` or the `…-setup.exe` installer below. It asks for administrator rights, and Windows SmartScreen may warn that it is unsigned: choose **More info → Run anyway**.
+            **Fathom for Windows** reads the PC it runs on live, shows the stick's saved results and moves them to your PC to free space, and opens Hivewright (on the stick next to it). After the stick has started a PC once, open `Fathom.exe` on its FATHOM-DATA drive, or use `Fathom-…-portable.exe` or the `…-setup.exe` installer below. It asks for administrator rights, and Windows SmartScreen may warn that it is unsigned: choose **More info → Run anyway**.
           files: |
             out/*.img.xz
             out/*.sha256

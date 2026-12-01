@@ -2,7 +2,7 @@
 //!
 //! The kiosk user may run exactly this program as root through sudo
 //! (/etc/sudoers.d/fathom). It acts only on partitions of the PC's own disks
-//! (never the Fathom stick), mounts them under /run/fathom/mnt, and prints
+//! (never the Fathom stick), mounts them under /run/fathom-drives/mnt, and prints
 //! JSON: the result, or {"error": "..."} with exit code 1.
 //!
 //!   fathom-drives list
@@ -109,7 +109,7 @@ mod live {
                     continue;
                 }
                 // Look inside without keeping it mounted: read-only, then unmount.
-                let probe = PathBuf::from("/run/fathom/probe").join(&p.name);
+                let probe = PathBuf::from("/run/fathom-drives/probe").join(&p.name);
                 let _ = std::fs::create_dir_all(&probe);
                 let dev = p.unlocked_as.clone().unwrap_or_else(|| p.path.clone());
                 if run(Command::new("mount").args(["-t", "ntfs-3g", "-o", "ro", &dev]).arg(&probe)).is_ok() {

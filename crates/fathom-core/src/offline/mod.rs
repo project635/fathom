@@ -8,10 +8,13 @@
 
 pub mod drives;
 pub mod editor;
+#[doc(hidden)]
+pub mod fake;
 pub mod hivex;
 pub mod windows;
 pub mod journal;
 pub mod scan;
+pub mod selftest;
 pub mod tweaks;
 
 /// Undo session ids are folder names Fathom made: digits and dashes only.

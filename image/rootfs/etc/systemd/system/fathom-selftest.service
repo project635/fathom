@@ -1,0 +1,17 @@
+# Boot test only: checks the stick's offline tools (Drives, Hivewright, the
+# Terminal's root shell) as the kiosk user, when the kernel command line has
+# fathom.autotools. The boot test gives the VM a disk with made-up Windows
+# installations; results go to FATHOM-DATA/Fathom/selftest-tools.json.
+[Unit]
+Description=Fathom offline tools self-check (boot test)
+ConditionKernelCommandLine=fathom.autotools
+After=fathom-data.service fathomd.service systemd-udevd.service
+Wants=fathom-data.service
+
+[Service]
+Type=oneshot
+User=fathom
+ExecStart=/usr/bin/fathom-probe --offline-selftest
+
+[Install]
+WantedBy=multi-user.target

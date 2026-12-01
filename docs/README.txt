@@ -8,7 +8,7 @@ installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the
 interface: tell you what is wrong, not just list values.
 
-  Status: 1.2. The image boots into the app and reads the processor,
+  Status: 1.3. The image boots into the app and reads the processor,
   board and firmware, memory modules with XMP/EXPO profiles, graphics,
   displays, drives with SMART health, network adapters, every PCI and
   USB device, and batteries. Sensors update every second with graphs,
@@ -19,7 +19,9 @@ interface: tell you what is wrong, not just list values.
   NVIDIA’s own driver and newer motherboard sensor drivers are included,
   and motherboard voltages are named and checked against spec. Fathom
   for Windows reads the PC it runs on live, opens the stick’s saved
-  results inside Windows and moves them to the PC to free space.
+  results inside Windows and moves them to the PC to free space. On the
+  stick, Drives, a Terminal and Hivewright work on the PC’s own drives
+  and on an installed Windows’ registry while Windows is not running.
 
 Using it
 
@@ -277,6 +279,49 @@ stability runs on this PC, if any).
 -   The Reports page lists saved reports, newest first, and opens them
     inside Fathom.
 
+Drives, Terminal and Hivewright (on the stick)
+
+The Tools group works on the PC’s own drives, for example to repair a
+Windows that no longer starts.
+
+-   Drives lists every disk and partition: size, file system, its role
+    (EFI System, Windows recovery…), whether it holds Windows, and
+    Windows’ state.
+    -   Partitions open read-only unless you choose Allow changes (and
+        confirm).
+    -   A Windows that is hibernated or was shut down with Fast Startup
+        stays read-only: Windows would overwrite changes, or be damaged,
+        when it resumes. The page says how to fix it: start Windows and
+        shut it down fully (hold Shift while choosing Shut down), or
+        turn off Fast Startup.
+    -   BitLocker drives unlock with their 48-digit recovery key (from
+        aka.ms/myrecoverykey, or aka.ms/aadrecoverykey for work or
+        school accounts) or password. The key opens the drive and is not
+        stored.
+    -   Open in terminal and Open in Hivewright start from a partition.
+-   Terminal is a root shell with full rights over the PC’s drives.
+    Shells keep running when you switch pages; open as many as you need.
+-   Hivewright is the registry tool from Hivewright, working on an
+    installed Windows that is not running:
+    -   Scan and clean: the same nine checks and honesty rule as
+        Hivewright on Windows (an entry is flagged only when it provably
+        points at nothing), for the whole PC and every user at once;
+        each finding names its user. Safe items start selected; startup
+        programs ask before they are removed. COM classes are scanned in
+        Pro mode.
+    -   Tweaks: Hivewright’s whole catalog (Easy mode shows the common
+        ones). Each is marked whole PC or per user; per-user tweaks
+        apply to the user you pick, or to every user. High-risk tweaks
+        ask first. Changes take effect when Windows next starts.
+    -   Registry editor: browse the machine’s registry and each user’s;
+        add, change, rename and delete values; add and delete keys.
+    -   Undo Center: every clean, tweak and edit, newest first; undo one
+        change or a whole session.
+    -   Backups: before each change, the registry files it touches are
+        copied to FATHOM-DATA (hivewright/undo/<session>) and the change
+        is journaled there, so it can be undone later, even from another
+        boot. Changes need FATHOM-DATA.
+
 Fathom for Windows
 
 Plug the stick into a Windows PC and open Fathom.exe on its FATHOM-DATA
@@ -320,6 +365,9 @@ on the release page as a portable .exe and as an installer.
 -   Fathom for Windows asks for administrator rights when it opens. It
     is not code-signed yet, so the first time SmartScreen says “Windows
     protected your PC”: choose More info, then Run anyway.
+-   Hivewright opens Hivewright.exe, which the stick carries next to
+    Fathom.exe, to clean, tweak and edit the registry of the Windows it
+    runs on.
 -   Benchmarks and the stability test run only on the stick: inside
     Windows the numbers would measure Windows’ background work too.
 
@@ -357,6 +405,11 @@ Roadmap
                                       (1.1) ✔; this PC’s hardware live
                                       inside Windows, motherboard
                                       voltages (1.2) ✔
+
+  7                                   Drives, Terminal and offline
+                                      Hivewright on the stick;
+                                      Hivewright.exe on the stick for
+                                      Windows (1.3) ✔
   -----------------------------------------------------------------------
 
 How it is built
@@ -367,6 +420,8 @@ How it is built
                          (benchmark and stability runner)
     app/                 Tauri 2 shell + Svelte 5 UI (the stick's app and Fathom for Windows)
     windows/fathom-sensors  Fathom for Windows' sensor helper (C#, LibreHardwareMonitor)
+    crates/fathom-core/src/offline  Drives, offline registry (libhivex), Hivewright's scan,
+                         clean, tweaks, editor and undo journal; fathom-drives root helper
     image/               Debian 13 live image recipe, boot menus, first-boot services
     .github/workflows    CI: tests, .deb, signed drivers, image, QEMU boot test, release
 
@@ -408,6 +463,24 @@ How it is built
     (FATHOM_SENSORS_EXE at build time), so the portable exe works on its
     own; it is written once to Fathom’s app-data folder and runs without
     a console window.
+-   Offline Windows tools: mounting and BitLocker need root, so the app
+    calls fathom-drives through sudo; /etc/sudoers.d/fathom lets the
+    kiosk user run exactly that program and the Terminal’s
+    /usr/lib/fathom/root-shell as root. fathom-drives acts only on the
+    PC’s own partitions (never the stick), mounts them under
+    /run/fathom-drives/mnt with ntfs-3g (owned by the kiosk user),
+    refuses changes when hiberfil.sys says Windows will resume, and
+    double-checks that a read-write mount really is read-write (ntfs-3g
+    quietly falls back to read-only on an unclean Windows). BitLocker
+    opens with cryptsetup (BITLK). Registry files are read and written
+    with libhivex, loaded at run time. Hivewright’s rules and tweak
+    catalog are ported from its C# source; the catalog file is the same
+    one (CI checks it against the pinned Hivewright commit), and
+    registry paths keep Windows’ names (HKLM\SOFTWARE\…, HKCU\…) and map
+    to the hive files, including each user’s NTUSER.DAT and UsrClass.dat
+    and the 32-bit views. Hivewright.exe is built in CI from its
+    repository at a pinned commit and travels on the stick next to
+    Fathom.exe.
 -   Signed drivers: the CI job drivers builds NVIDIA’s open kernel
     modules (from NVIDIA’s Debian 13 repository), it87 and nct6687 for
     the image’s kernel in a throwaway container, and signs them with the
@@ -425,13 +498,20 @@ How it is built
     image runs every benchmark, a one-minute stability test and saves a
     report by itself; the test checks both saved runs and that the
     report has its HTML, JSON and a real PDF, with no serial numbers or
-    MAC addresses. It also checks that Fathom.exe reached FATHOM-DATA
-    and a dated hardware record was saved. The Windows job builds the
-    sensor helper, has it read the runner and checks the report converts
-    into a full snapshot, installs PawnIO with the one-click path and
-    records whether it needed a restart, runs the library tests on
-    Windows (including the verified move), builds the portable .exe and
-    the installer, and checks that Fathom.exe starts. The core job also
+    MAC addresses. It also checks that Fathom.exe and Hivewright.exe
+    reached FATHOM-DATA and a dated hardware record was saved. The
+    emulated SATA disk holds two made-up Windows installations on NTFS
+    (one hibernated; image/make-test-windows.sh), and in the third boot
+    fathom.autotools runs the offline tools self-check as the kiosk
+    user: drives through the sudo helper, read-only for the hibernated
+    one and changes refused, a scan that finds the planted leftovers for
+    every user, clean, backups, undo, and the Terminal’s root shell. The
+    Windows job builds Hivewright.exe (and checks it starts), the sensor
+    helper, has it read the runner and checks the report converts into a
+    full snapshot, installs PawnIO with the one-click path and records
+    whether it needed a restart, runs the library tests on Windows
+    (including the verified move), builds the portable .exe and the
+    installer, and checks that Fathom.exe starts. The core job also
     compares Fathom’s memory speed with an independent STREAM-style
     reference on the same machine and fails the build if Fathom reads
     more than 15% lower.
@@ -503,3 +583,8 @@ LibreHardwareMonitorLib (MPL-2.0) built unmodified from the pinned
 commit named in .github/workflows/build.yml; its source is at that
 commit on GitHub. PawnIO is not shipped with Fathom: it is downloaded
 from its publisher when you choose to install it.
+
+Offline registry access uses libhivex (LGPL-2.1, from libguestfs),
+loaded at run time from Debian’s libhivex0 package. Its “minimal” test
+hive is included in crates/fathom-core/tests/fixtures/ for tests. The
+Terminal uses xterm.js (MIT).

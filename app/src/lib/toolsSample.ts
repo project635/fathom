@@ -86,7 +86,7 @@ export async function mount(name: string, write: boolean): Promise<string> {
   await wait();
   const p = find(name);
   if (p.win_state === "Hibernated" && write) throw new Error("Windows on this drive is hibernated or was shut down with Fast Startup, so changes are blocked.");
-  p.mount = `/run/fathom/mnt/${name}`;
+  p.mount = `/run/fathom-drives/mnt/${name}`;
   p.writable = write;
   return p.mount;
 }

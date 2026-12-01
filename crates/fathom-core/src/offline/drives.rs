@@ -13,8 +13,9 @@ use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 
-/// Mount points: /run/fathom/mnt/<kernel name>.
-pub const MNT_DIR: &str = "/run/fathom/mnt";
+/// Mount points: /run/fathom-drives/mnt/<kernel name> (not under fathomd's
+/// runtime folder, which systemd removes when fathomd restarts).
+pub const MNT_DIR: &str = "/run/fathom-drives/mnt";
 /// BitLocker volumes open as /dev/mapper/fathom-<kernel name>.
 pub const MAPPER_PREFIX: &str = "fathom-";
 
@@ -275,7 +276,7 @@ mod tests {
       {"name":"nvme0n1p2","kname":"nvme0n1p2","path":"/dev/nvme0n1p2","size":16777216,"type":"part","fstype":null,"label":null,"uuid":null,"parttype":"e3c9e316-0b5c-4db8-817d-f92df00215ae","partlabel":"Microsoft reserved partition","model":null,"tran":"nvme","rm":false,"ro":false,"mountpoint":null,"pkname":"nvme0n1"},
       {"name":"nvme0n1p3","kname":"nvme0n1p3","path":"/dev/nvme0n1p3","size":998000000000,"type":"part","fstype":"BitLocker","label":null,"uuid":null,"parttype":"ebd0a0a2-b9e5-4433-87c0-68b6b72699c7","partlabel":"Basic data partition","model":null,"tran":"nvme","rm":false,"ro":false,"mountpoint":null,"pkname":"nvme0n1"},
       {"name":"sda","kname":"sda","path":"/dev/sda","size":2000398934016,"type":"disk","fstype":null,"label":null,"uuid":null,"parttype":null,"partlabel":null,"model":"ST2000DM008","tran":"sata","rm":"0","ro":"0","mountpoint":null,"pkname":null},
-      {"name":"sda1","kname":"sda1","path":"/dev/sda1","size":2000397795328,"type":"part","fstype":"ntfs","label":"Games","uuid":"0123456789ABCDEF","parttype":"ebd0a0a2-b9e5-4433-87c0-68b6b72699c7","partlabel":null,"model":null,"tran":"sata","rm":"0","ro":"0","mountpoint":"/run/fathom/mnt/sda1","pkname":"sda"},
+      {"name":"sda1","kname":"sda1","path":"/dev/sda1","size":2000397795328,"type":"part","fstype":"ntfs","label":"Games","uuid":"0123456789ABCDEF","parttype":"ebd0a0a2-b9e5-4433-87c0-68b6b72699c7","partlabel":null,"model":null,"tran":"sata","rm":"0","ro":"0","mountpoint":"/run/fathom-drives/mnt/sda1","pkname":"sda"},
       {"name":"sdb","kname":"sdb","path":"/dev/sdb","size":64023257088,"type":"disk","fstype":null,"label":null,"uuid":null,"parttype":null,"partlabel":null,"model":"Ultra","tran":"usb","rm":true,"ro":false,"mountpoint":null,"pkname":null},
       {"name":"sdb1","kname":"sdb1","path":"/dev/sdb1","size":4000000000,"type":"part","fstype":"iso9660","label":"FATHOM","uuid":null,"parttype":null,"partlabel":null,"model":null,"tran":"usb","rm":true,"ro":false,"mountpoint":"/run/live/medium","pkname":"sdb"},
       {"name":"sdb3","kname":"sdb3","path":"/dev/sdb3","size":60000000000,"type":"part","fstype":"exfat","label":"FATHOM-DATA","uuid":null,"parttype":null,"partlabel":null,"model":null,"tran":"usb","rm":true,"ro":false,"mountpoint":"/var/lib/fathom/data","pkname":"sdb"},
@@ -293,7 +294,7 @@ mod tests {
         assert_eq!(nv.partitions.len(), 3);
         assert_eq!(nv.partitions[0].role.as_deref(), Some("EFI System"));
         assert_eq!(nv.partitions[2].win_state, Some(WinState::Locked));
-        assert_eq!(d[1].partitions[0].mount.as_deref(), Some("/run/fathom/mnt/sda1"));
+        assert_eq!(d[1].partitions[0].mount.as_deref(), Some("/run/fathom-drives/mnt/sda1"));
         assert!(!d[1].removable, "\"0\" strings from older lsblk");
     }
 
@@ -301,13 +302,13 @@ mod tests {
     fn unlocked_bitlocker_folds_into_its_partition() {
         let json = LSBLK.replace(
             r#"{"name":"sda","#,
-            r#"{"name":"fathom-nvme0n1p3","kname":"dm-0","path":"/dev/mapper/fathom-nvme0n1p3","size":998000000000,"type":"crypt","fstype":"ntfs","label":null,"uuid":"X","parttype":null,"partlabel":null,"model":null,"tran":null,"rm":false,"ro":false,"mountpoint":"/run/fathom/mnt/nvme0n1p3","pkname":"nvme0n1p3"},
+            r#"{"name":"fathom-nvme0n1p3","kname":"dm-0","path":"/dev/mapper/fathom-nvme0n1p3","size":998000000000,"type":"crypt","fstype":"ntfs","label":null,"uuid":"X","parttype":null,"partlabel":null,"model":null,"tran":null,"rm":false,"ro":false,"mountpoint":"/run/fathom-drives/mnt/nvme0n1p3","pkname":"nvme0n1p3"},
             {"name":"sda","#,
         );
         let d = parse_lsblk(&json, None);
         let p = &d[0].partitions[2];
         assert_eq!(p.unlocked_as.as_deref(), Some("/dev/mapper/fathom-nvme0n1p3"));
-        assert_eq!(p.mount.as_deref(), Some("/run/fathom/mnt/nvme0n1p3"));
+        assert_eq!(p.mount.as_deref(), Some("/run/fathom-drives/mnt/nvme0n1p3"));
         assert_eq!(p.fstype.as_deref(), Some("BitLocker (ntfs)"));
         assert_eq!(p.win_state, None);
     }

@@ -53,6 +53,14 @@ fn main() {
                 );
                 return;
             }
+            // Boot test: check the stick's offline tools on the test VM's
+            // made-up Windows; results go to FATHOM-DATA (see offline::selftest).
+            "--offline-selftest" => {
+                let data = args.next().unwrap_or_else(|| "/var/lib/fathom/data".into());
+                let r = fathom_core::offline::selftest::run(std::path::Path::new(&data));
+                println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
+                std::process::exit(if r["ok"] == true { 0 } else { 1 });
+            }
             "-h" | "--help" => {
                 println!("usage: fathom-probe [--sample] [--sample-bench] [--text] [--pretty] [--root <dir>]");
                 return;

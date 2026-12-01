@@ -449,31 +449,13 @@ impl<'w> Registry<'w> {
 
 #[cfg(test)]
 pub(crate) mod testwin {
-    //! A small fake Windows installation on a temp folder, built from hivex's
-    //! minimal hive, for the scan, clean, tweak and undo tests.
+    //! The made-up Windows of `offline::fake`, in a temp folder, for the
+    //! scan, clean, tweak and undo tests.
     use super::*;
+    pub use crate::offline::fake::{set, SID, SID2};
 
     pub struct Fake {
         pub dir: tempfile::TempDir,
-    }
-
-    pub const SID: &str = "S-1-5-21-111-222-333-1001";
-    pub const SID2: &str = "S-1-5-21-111-222-333-1002";
-
-    fn blank(path: &Path) {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/hivex-minimal.hive"), path).unwrap();
-    }
-
-    fn with(path: &Path, f: impl FnOnce(&mut Hive)) {
-        let mut h = Hive::open(path, true).unwrap();
-        f(&mut h);
-        h.commit().unwrap();
-    }
-
-    pub fn set(h: &mut Hive, key: &str, v: RawValue) {
-        let n = h.create_path(key).unwrap();
-        h.set_value(n, &v).unwrap();
     }
 
     impl Fake {
@@ -490,42 +472,14 @@ pub(crate) mod testwin {
             self.root().join(format!("Users/{name}/AppData/Local/Microsoft/Windows/UsrClass.dat"))
         }
         pub fn edit(&self, file: &Path, f: impl FnOnce(&mut Hive)) {
-            with(file, f)
+            crate::offline::fake::edit(file, f).unwrap()
         }
     }
 
     /// Windows 11 Pro on C:, users Sam and Alex, a few programs.
     pub fn fake() -> Fake {
         let dir = tempfile::tempdir().unwrap();
-        let r = dir.path();
-        for f in ["Windows/System32/config/SOFTWARE", "Windows/System32/config/SYSTEM", "Windows/System32/config/DEFAULT"] {
-            blank(&r.join(f));
-        }
-        for u in ["Sam", "Alex"] {
-            blank(&r.join(format!("Users/{u}/NTUSER.DAT")));
-            blank(&r.join(format!("Users/{u}/AppData/Local/Microsoft/Windows/UsrClass.dat")));
-        }
-        std::fs::create_dir_all(r.join("Program Files/Present")).unwrap();
-        std::fs::write(r.join("Program Files/Present/app.exe"), b"MZ").unwrap();
-        std::fs::create_dir_all(r.join("Windows/Fonts")).unwrap();
-        std::fs::write(r.join("Windows/Fonts/arial.ttf"), b"x").unwrap();
-
-        with(&r.join("Windows/System32/config/SOFTWARE"), |h| {
-            let cv = r"Microsoft\Windows NT\CurrentVersion";
-            set(h, cv, RawValue::string("ProductName", reg::SZ, "Windows 10 Pro"));
-            set(h, cv, RawValue::string("CurrentBuild", reg::SZ, "26100"));
-            set(h, cv, RawValue::string("DisplayVersion", reg::SZ, "24H2"));
-            set(h, cv, RawValue::string("EditionID", reg::SZ, "Professional"));
-            set(h, cv, RawValue::string("SystemRoot", reg::SZ, r"C:\WINDOWS"));
-            for (sid, name) in [(SID, "Sam"), (SID2, "Alex")] {
-                set(h, &format!(r"{cv}\ProfileList\{sid}"), RawValue::string("ProfileImagePath", reg::EXPAND_SZ, &format!(r"C:\Users\{name}")));
-            }
-            set(h, &format!(r"{cv}\ProfileList\S-1-5-18"), RawValue::string("ProfileImagePath", reg::EXPAND_SZ, r"%systemroot%\system32\config\systemprofile"));
-        });
-        with(&r.join("Windows/System32/config/SYSTEM"), |h| {
-            set(h, "Select", RawValue::dword("Current", 1));
-            set(h, r"ControlSet001\Control\Session Manager\Power", RawValue::dword("HiberbootEnabled", 1));
-        });
+        crate::offline::fake::base(dir.path()).unwrap();
         Fake { dir }
     }
 }
