@@ -7,6 +7,7 @@
   import PageHead from "../components/PageHead.svelte";
   import Sparkline from "../components/Sparkline.svelte";
   import InsightNote from "../components/InsightNote.svelte";
+  import PawnIoCard from "../components/PawnIoCard.svelte";
   import { forPage } from "../lib/insights";
 
   const f = $derived(live.frame);
@@ -54,6 +55,8 @@
 <PageHead title="Sensors" sub="Live readings, updated every second. Lowest and highest are since Fathom started." />
 
 {#if app.snapshot}{#each forPage(app.snapshot, "sensors") as i (i.id)}<InsightNote insight={i} />{/each}{/if}
+
+{#if app.live && !app.record}<PawnIoCard />{/if}
 
 {#if live.error && !f}
   <p class="empty-state">Sensors could not be read: {live.error}</p>

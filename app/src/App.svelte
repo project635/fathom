@@ -25,8 +25,8 @@
   import Reports from "./pages/Reports.svelte";
   import Results from "./pages/Results.svelte";
 
-  // Starts live sensors on the stick (the status strip shows them everywhere);
-  // Fathom for Windows shows the saved record's readings instead.
+  // Starts live sensors on the stick (the status strip shows them everywhere)
+  // and in Fathom for Windows reading this PC; a saved record shows its own readings.
   app.load();
 
   // Theme lives on <html> so every token switches at once.
@@ -74,12 +74,15 @@
       <div class="banner" role="status">
         Sample data. This is not your computer. Boot Fathom from the USB stick to read real hardware.
       </div>
-    {:else if app.viewer && app.snapshot && app.page !== "results"}
+    {:else if app.viewer && app.snapshot && app.page !== "results" && (app.record || !app.live)}
       <div class="banner record" role="status">
         <span>
           Saved hardware record of <strong>{recordPc}</strong>, {recordDate}. These are the readings the stick took, not this PC live.
         </span>
-        <button onclick={() => app.go("results")}>Open another</button>
+        <span class="actions">
+          {#if app.live}<button onclick={() => void app.showLive()}>Back to this PC</button>{/if}
+          <button onclick={() => app.go("results")}>Open another</button>
+        </span>
       </div>
     {/if}
     <main bind:this={main}>
@@ -146,7 +149,7 @@
       {/if}
     </main>
     <!-- Live readings; a saved record has none to show live. -->
-    {#if !app.viewer}<Strip />{/if}
+    {#if !app.viewer || (app.live && !app.record)}<Strip />{/if}
   </div>
 </div>
 <Search />
@@ -179,6 +182,11 @@
     color: var(--text);
     font-weight: 400;
     border-bottom: 1px solid var(--line);
+  }
+  .banner.record .actions {
+    display: flex;
+    gap: var(--space-2);
+    flex: none;
   }
   .banner.record button {
     flex: none;

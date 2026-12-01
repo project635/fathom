@@ -7,6 +7,7 @@
 use std::sync::Mutex;
 
 mod viewer;
+mod winhelper;
 
 use fathom_core::model::{SensorFrame, Snapshot};
 use fathom_core::sensors::Sampler;
@@ -24,6 +25,9 @@ async fn get_snapshot(app: tauri::AppHandle) -> Result<Snapshot, String> {
     tauri::async_runtime::spawn_blocking(move || {
         if use_sample() {
             Ok(fathom_core::sample::snapshot())
+        } else if viewer::active() && winhelper::available() {
+            // Fathom for Windows: this PC, live. Saved records open from Saved results.
+            winhelper::snapshot(&app)
         } else if viewer::active() {
             viewer::newest_snapshot(&app.state::<viewer::ViewerState>())
                 .ok_or_else(|| "No saved hardware record yet.".to_string())
@@ -61,7 +65,7 @@ fn read_hardware() -> Snapshot {
 
 /// One live sensor frame, polled by the UI every second.
 #[tauri::command(async)]
-fn get_sensors(sampler: tauri::State<'_, Mutex<Sampler>>) -> SensorFrame {
+fn get_sensors(app: tauri::AppHandle, sampler: tauri::State<'_, Mutex<Sampler>>) -> SensorFrame {
     if use_sample() {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -70,8 +74,9 @@ fn get_sensors(sampler: tauri::State<'_, Mutex<Sampler>>) -> SensorFrame {
         return fathom_core::sample::sensors_at(now);
     }
     if viewer::active() {
-        // Nothing live to read; the UI shows the saved record's readings.
-        return SensorFrame::default();
+        // Fathom for Windows reads this PC through the helper; a build
+        // without it has nothing live (the UI shows a saved record's readings).
+        return winhelper::sensors(&app);
     }
     if let Some(f) = sensors_from_service() {
         return f;
@@ -248,14 +253,23 @@ struct AppInfo {
     version: &'static str,
     kiosk: bool,
     sample: bool,
-    /// Running inside Windows: saved results only, no tests.
+    /// Running inside Windows: no tests; saved results plus, with the
+    /// helper, this PC live.
     viewer: bool,
+    /// Fathom for Windows can read this PC live (sensor helper embedded).
+    live: bool,
 }
 
 /// Lets the UI pick defaults (e.g. dark theme in the kiosk) and label sample data.
 #[tauri::command]
 fn app_info() -> AppInfo {
-    AppInfo { version: env!("CARGO_PKG_VERSION"), kiosk: kiosk(), sample: use_sample(), viewer: viewer::active() && !use_sample() }
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION"),
+        kiosk: kiosk(),
+        sample: use_sample(),
+        viewer: viewer::active() && !use_sample(),
+        live: viewer::active() && !use_sample() && winhelper::available(),
+    }
 }
 
 /// Power actions for the kiosk (there is no desktop to log out to).
@@ -307,7 +321,9 @@ pub fn run() {
             viewer::library_stability,
             viewer::library_report_html,
             viewer::choose_pc_folder,
-            viewer::open_pc_folder
+            viewer::open_pc_folder,
+            winhelper::pawnio_status,
+            winhelper::pawnio_install
         ])
         .setup(|app| {
             app.manage(viewer::ViewerState::load(app.handle()));
@@ -318,6 +334,11 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Fathom");
+        .build(tauri::generate_context!())
+        .expect("error while running Fathom")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                winhelper::shutdown();
+            }
+        });
 }

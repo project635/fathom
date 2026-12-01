@@ -153,6 +153,21 @@ pub struct PawnIoStatus {
     pub loaded: bool,
 }
 
+/// Result of `fathom-sensors install-pawnio` (the one-click PawnIO install).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ts_rs::TS)]
+#[serde(default)]
+#[ts(export, export_to = "../../../app/src/types/generated/")]
+pub struct PawnIoInstall {
+    pub ok: bool,
+    /// Installed, but the driver only starts after Windows restarts.
+    pub restart_needed: bool,
+    pub error: Option<String>,
+    /// Subject of the certificate that signed the installer.
+    pub signer: Option<String>,
+    pub exit_code: Option<i32>,
+    pub status: PawnIoStatus,
+}
+
 /// Helper output for one sensor read (`fathom-sensors watch` prints one per line).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -621,5 +636,25 @@ mod tests {
         assert!(get("CPU Package").is_some_and(|s| s.device == "CPU" && s.kind == SensorKind::Temperature));
         assert!(f.sensors.iter().any(|s| s.device.starts_with("GPU: ") && s.kind == SensorKind::Percent));
         assert_eq!(f.memory_used_bytes, Some(17_179_869_184));
+    }
+
+    /// On the Windows CI runner: the real helper's report of that machine
+    /// (FATHOM_HELPER_REPORT) must convert into a usable snapshot.
+    #[test]
+    fn real_helper_report_converts() {
+        let Ok(path) = std::env::var("FATHOM_HELPER_REPORT") else { return };
+        let text = std::fs::read_to_string(&path).expect("helper report");
+        let h: HelperSnapshot = serde_json::from_str(text.trim_start_matches('\u{feff}').trim()).expect("helper JSON");
+        let s = snapshot_from(&h);
+        let f = frame_from(&h.frame);
+        eprintln!(
+            "runner: {:?} {:?} / board {:?} / cpu {:?} / {} drives / {} sensors",
+            s.system.manufacturer, s.system.product, s.system.board_name, s.cpu.brand, s.storage.len(), f.sensors.len()
+        );
+        assert!(s.system.manufacturer.is_some() || s.system.product.is_some(), "SMBIOS system info");
+        assert!(s.cpu.brand.is_some(), "CPU name");
+        assert!(s.memory.total_bytes.is_some_and(|b| b > 0), "memory size");
+        assert!(!s.storage.is_empty(), "drives");
+        assert!(f.cpu_usage.is_some() || !f.sensors.is_empty(), "sensor readings");
     }
 }

@@ -15,17 +15,22 @@ import type { Item } from "../types/generated/Item";
 import type { Stick } from "../types/generated/Stick";
 import type { Space } from "../types/generated/Space";
 import type { MoveReport } from "../types/generated/MoveReport";
+import type { PawnIoStatus } from "../types/generated/PawnIoStatus";
+import type { PawnIoInstall } from "../types/generated/PawnIoInstall";
 
 export interface AppInfo {
   version: string;
   kiosk: boolean;
   sample: boolean;
-  /** Fathom running inside Windows: saved results only, no tests. */
+  /** Fathom running inside Windows: no tests; saved results. */
   viewer: boolean;
+  /** Fathom for Windows reads this PC live (sensor helper built in). */
+  live: boolean;
 }
 
 /** Browser preview of viewer mode: open the dev server with ?viewer
- *  (?viewer=empty for a PC with no stick and no results). */
+ *  (?viewer=empty for a PC with no stick and no results, ?viewer=live for
+ *  Fathom for Windows reading this PC live). */
 const browserViewer = (): string | null =>
   typeof location !== "undefined" ? new URLSearchParams(location.search).get("viewer") : null;
 
@@ -48,7 +53,7 @@ export async function getSnapshot(): Promise<Snapshot> {
 export async function getAppInfo(): Promise<AppInfo> {
   if (inTauri()) return call<AppInfo>("app_info");
   const viewer = browserViewer() != null;
-  return { version: "dev", kiosk: false, sample: !viewer, viewer };
+  return { version: "dev", kiosk: false, sample: !viewer, viewer, live: browserViewer() === "live" };
 }
 
 export async function power(action: "reboot" | "poweroff"): Promise<void> {
@@ -330,4 +335,22 @@ export async function stickSpace(): Promise<Space | null> {
   if (inTauri()) return call<Space | null>("stick_space");
   const low = typeof location !== "undefined" && new URLSearchParams(location.search).has("lowspace");
   return low ? { total: 29_880 * 2 ** 20, free: 900 * 2 ** 20 } : null;
+}
+
+// --- PawnIO (Fathom for Windows: the driver that lets the helper read the sensor chip) -----
+// In a plain browser (?viewer=live) PawnIO starts missing and the install
+// pretends to succeed, so the card's states can be designed.
+
+let browserPawnIo: PawnIoStatus = { installed: false, version: null, loaded: false };
+
+export async function pawnioStatus(): Promise<PawnIoStatus> {
+  if (inTauri()) return call<PawnIoStatus>("pawnio_status");
+  return browserPawnIo;
+}
+
+export async function pawnioInstall(): Promise<PawnIoInstall> {
+  if (inTauri()) return call<PawnIoInstall>("pawnio_install");
+  await new Promise((r) => setTimeout(r, 1500));
+  browserPawnIo = { installed: true, version: "2.0.0", loaded: true };
+  return { ok: true, restart_needed: false, error: null, signer: "CN=preview", exit_code: 0, status: browserPawnIo };
 }

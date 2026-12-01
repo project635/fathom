@@ -54,16 +54,24 @@ class AppState {
     return sp != null && (sp.free < sp.total * 0.1 || sp.free < 1024 ** 3);
   }
 
-  /** Fathom for Windows: saved results only. */
+  /** Fathom for Windows (no tests; saved results). */
   get viewer(): boolean {
     return this.info?.viewer ?? false;
+  }
+
+  /** Fathom for Windows reading this PC live (the default there when available). */
+  get live(): boolean {
+    return this.info?.live ?? false;
   }
 
   async load() {
     try {
       this.info = await getAppInfo();
       this.theme = stored(THEME_KEY, ["dark", "light"]) ?? this.defaultTheme();
-      if (this.viewer) {
+      if (this.viewer && this.live) {
+        // Fathom for Windows: this PC, live. Saved records open from Saved results.
+        await this.showLive();
+      } else if (this.viewer) {
         // A saved record has no live sensors: show its readings instead.
         live.stop();
         if (this.page === "overview") this.page = "results";
@@ -88,8 +96,19 @@ class AppState {
     }
   }
 
+  /** Fathom for Windows: read this PC now, with live sensors. */
+  async showLive() {
+    this.record = null;
+    this.noRecord = false;
+    live.frame = null;
+    live.stats = {};
+    this.snapshot = await getSnapshot();
+    live.start();
+  }
+
   /** Viewer mode: show a saved hardware record on every hardware page. */
   async openRecord(item: Item) {
+    live.stop();
     this.snapshot = await librarySnapshot(item.id);
     this.record = item;
     this.noRecord = false;

@@ -116,13 +116,57 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - name: Test the Windows build of fathom-core (library, verified move, reports)
-        run: cargo test -p fathom-core --lib
-      - name: Clippy (Windows)
-        run: cargo clippy -p fathom-core -p fathom --lib -- -D warnings
-      - name: Build app and installer
-        working-directory: app
+      # --- Sensor helper: LibreHardwareMonitor at the commit the stick's
+      # voltage table was converted from, so both read the same rails. ---
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check out LibreHardwareMonitor (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: LibreHardwareMonitor/LibreHardwareMonitor
+          ref: 9e2d677cefff5c614ecc38da88fbc447eb478e2a
+          path: lhm
+      - name: Build the sensor helper (fathom-sensors.exe)
+        shell: pwsh
         run: |
+          # The helper targets .NET 10. LibreHardwareMonitorLib also lists
+          # .NET 11, which the helper does not use; drop it so the .NET 10 SDK builds it.
+          $proj = "lhm/LibreHardwareMonitorLib/LibreHardwareMonitorLib.csproj"
+          (Get-Content $proj) -replace ';net11.0', '' | Set-Content $proj
+          dotnet publish windows/fathom-sensors -c Release "-p:LhmDir=$PWD/lhm" -o helper
+          Get-Item helper/fathom-sensors.exe | Format-Table Name, Length
+      - name: Sensor helper reads this runner
+        shell: pwsh
+        run: |
+          helper\fathom-sensors.exe snapshot | Set-Content -Encoding utf8 helper\report.json
+          $r = Get-Content helper\report.json -Raw | ConvertFrom-Json
+          Write-Host "Windows: $($r.os.product) $($r.os.build); CPU threads $($r.cpu.threads); disks $($r.disks.Count); sensor devices $($r.frame.hardware.Count); PawnIO installed=$($r.pawnio.installed) loaded=$($r.pawnio.loaded)"
+          if (-not $r.smbios_b64) { throw "no SMBIOS table" }
+          if ($r.frame.hardware.Count -lt 1) { throw "no sensor devices" }
+      - name: PawnIO one-click install (and whether it needs a restart)
+        shell: pwsh
+        run: |
+          $i = helper\fathom-sensors.exe install-pawnio | ConvertFrom-Json
+          $i | ConvertTo-Json -Depth 4
+          if (-not $i.ok) { throw "PawnIO install failed: $($i.error)" }
+          if ($i.restart_needed) { Write-Host "::warning::PawnIO installed but its device did not open until a restart" }
+          else { Write-Host "PawnIO installed and running without a restart" }
+      - name: Test the Windows build of fathom-core (library, verified move, reports, this runner's report)
+        shell: pwsh
+        run: |
+          $env:FATHOM_HELPER_REPORT = "$PWD\helper\report.json"
+          cargo test -p fathom-core --lib
+      - name: Clippy (Windows)
+        shell: pwsh
+        run: |
+          $env:FATHOM_SENSORS_EXE = "$PWD\helper\fathom-sensors.exe"
+          cargo clippy -p fathom-core -p fathom --lib -- -D warnings
+      - name: Build app and installer (sensor helper embedded)
+        working-directory: app
+        shell: pwsh
+        run: |
+          $env:FATHOM_SENSORS_EXE = "$PWD\..\helper\fathom-sensors.exe"
           npm ci
           npx tauri build --bundles nsis
       - name: Starts and keeps running (WebView2, admin manifest)
