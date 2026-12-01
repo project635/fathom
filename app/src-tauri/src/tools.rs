@@ -21,9 +21,12 @@ use fathom_core::offline::{
 #[cfg(target_os = "linux")]
 pub use imp::Tools;
 
+/// Off Linux there is no state to keep (a field, so `default()` reads the same on every OS).
 #[cfg(not(target_os = "linux"))]
 #[derive(Default)]
-pub struct Tools;
+pub struct Tools {
+    _none: (),
+}
 
 /// Hivewright's view of the open Windows.
 #[derive(serde::Serialize)]
