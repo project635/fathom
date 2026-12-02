@@ -183,6 +183,11 @@ uefi_fw = [
 for name, size in (("nvme", 2), ("sata", 1)):
     with open(f"/tmp/{name}.img", "wb") as f:
         f.truncate(size * 1024**3)
+# The SATA disk carries two made-up Windows installations when the workflow
+# made them (image/make-test-windows.sh), for the offline tools self-check.
+TEST_WINDOWS = os.environ.get("FATHOM_TEST_WINDOWS")
+if TEST_WINDOWS and os.path.exists(TEST_WINDOWS):
+    shutil.copyfile(TEST_WINDOWS, "/tmp/sata.img")
 hardware = [
     "-drive", "if=none,id=nvm,format=raw,file=/tmp/nvme.img",
     "-device", "nvme,serial=FATHOMNVME01,drive=nvm",
@@ -251,11 +256,18 @@ def load_windows_side(mnt):
         with open(exe, "rb") as f:
             head = f.read(2)
     recs = sorted(os.listdir(f"{mnt}/Fathom/snapshots")) if os.path.isdir(f"{mnt}/Fathom/snapshots") else []
-    return {"exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs}
+    hw = f"{mnt}/Hivewright.exe"
+    hw_head = b""
+    if os.path.exists(hw):
+        with open(hw, "rb") as f:
+            hw_head = f.read(2)
+    return {"exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs,
+            "hw_head": hw_head, "hw_size": os.path.getsize(hw) if hw_head else 0}
 
 win = (read_data(uefi_disk, load_windows_side) if "FATHOM-DATA" in table else None) or {}
 for what, passed in {
     "Fathom.exe copied to FATHOM-DATA for Windows": win.get("exe_head") == b"MZ" and win.get("exe_size", 0) > 1_000_000,
+    "Hivewright.exe copied to FATHOM-DATA next to it": win.get("hw_head") == b"MZ" and win.get("hw_size", 0) > 1_000_000,
     "dated hardware record saved in Fathom/snapshots": any(r.endswith(".json") for r in win.get("records", [])),
 }.items():
     print(("PASS: " if passed else "FAIL: ") + what)
@@ -312,7 +324,7 @@ def enable_autobench(disk):
         subprocess.run(["sudo", "mount", f"{loop}p1", mnt], check=True)
         for cfg in ("EFI/BOOT/grub.cfg", "EFI/debian/grub.cfg"):
             # Only the default entry (the line ending in "$common").
-            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench fathom.autostress fathom.autoreport|",
+            subprocess.run(["sudo", "sed", "-i", r"s|^\(\s*linux /live/vmlinuz \$common\)$|\1 fathom.autobench fathom.autostress fathom.autoreport fathom.autotools|",
                             f"{mnt}/{cfg}"], check=True)
         subprocess.run(["grep", "-n", "autobench", f"{mnt}/EFI/BOOT/grub.cfg"])
         subprocess.run(["sudo", "umount", mnt], check=True)
@@ -418,6 +430,26 @@ if snap is not None:
         print(("PASS: " if passed else "FAIL: ") + what)
         ok &= passed
     print("report identifiers checked:", len(ids))
+
+    # Offline tools self-check (fathom.autotools): drives through the sudo
+    # helper, hibernation refusal, Hivewright scan/clean/undo on the made-up
+    # Windows, and the Terminal's root shell.
+    if TEST_WINDOWS:
+        def load_selftest(mnt):
+            p = f"{mnt}/Fathom/selftest-tools.json"
+            return json.load(open(p)) if os.path.exists(p) else None
+
+        tools = read_data(uefi_disk, load_selftest)
+        if tools:
+            with open(f"{OUT}/selftest-tools.json", "w") as f:
+                json.dump(tools, f, indent=2)
+            for st in tools.get("steps", []):
+                print(("PASS: " if st.get("ok") else "FAIL: ") + "offline tools: " + st.get("step", "?")
+                      + ("" if st.get("ok") else f" ({st.get('error')})"))
+            ok &= bool(tools.get("ok")) and len(tools.get("steps", [])) >= 14
+        else:
+            print("FAIL: offline tools self-check did not run (no selftest-tools.json)")
+            ok = False
 
     runs = read_data(uefi_disk, load_runs) or []
     run = runs[-1] if runs else {}

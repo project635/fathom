@@ -24,6 +24,10 @@
   import Stability from "./pages/Stability.svelte";
   import Reports from "./pages/Reports.svelte";
   import Results from "./pages/Results.svelte";
+  import Drives from "./pages/Drives.svelte";
+  import Terminal from "./pages/Terminal.svelte";
+  import Hivewright from "./pages/Hivewright.svelte";
+  import HivewrightLauncher from "./pages/HivewrightLauncher.svelte";
 
   // Starts live sensors on the stick (the status strip shows them everywhere)
   // and in Fathom for Windows reading this PC; a saved record shows its own readings.
@@ -94,6 +98,12 @@
         </div>
       {:else if app.page === "results"}
         <Results />
+      {:else if app.page === "drives"}
+        <Drives />
+      {:else if app.page === "hivewright"}
+        {#if app.viewer}<HivewrightLauncher />{:else}<Hivewright />{/if}
+      {:else if app.page === "terminal"}
+        <!-- The terminal below stays mounted so shells survive page changes. -->
       {:else if app.viewer && !app.snapshot && app.page === "benchmarks"}
         <Benchmarks />
       {:else if app.viewer && !app.snapshot && app.page === "stability"}
@@ -146,6 +156,9 @@
         <Stability />
       {:else if app.page === "reports"}
         <Reports />
+      {/if}
+      {#if app.info && !app.viewer}
+        <div class="term-host" hidden={app.page !== "terminal"}><Terminal active={app.page === "terminal"} /></div>
       {/if}
     </main>
     <!-- Live readings; a saved record has none to show live. -->

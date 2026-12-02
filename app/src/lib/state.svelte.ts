@@ -38,6 +38,9 @@ class AppState {
   mode = $state<Mode>(stored(MODE_KEY, ["easy", "pro"]) ?? "easy");
   theme = $state<Theme>("dark");
   searchOpen = $state(false);
+  /** Drives panel → Terminal ("Open in terminal") and → Hivewright: what to open. */
+  openTerminalAt = $state<string | null>(null);
+  openWindowsOn = $state<string | null>(null);
   /** Viewer mode: the saved hardware record on screen (null = newest). */
   record = $state<Item | null>(null);
   /** Viewer mode: no hardware record exists yet. */

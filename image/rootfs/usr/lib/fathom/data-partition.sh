@@ -15,20 +15,23 @@ log() { echo "fathom-data: $*"; }
 MOUNT=/var/lib/fathom/data
 mkdir -p "$MOUNT"
 
-# Fathom for Windows: the image carries Fathom.exe on the boot partition,
-# which Windows does not show (it is an EFI system partition). Put a copy at
-# the top of FATHOM-DATA, the drive Windows does show, and refresh it when
-# the image carries a different version.
+# Fathom for Windows: the image carries Fathom.exe (and Hivewright.exe) on the
+# boot partition, which Windows does not show (it is an EFI system
+# partition). Put copies at the top of FATHOM-DATA, the drive Windows does
+# show, and refresh them when the image carries a different version.
 install_windows_app() {
-  local src=/run/live/medium/windows/Fathom.exe dst=$MOUNT/Fathom.exe
-  [[ -f "$src" ]] || return 0
-  cmp -s "$src" "$dst" && return 0
-  if cp "$src" "$dst.tmp" && mv -f "$dst.tmp" "$dst"; then
-    log "copied Fathom.exe to FATHOM-DATA for Windows"
-  else
-    rm -f "$dst.tmp"
-    log "could not copy Fathom.exe to FATHOM-DATA"
-  fi
+  local name src dst
+  for name in Fathom.exe Hivewright.exe; do
+    src=/run/live/medium/windows/$name dst=$MOUNT/$name
+    [[ -f "$src" ]] || continue
+    cmp -s "$src" "$dst" && continue
+    if cp "$src" "$dst.tmp" && mv -f "$dst.tmp" "$dst"; then
+      log "copied $name to FATHOM-DATA for Windows"
+    else
+      rm -f "$dst.tmp"
+      log "could not copy $name to FATHOM-DATA"
+    fi
+  done
 }
 
 mount_data() {

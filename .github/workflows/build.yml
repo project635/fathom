@@ -34,8 +34,11 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan software driver and WeasyPrint (GPU benchmark, PDF reports)
-        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint
+        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint libhivex0
       - name: Test fathom-core
+        # The offline registry tests must run here, not skip.
+        env:
+          FATHOM_REQUIRE_HIVEX: "1"
         run: cargo test -p fathom-core
       - name: Clippy
         run: cargo clippy -p fathom-core --all-targets -- -D warnings
@@ -85,7 +88,7 @@ jobs:
         with:
           node-version: 22
       - name: Build probe and service (bundled into the .deb)
-        run: cargo build --release -p fathom-core --bin fathom-probe --bin fathomd --bin fathom-bench
+        run: cargo build --release -p fathom-core --bin fathom-probe --bin fathomd --bin fathom-bench --bin fathom-drives
       - name: Build app
         working-directory: app
         run: |
@@ -138,6 +141,35 @@ jobs:
           # interop is generated per CPU architecture.
           dotnet publish windows/fathom-sensors -c Release -p:Platform=x64 "-p:LhmDir=$PWD/lhm" -o helper
           Get-Item helper/fathom-sensors.exe | Format-Table Name, Length
+      # --- Hivewright.exe: built from its own repository at a pinned commit;
+      # it travels on the stick next to Fathom.exe. Its tweak catalog must be
+      # the one the stick's offline Hivewright uses. ---
+      - name: Check out Hivewright (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: project635/personal-registry-cleaner
+          ref: 77852b2a5c478e8a4326c9923b0f75f259caa637
+          path: hivewright
+      - name: Tweak catalog matches the stick's copy
+        shell: pwsh
+        run: |
+          # Compared as text: checkout may change line endings on Windows.
+          $a = (Get-Content -Raw hivewright/Hivewright/Tweaks/tweaks.json) -replace "`r`n", "`n"
+          $b = (Get-Content -Raw crates/fathom-core/src/offline/tweaks.json) -replace "`r`n", "`n"
+          if ($a -cne $b) { throw "crates/fathom-core/src/offline/tweaks.json differs from Hivewright's catalog at the pinned commit" }
+      - name: Build Hivewright.exe
+        shell: pwsh
+        run: |
+          dotnet publish hivewright/Hivewright -c Release -o hwout
+          Get-Item hwout/Hivewright.exe | Format-Table Name, Length
+      - name: Hivewright starts and keeps running
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath hwout\Hivewright.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { throw "Hivewright.exe exited with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+          Write-Host "Hivewright.exe ran for 10 s"
       - name: Sensor helper reads this runner
         shell: pwsh
         run: |
@@ -187,6 +219,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item target\release\fathom.exe out\Fathom.exe
+          Copy-Item hwout\Hivewright.exe out\Hivewright.exe
           Copy-Item target\release\bundle\nsis\*-setup.exe out\
           Get-ChildItem out | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
@@ -251,7 +284,7 @@ jobs:
               apt-get install -y -qq --no-install-recommends \
                 mmdebstrap squashfs-tools dosfstools mtools gdisk \
                 syslinux syslinux-common xz-utils ca-certificates >/dev/null
-              DRIVERS=drivers/fathom-drivers.tar WINDOWS_EXE=windows/Fathom.exe image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
+              DRIVERS=drivers/fathom-drivers.tar WINDOWS_EXE=windows/Fathom.exe HIVEWRIGHT_EXE=windows/Hivewright.exe image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
             '
           sudo chown -R "$(id -u):$(id -g)" out
       - uses: actions/upload-artifact@v4
@@ -294,7 +327,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm || echo "no KVM; falling back to software emulation"
+      # A disk with two made-up Windows installations (one hibernated) for the
+      # offline tools self-check (Drives, Hivewright, Terminal).
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test disk with made-up Windows
+        run: |
+          sudo apt-get install -y -qq ntfs-3g libhivex0 >/dev/null
+          cargo build -q -p fathom-core --example fake-windows
+          sudo image/make-test-windows.sh /tmp/sata-windows.img target/debug/examples/fake-windows
       - name: Boot (UEFI Secure Boot + legacy BIOS)
+        env:
+          FATHOM_TEST_WINDOWS: /tmp/sata-windows.img
         run: python3 image/test-boot.py out/*.img boot-test
       - uses: actions/upload-artifact@v4
         if: always()
@@ -369,7 +412,7 @@ jobs:
 
             Boot the PC from the stick (UEFI with Secure Boot, or legacy BIOS). `.sha256` has checksums; `.packages` lists every Debian package inside.
 
-            **Fathom for Windows** shows the stick's saved results and moves them to your PC to free space. After the stick has started a PC once, open `Fathom.exe` on its FATHOM-DATA drive, or use `Fathom-…-portable.exe` or the `…-setup.exe` installer below. It asks for administrator rights, and Windows SmartScreen may warn that it is unsigned: choose **More info → Run anyway**.
+            **Fathom for Windows** reads the PC it runs on live, shows the stick's saved results and moves them to your PC to free space, and opens Hivewright (on the stick next to it). After the stick has started a PC once, open `Fathom.exe` on its FATHOM-DATA drive, or use `Fathom-…-portable.exe` or the `…-setup.exe` installer below. It asks for administrator rights, and Windows SmartScreen may warn that it is unsigned: choose **More info → Run anyway**.
           files: |
             out/*.img.xz
             out/*.sha256

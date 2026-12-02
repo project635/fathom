@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fathom's Terminal page: a root shell, started in the folder given (a
+# mounted drive, or /root). The kiosk user may run exactly this script as
+# root through sudo (/etc/sudoers.d/fathom); the Terminal page is the only
+# caller. The stick runs no network services and has no passwords, so this
+# grants nothing a person at the keyboard could not already do by rebooting.
+dir="${1:-/root}"
+[ -d "$dir" ] || dir=/root
+cd "$dir" || cd /root
+export HOME=/root PS1='\[\e[1;31m\]root\[\e[0m\]@fathom:\w# '
+exec /bin/bash --noprofile --norc -i

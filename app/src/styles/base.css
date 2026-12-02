@@ -85,3 +85,80 @@ button {
   font-size: var(--t-lg);
   color: var(--text-2);
 }
+
+/* Shared buttons for the stick's tools (Drives, Terminal, Hivewright). */
+.btn {
+  padding: 7px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.btn.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn.small {
+  padding: 3px 10px;
+  font-size: var(--t-sm);
+}
+/* Short status labels: Ready, Read-only, Locked… */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge.good {
+  color: var(--good);
+}
+.badge.warn {
+  color: var(--warn);
+}
+.badge.bad {
+  color: var(--bad);
+}
+.badge.dim {
+  color: var(--text-2);
+}
+/* A boxed message: what is going on and what to do. */
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  max-width: 90ch;
+}
+.notice.bad {
+  border-left-color: var(--bad);
+}
+.notice.good {
+  border-left-color: var(--good);
+}
+.field {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
