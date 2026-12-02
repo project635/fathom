@@ -4,6 +4,9 @@
 # and no network, so a root shell here exposes nothing beyond the machine
 # the operator is already sitting at.
 clear
+# The lock (if set up on FATHOM-DATA): nothing shows until it is unlocked.
+/usr/bin/fathom-probe --unlock
+clear
 /usr/bin/fathom-probe --text
 echo
 if systemctl is-failed --quiet fathom-kiosk.service; then

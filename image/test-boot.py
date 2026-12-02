@@ -20,7 +20,11 @@ saved snapshot lacks what the emulated hardware provides.
 Screenshots are written as PNG for review.
 """
 
+import base64
+import hashlib
+import hmac
 import json
+import struct
 import os
 import shutil
 import socket
@@ -474,6 +478,76 @@ if snap is not None:
         ok &= passed
     print("benchmark:", {k: (v["value"], v["unit"]) for k, v in res.items()})
     print("skipped:", run.get("skipped"))
+
+# 2b. The lock: set one up on the stick (known secret and PIN), boot without
+# the automatic runs, check the unlock screen refuses a wrong code and opens
+# with the right Google Authenticator code, computed here (RFC 6238).
+MAKE_LOCK = os.path.abspath(os.environ["FATHOM_MAKE_LOCK"]) if os.environ.get("FATHOM_MAKE_LOCK") else None
+LOCK_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+
+def totp(secret_b32, t):
+    key = base64.b32decode(secret_b32)
+    h = hmac.new(key, struct.pack(">Q", int(t) // 30), hashlib.sha1).digest()
+    o = h[19] & 15
+    return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
+
+
+def change_stick(disk, part, fn):
+    """Mount a stick partition read-write and run fn(mount point)."""
+    loop = subprocess.run(["sudo", "losetup", "-fP", "--show", disk], capture_output=True, text=True).stdout.strip()
+    mnt = "/tmp/fathom-rw"
+    os.makedirs(mnt, exist_ok=True)
+    try:
+        subprocess.run(["sudo", "mount", f"{loop}p{part}", mnt], check=True)
+        try:
+            fn(mnt)
+        finally:
+            subprocess.run(["sudo", "umount", mnt], check=True)
+    finally:
+        subprocess.run(["sudo", "losetup", "-d", loop])
+
+
+def type_text(qmp, text):
+    for ch in text:
+        qmp.cmd("send-key", keys=[{"type": "qcode", "data": ch}])
+        time.sleep(0.15)
+    qmp.cmd("send-key", keys=[{"type": "qcode", "data": "ret"}])
+
+
+def unlock_session(qmp):
+    qmp.cmd("screendump", filename=f"{OUT}/lock-screen.png", format="png")
+    type_text(qmp, "000000" if totp(LOCK_SECRET, time.time()) != "000000" else "111111")
+    time.sleep(4)
+    qmp.cmd("screendump", filename=f"{OUT}/lock-wrong.png", format="png")
+    type_text(qmp, totp(LOCK_SECRET, time.time()))
+    time.sleep(8 * scale)
+    qmp.cmd("screendump", filename=f"{OUT}/lock-unlocked.png", format="png")
+
+
+if snap is not None and MAKE_LOCK:
+    def plain_boot(mnt):
+        for cfg in ("EFI/BOOT/grub.cfg", "EFI/debian/grub.cfg"):
+            subprocess.run(["sudo", "sed", "-i", "s| fathom.autobench fathom.autostress fathom.autoreport fathom.autotools||", f"{mnt}/{cfg}"], check=True)
+
+    def set_lock(mnt):
+        subprocess.run(["sudo", MAKE_LOCK, f"{mnt}/Fathom", LOCK_SECRET, "482913"], check=True)
+
+    change_stick(uefi_disk, 1, plain_boot)
+    change_stick(uefi_disk, 2, set_lock)
+    ok &= boot("uefi-lock", uefi_disk, uefi_fw, [s * scale for s in (40,)], shutdown=True, after=unlock_session)
+
+    def load_lock_state(mnt):
+        p = f"{mnt}/Fathom/lock-state.json"
+        return json.load(open(p)) if os.path.exists(p) else None
+
+    ls = read_data(uefi_disk, load_lock_state) or {}
+    print("lock state:", ls)
+    for what, passed in {
+        "lock: unlocked with a Google Authenticator code": ls.get("last_method") == "code" and bool(ls.get("last_unlock")),
+    }.items():
+        print(("PASS: " if passed else "FAIL: ") + what)
+        ok &= passed
 
 # 3. Legacy BIOS
 bios_disk = stick_copy("bios")

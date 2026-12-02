@@ -6,6 +6,7 @@
 
 use std::sync::Mutex;
 
+mod lockgate;
 mod tools;
 mod viewer;
 mod winhelper;
@@ -291,12 +292,11 @@ fn power(action: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Commands the unlock screen needs; everything else waits for the unlock.
+const OPEN_WHILE_LOCKED: [&str; 4] = ["app_info", "lock_status", "lock_unlock", "power"];
+
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .manage(Mutex::new(Sampler::new()))
-        .manage(tools::Tools::default())
-        .invoke_handler(tauri::generate_handler![
+    let handler: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
             get_snapshot,
             get_sensors,
             app_info,
@@ -348,8 +348,34 @@ pub fn run() {
             tools::hw_editor_key,
             tools::hw_editor_change,
             tools::hw_undo_list,
-            tools::hw_undo
-        ])
+            tools::hw_undo,
+            lockgate::lock_status,
+            lockgate::lock_unlock,
+            lockgate::lock_now,
+            lockgate::lock_pair_start,
+            lockgate::lock_pair_finish,
+            lockgate::lock_change_pin,
+            lockgate::lock_new_recovery,
+            lockgate::lock_disable
+        ]);
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Mutex::new(Sampler::new()))
+        .manage(tools::Tools::default())
+        .manage(lockgate::Gate::default())
+        .invoke_handler(move |invoke| {
+            // The lock: while it is locked, only what the unlock screen
+            // needs gets through.
+            let cmd = invoke.message.command();
+            if !OPEN_WHILE_LOCKED.contains(&cmd) {
+                let app = invoke.message.webview().app_handle().clone();
+                if let Err(e) = lockgate::require(&app) {
+                    invoke.resolver.reject(e);
+                    return true;
+                }
+            }
+            handler(invoke)
+        })
         .setup(|app| {
             app.manage(viewer::ViewerState::load(app.handle()));
             if kiosk() {

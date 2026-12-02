@@ -44,6 +44,9 @@
     {/if}
   </button>
 
+  {#if app.lock?.enabled}
+    <button class="lockbtn" onclick={() => app.lockNow()} title="Lock Fathom now">Lock</button>
+  {/if}
   {#if app.info?.kiosk}
     <div class="power">
       <button class:armed={armed === "reboot"} onclick={() => press("reboot")}>
@@ -58,6 +61,15 @@
 </header>
 
 <style>
+  .lockbtn {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+  }
   .top {
     height: var(--topbar-h);
     flex: none;

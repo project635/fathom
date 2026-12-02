@@ -24,6 +24,8 @@
   import Stability from "./pages/Stability.svelte";
   import Reports from "./pages/Reports.svelte";
   import Results from "./pages/Results.svelte";
+  import LockScreen from "./components/LockScreen.svelte";
+  import Security from "./pages/Security.svelte";
   import Drives from "./pages/Drives.svelte";
   import Terminal from "./pages/Terminal.svelte";
   import Hivewright from "./pages/Hivewright.svelte";
@@ -31,7 +33,7 @@
 
   // Starts live sensors on the stick (the status strip shows them everywhere)
   // and in Fathom for Windows reading this PC; a saved record shows its own readings.
-  app.load();
+  app.start();
 
   // Theme lives on <html> so every token switches at once.
   $effect(() => {
@@ -65,11 +67,19 @@
 
 <svelte:window onkeydown={onKey} />
 
+{#if app.lock && app.locked}
+  <LockScreen status={app.lock} onunlock={(note) => app.unlocked(note)} />
+{:else if app.lock}
 <div class="shell">
   <Rail />
   <div class="col">
     <TopBar />
-    {#if app.spaceLow && app.space}
+    {#if app.lockNote}
+      <div class="banner" role="status">
+        <span>{app.lockNote}</span>
+        <button class="dismiss" onclick={() => (app.lockNote = null)}>Dismiss</button>
+      </div>
+    {:else if app.spaceLow && app.space}
       <div class="banner" role="status">
         The stick is nearly full: {(app.space.free / 1024 ** 3).toFixed(1)} GB free on FATHOM-DATA. Plug it into a Windows PC and open
         Fathom.exe from the stick, then use Saved results to move results off it.
@@ -98,6 +108,8 @@
         </div>
       {:else if app.page === "results"}
         <Results />
+      {:else if app.page === "security"}
+        <Security />
       {:else if app.page === "drives"}
         <Drives />
       {:else if app.page === "hivewright"}
@@ -166,6 +178,7 @@
   </div>
 </div>
 <Search />
+{/if}
 
 <style>
   .shell {
@@ -185,6 +198,15 @@
     color: #3a2600;
     font-weight: 600;
     font-size: var(--t-sm);
+  }
+  .dismiss {
+    margin-left: var(--space-3);
+    background: none;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
   .banner.record {
     display: flex;

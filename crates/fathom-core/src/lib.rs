@@ -12,6 +12,7 @@ pub mod ids;
 pub mod insights;
 pub mod jep106;
 pub mod library;
+pub mod lock;
 pub mod model;
 pub mod offline;
 pub mod report;

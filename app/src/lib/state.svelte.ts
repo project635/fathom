@@ -5,6 +5,8 @@ import type { Item } from "../types/generated/Item";
 import type { Space } from "../types/generated/Space";
 import { getAppInfo, getSnapshot, librarySnapshot, stickSpace, type AppInfo } from "./api";
 import { live } from "./live.svelte";
+import { lockNow, lockStatus } from "./lock";
+import type { LockStatus } from "../types/generated/LockStatus";
 import type { PageId } from "./pages";
 
 export type Mode = "easy" | "pro";
@@ -38,6 +40,10 @@ class AppState {
   mode = $state<Mode>(stored(MODE_KEY, ["easy", "pro"]) ?? "easy");
   theme = $state<Theme>("dark");
   searchOpen = $state(false);
+  /** The lock: null until checked; Fathom shows nothing else while locked. */
+  lock = $state<LockStatus | null>(null);
+  /** One line shown after unlocking (e.g. "recovery code used, 9 left"). */
+  lockNote = $state<string | null>(null);
   /** Drives panel → Terminal ("Open in terminal") and → Hivewright: what to open. */
   openTerminalAt = $state<string | null>(null);
   openWindowsOn = $state<string | null>(null);
@@ -65,6 +71,44 @@ class AppState {
   /** Fathom for Windows reading this PC live (the default there when available). */
   get live(): boolean {
     return this.info?.live ?? false;
+  }
+
+  get locked(): boolean {
+    return this.lock == null || (this.lock.enabled && !this.lock.unlocked);
+  }
+
+  /** Start: check the lock first; load only once unlocked. */
+  async start() {
+    try {
+      this.lock = await lockStatus();
+    } catch {
+      this.lock = { enabled: false, unlocked: true, wait_secs: 0, damaged: false, recovery_left: 0, location: null };
+    }
+    if (!this.locked) await this.load();
+    else {
+      // The lock screen follows the theme and offers the kiosk's power buttons.
+      this.info = await getAppInfo().catch(() => null);
+      this.theme = stored(THEME_KEY, ["dark", "light"]) ?? this.defaultTheme();
+    }
+  }
+
+  async unlocked(note: string | null) {
+    this.lockNote = note;
+    this.lock = await lockStatus();
+    await this.load();
+  }
+
+  /** Lock now: forget what is on screen until the next unlock. */
+  async lockNow() {
+    await lockNow();
+    live.stop();
+    this.snapshot = null;
+    this.record = null;
+    this.lock = await lockStatus();
+  }
+
+  async refreshLock() {
+    this.lock = await lockStatus();
   }
 
   async load() {

@@ -48,7 +48,14 @@ mount_data() {
 
 MEDIUM=$(findmnt -no SOURCE /run/live/medium 2>/dev/null || true)
 if [[ -z "$MEDIUM" ]]; then
-  log "no live medium mounted (booted to RAM or from ISO); skipping"
+  # Loaded into memory: the stick is still attached at boot, so find
+  # FATHOM-DATA by its partition name (it also holds the lock settings).
+  BY_NAME=$(lsblk -lnpo NAME,PARTLABEL 2>/dev/null | awk '$2=="FATHOM-DATA"{print $1; exit}')
+  if [[ -n "$BY_NAME" ]]; then
+    mount_data "$BY_NAME"
+  else
+    log "no live medium mounted and no FATHOM-DATA partition found; skipping"
+  fi
   exit 0
 fi
 
