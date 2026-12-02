@@ -23,7 +23,7 @@
 
 {#each forPage(s, "storage", null) as i (i.id)}<InsightNote insight={i} />{/each}
 
-{#each s.storage as d (d.name)}
+{#each s.storage as d, i (i)}
   {@const found = forPage(s, "storage", d.name)}
   {@const h = statusOf(found, !!d.smart)}
   {@const sm = d.smart}
@@ -73,7 +73,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each d.partitions as p (p.name)}
+          {#each d.partitions as p, j (j)}
             <tr>
               <td>{p.label ?? "—"}</td>
               <td class="num">{driveSize(p.size_bytes)}</td>

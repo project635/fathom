@@ -36,7 +36,7 @@
     </tr>
   </thead>
   <tbody>
-    {#each pci as d (d.address)}
+    {#each pci as d, i (i)}
       <tr>
         <td>{d.name ?? `Device ${d.device_id}`}</td>
         <td class="dim">{d.class ?? d.class_code}</td>
@@ -62,7 +62,7 @@
     </tr>
   </thead>
   <tbody>
-    {#each usb as d (d.port)}
+    {#each usb as d, i (i)}
       <tr>
         <td>{d.name ?? `Device ${d.product_id}`}</td>
         <td class="dim">{d.class ?? "—"}</td>

@@ -11,7 +11,7 @@
 </script>
 
 <dl class="fields">
-  {#each shown as f (f.label)}
+  {#each shown as f, i (i)}
     <div class="row">
       <dt>{f.label}</dt>
       <dd>

@@ -78,12 +78,12 @@
   <div class="bar">
     <button class="btn small" onclick={load} disabled={busy != null}>Refresh</button>
   </div>
-  {#each disks.filter((d) => !d.is_stick) as d (d.name)}
+  {#each disks.filter((d) => !d.is_stick) as d, i (i)}
     <section aria-labelledby={`disk-${d.name}`}>
       <h2 id={`disk-${d.name}`}>{d.model ?? d.name}</h2>
       <p class="dim">{size(d.size)}{d.transport ? `, ${d.transport.toUpperCase()}` : ""}{d.removable ? ", removable" : ""}{app.mode === "pro" ? `, ${d.path}` : ""}</p>
 
-      {#each d.partitions as p (p.name)}
+      {#each d.partitions as p, j (j)}
         <div class="part" class:busy={busy === p.name}>
           <div class="what">
             <h3>{name(p)}</h3>

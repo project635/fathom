@@ -141,7 +141,7 @@
 {#if !running && skipped.length}
   <div class="note" role="status">
     <p><strong>Not tested in this run:</strong></p>
-    <ul>{#each skipped as s (s)}<li>{s}</li>{/each}</ul>
+    <ul>{#each skipped as s, i (i)}<li>{s}</li>{/each}</ul>
   </div>
 {/if}
 {#if bench.error}<p class="note risk" role="alert">{bench.error}</p>{/if}

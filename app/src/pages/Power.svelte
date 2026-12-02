@@ -17,7 +17,7 @@
   <p class="ac">Power adapter: <strong>{p.ac_online ? "plugged in" : "not plugged in"}</strong></p>
 {/if}
 
-{#each p.batteries as b (b.name)}
+{#each p.batteries as b, i (i)}
   <Section
     title={[b.manufacturer, b.model].filter(Boolean).join(" ") || "Battery"}
     meta={b.technology}
