@@ -19,7 +19,7 @@
   sub="Network adapters in this computer. Fathom stays offline, so they show as not in use."
 />
 
-{#each s.network as n (n.interface)}
+{#each s.network as n, i (i)}
   <Section title={n.name ?? n.interface} meta={`${n.kind}, ${n.bus ?? "unknown bus"}`}>
     <FieldList
       fields={[

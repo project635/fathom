@@ -100,6 +100,10 @@
       </div>
     {/if}
     <main bind:this={main}>
+      <!-- A page that fails to render says so (instead of leaving the previous
+           page on screen); switching page starts it fresh. -->
+      {#key `${app.page}|${app.record?.id ?? ""}`}
+        <svelte:boundary onerror={(e) => console.error("page failed:", e)}>
       {#if app.error}
         <div class="state">
           <h1>Fathom could not read this machine</h1>
@@ -169,6 +173,15 @@
       {:else if app.page === "reports"}
         <Reports />
       {/if}
+          {#snippet failed(error, reset)}
+            <div class="state">
+              <h1>This page could not be shown</h1>
+              <p>Fathom hit an error drawing it: {error instanceof Error ? error.message : String(error)}</p>
+              <button onclick={reset}>Try again</button>
+            </div>
+          {/snippet}
+        </svelte:boundary>
+      {/key}
       {#if app.info && !app.viewer}
         <div class="term-host" hidden={app.page !== "terminal"}><Terminal active={app.page === "terminal"} /></div>
       {/if}

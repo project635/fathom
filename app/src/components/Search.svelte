@@ -62,7 +62,7 @@
         aria-label="Search"
       />
       <ul role="listbox">
-        {#each hits as h, i (h.title + h.page)}
+        {#each hits as h, i (i)}
           <li role="option" aria-selected={i === cursor}>
             <button onclick={() => app.go(h.page)} onmouseenter={() => (cursor = i)}>
               <span class="t">{h.title}</span>

@@ -60,7 +60,7 @@
 
 {#each found as i (i.id)}<InsightNote insight={i} />{/each}
 
-{#each mods as m, i (m.locator ?? i)}
+{#each mods as m, i (i)}
   <Section
     title={m.locator ?? `Module ${i + 1}`}
     meta={[memSize(m.size_bytes), m.kind, m.part_number].filter(Boolean).join(", ")}

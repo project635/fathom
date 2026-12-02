@@ -127,7 +127,7 @@
     <h3>Registry files</h3>
     <table class="data-table small">
       <tbody>
-        {#each report.hive_sizes as [name, bytes] (name)}
+        {#each report.hive_sizes as [name, bytes], i (i)}
           <tr><td>{name}</td><td class="num">{(bytes / 1024 / 1024).toFixed(1)} MB</td></tr>
         {/each}
       </tbody>

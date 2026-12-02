@@ -174,6 +174,35 @@ def stick_copy(name, size_gib=4):
 ok = True
 scale = 1 if KVM else 4  # software emulation is much slower
 
+# Typing through QMP: characters to key presses (US layout).
+SHIFTED = {"&": "7", ">": "dot", "_": "minus", "|": "backslash", ":": "semicolon"}
+NAMED = {" ": "spc", "/": "slash", ".": "dot", "-": "minus", "\n": "ret", ";": "semicolon"}
+
+
+def keys(qmp, text):
+    for ch in text:
+        if ch in SHIFTED:
+            ks = ["shift", SHIFTED[ch]]
+        elif ch.isupper():
+            ks = ["shift", ch.lower()]
+        else:
+            ks = [NAMED.get(ch, ch)]
+        qmp.cmd("send-key", keys=[{"type": "qcode", "data": k} for k in ks])
+        time.sleep(0.08)
+
+
+def terminal_check(qmp):
+    """Open the Terminal page with Ctrl+K and run commands in the on-screen
+    shell; the last one writes a file the test reads back from FATHOM-DATA."""
+    qmp.cmd("send-key", keys=[{"type": "qcode", "data": "ctrl"}, {"type": "qcode", "data": "k"}])
+    time.sleep(1.5)
+    keys(qmp, "terminal\n")
+    time.sleep(4 * scale)
+    keys(qmp, "cd / && pwd && ls && ls > /var/lib/fathom/data/Fathom/terminal-check.txt\n")
+    time.sleep(3 * scale)
+    qmp.cmd("screendump", filename=f"{OUT}/terminal.png", format="png")
+
+
 # 1. UEFI with Secure Boot enforcing
 uefi_disk = stick_copy("uefi")
 shutil.copyfile(OVMF_VARS, "/tmp/ovmf-vars.fd")
@@ -200,7 +229,7 @@ hardware = [
     "-nic", "user,model=e1000e",
 ]
 ok &= boot("uefi-secureboot", uefi_disk, uefi_fw,
-           [s * scale for s in (8, 30, 60)], shutdown=True, extra=hardware, pages=True)
+           [s * scale for s in (8, 30, 60)], shutdown=True, extra=hardware, pages=True, after=terminal_check)
 
 table = subprocess.run(["sgdisk", "-p", uefi_disk], capture_output=True, text=True).stdout
 print(table)
@@ -265,7 +294,9 @@ def load_windows_side(mnt):
     if os.path.exists(hw):
         with open(hw, "rb") as f:
             hw_head = f.read(2)
-    return {"exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs,
+    term = f"{mnt}/Fathom/terminal-check.txt"
+    term_ls = open(term).read().split() if os.path.exists(term) else []
+    return {"term_ls": term_ls, "exe_head": head, "exe_size": os.path.getsize(exe) if head else 0, "records": recs,
             "hw_head": hw_head, "hw_size": os.path.getsize(hw) if hw_head else 0}
 
 win = (read_data(uefi_disk, load_windows_side) if "FATHOM-DATA" in table else None) or {}
@@ -273,6 +304,7 @@ for what, passed in {
     "Fathom.exe copied to FATHOM-DATA for Windows": win.get("exe_head") == b"MZ" and win.get("exe_size", 0) > 1_000_000,
     "Hivewright.exe copied to FATHOM-DATA next to it": win.get("hw_head") == b"MZ" and win.get("hw_size", 0) > 1_000_000,
     "dated hardware record saved in Fathom/snapshots": any(r.endswith(".json") for r in win.get("records", [])),
+    "Terminal page: typed commands ran (cd / and ls)": {"bin", "etc", "usr"} <= set(win.get("term_ls", [])),
 }.items():
     print(("PASS: " if passed else "FAIL: ") + what)
     ok &= passed

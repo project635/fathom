@@ -210,7 +210,7 @@
           <p class="small">{ADVICE[e.part]}</p>
         </div>
       {/each}
-      {#each run.warnings as w (w)}<p class="small dim">{w}</p>{/each}
+      {#each run.warnings as w, i (i)}<p class="small dim">{w}</p>{/each}
     </section>
   {/if}
 

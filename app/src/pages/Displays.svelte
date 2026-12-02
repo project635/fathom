@@ -10,7 +10,7 @@
 
 <PageHead title="Displays" sub="Monitors connected right now, identified from the information they send to the computer (EDID)." />
 
-{#each s.displays as d (d.connector)}
+{#each s.displays as d, i (i)}
   <Section
     title={d.name ?? ([d.manufacturer ?? d.manufacturer_code, d.product_code].filter(Boolean).join(" ") || "Unnamed display")}
     meta={`${d.connection} (${d.connector})`}

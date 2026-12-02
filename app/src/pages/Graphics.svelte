@@ -40,7 +40,7 @@
 
 {#if s.drivers}<DriverKey d={s.drivers} />{/if}
 
-{#each s.graphics as g (g.address)}
+{#each s.graphics as g, i (i)}
   <Section
     title={g.name ?? "Unknown graphics adapter"}
     meta={[g.vendor, g.integrated ? "Built into the processor" : "Graphics card"].filter(Boolean).join(", ")}
