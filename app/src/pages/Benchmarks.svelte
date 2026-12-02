@@ -99,9 +99,14 @@
 />
 
 {#if !canRun}
-  <p class="note viewer-note" role="status">
-    Saved results{latestPc ? ` for ${latestPc}` : ""}. Benchmarks run on the Fathom stick; use Compare PCs (Pro view) to see every PC.
-  </p>
+  <div class="notice viewer-howto" role="note">
+    <p><strong>Benchmarks run from the Fathom stick.</strong> Inside Windows, background work would skew the scores, so this page shows saved results{latestPc ? ` (below: ${latestPc})` : ""}.</p>
+    <ol>
+      <li>Restart this PC from the Fathom stick.</li>
+      <li>Open <strong>Benchmarks</strong> and choose <strong>Run all benchmarks</strong> (or one group).</li>
+      <li>Back in Windows, the new results appear here. <strong>Compare PCs</strong> (Pro view) lines up every PC.</li>
+    </ol>
+  </div>
 {:else}
 <div class="runbar" class:active={running}>
   {#if running && status}
@@ -301,6 +306,13 @@
 {/if}
 
 <style>
+  .viewer-howto {
+    margin-bottom: var(--space-5);
+  }
+  .viewer-howto p,
+  .viewer-howto ol {
+    margin: 0 0 var(--space-2);
+  }
   .runbar {
     display: flex;
     align-items: center;

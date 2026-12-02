@@ -142,9 +142,18 @@
 {#if status?.error}<p class="note bad" role="alert">{status.error}</p>{/if}
 
 {#if app.viewer}
-  <p class="note" role="status">
-    {run ? `Saved stability test of ${run.machine.label}.` : "No stability test saved yet."} The test runs on the Fathom stick.
-  </p>
+  <div class="notice viewer-howto" role="note">
+    <p>
+      <strong>The stability test runs from the Fathom stick.</strong> It needs full control of the processor, memory and
+      graphics card, which Windows does not give.
+      {run ? `Below: the saved test of ${run.machine.label}.` : "No stability test is saved yet."}
+    </p>
+    <ol>
+      <li>Restart this PC from the Fathom stick.</li>
+      <li>Open <strong>Stability test</strong>, choose the parts and length, and start it.</li>
+      <li>Back in Windows, the result appears here.</li>
+    </ol>
+  </div>
 {:else if !running}
   <section class="card setup" aria-labelledby="setup-title">
     <h2 id="setup-title" class="visually-hidden">Set up the test</h2>
@@ -253,6 +262,13 @@
 {/if}
 
 <style>
+  .viewer-howto {
+    margin-bottom: var(--space-5);
+  }
+  .viewer-howto p,
+  .viewer-howto ol {
+    margin: 0 0 var(--space-2);
+  }
   .card {
     max-width: 1100px;
     margin: var(--space-4) 0;
