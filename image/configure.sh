@@ -31,6 +31,9 @@ chown root:root /etc/sudoers.d/fathom
 chmod 0440 /etc/sudoers.d/fathom
 visudo -c -f /etc/sudoers.d/fathom
 systemctl enable fathom-data.service fathom-drivers.service fathomd.service fathom-kiosk.service fathom-selftest.service
+# No login prompt on tty1 either: the kiosk or the text session owns it. The
+# kiosk user has no password, so a login would bypass the app and its lock.
+systemctl mask getty@tty1.service
 systemctl set-default graphical.target
 # Nothing to sync, nothing to talk to: keep boot fast and quiet.
 systemctl mask apt-daily.timer apt-daily-upgrade.timer e2scrub_reap.service \

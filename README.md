@@ -7,7 +7,7 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: 1.3.** The image boots into the app and reads the processor, board and
+> **Status: 1.4.** The image boots into the app and reads the processor, board and
 > firmware, memory modules with XMP/EXPO profiles, graphics, displays, drives with
 > SMART health, network adapters, every PCI and USB device, and batteries. Sensors
 > update every second with graphs, the Insights page lists everything worth acting
@@ -18,7 +18,8 @@ tell you what is wrong, not just list values.
 > and checked against spec. **Fathom for Windows** reads the PC it runs on live,
 > opens the stick's saved results inside Windows and moves them to the PC to free space.
 > On the stick, **Drives**, a **Terminal** and **Hivewright** work on the PC's own
-> drives and on an installed Windows' registry while Windows is not running.
+> drives and on an installed Windows' registry while Windows is not running. An
+> optional **lock** asks for a Google Authenticator code or a PIN first.
 
 ## Using it
 
@@ -239,6 +240,31 @@ that no longer starts.
     FATHOM-DATA (`hivewright/undo/<session>`) and the change is journaled there,
     so it can be undone later, even from another boot. Changes need FATHOM-DATA.
 
+### The lock (Security page)
+
+Fathom can ask for a code before showing anything: on the stick (including the
+text-summary boot entry) and in Fathom for Windows. It is off until you set it up.
+
+- **Setup** (Security page): choose a PIN of 6 to 12 digits, scan the QR code with
+  Google Authenticator (or any authenticator app) and enter the code it shows,
+  then write down the 10 recovery codes, which are shown once.
+- **Unlocking:** a code from the app, the PIN, or a recovery code (each works once).
+  The PIN works when a PC's clock is wrong. Codes are accepted for whole-hour clock
+  offsets too, because Windows keeps the PC's clock in local time.
+- **Wrong guesses:** after three, each try waits longer (5 seconds, doubling, up to
+  15 minutes), and restarting does not reset the wait.
+- **Lock** in the top bar locks again; the Security page changes the PIN, sets up a
+  new phone, makes new recovery codes, or turns the lock off (after one more code).
+- **Fathom for Windows** uses the plugged-in stick's lock and keeps a copy on the PC,
+  so it also asks when the stick is not plugged in.
+- **What it is:** a lock against people using Fathom without you, not encryption.
+  The settings are in `Fathom\lock.json` on FATHOM-DATA (the PIN and recovery codes
+  only as Argon2id hashes). Someone with the stick and another computer can read
+  saved results or delete that file to remove the lock; that is also the way back in
+  if the phone, PIN and recovery codes are all lost.
+- The stick also has no login prompts on other consoles (Ctrl+Alt+F2…), and
+  "load into memory" still reads FATHOM-DATA, so neither skips the lock.
+
 ### Fathom for Windows
 
 Plug the stick into a Windows PC and open **`Fathom.exe`** on its **FATHOM-DATA**
@@ -294,6 +320,7 @@ release page as a portable `.exe` and as an installer.
 | 5 | One-click full checkup; HTML, JSON and PDF reports; v1.0 ✔ |
 | 6 | Fathom for Windows: saved results and verified move off the stick (1.1) ✔; this PC's hardware live inside Windows, motherboard voltages (1.2) ✔ |
 | 7 | Drives, Terminal and offline Hivewright on the stick; Hivewright.exe on the stick for Windows (1.3) ✔ |
+| 8 | Lock with Google Authenticator codes or a PIN, on the stick and in Fathom for Windows (1.4) ✔ |
 
 ## How it is built
 
@@ -378,7 +405,9 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   third boot `fathom.autotools` runs the offline tools self-check as the kiosk
   user: drives through the sudo helper, read-only for the hibernated one and
   changes refused, a scan that finds the planted leftovers for every user, clean,
-  backups, undo, and the Terminal's root shell. The Windows job builds Hivewright.exe
+  backups, undo, and the Terminal's root shell. A fourth boot sets up a lock on the
+  stick, checks that a wrong code is refused, and unlocks it with an authenticator
+  code the test computes itself. The Windows job builds Hivewright.exe
   (and checks it starts), the sensor helper, has it read the runner and
   checks the report converts into a full snapshot, installs PawnIO with the
   one-click path and records whether it needed a restart, runs the library tests
@@ -457,4 +486,5 @@ install it.
 
 Offline registry access uses libhivex (LGPL-2.1, from libguestfs), loaded at run
 time from Debian's `libhivex0` package. Its "minimal" test hive is included in
-`crates/fathom-core/tests/fixtures/` for tests. The Terminal uses xterm.js (MIT).
+`crates/fathom-core/tests/fixtures/` for tests. The Terminal uses xterm.js (MIT). The lock uses the RustCrypto
+`hmac`, `sha1` and `argon2` crates and `qrcode` (MIT or Apache-2.0).

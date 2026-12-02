@@ -333,11 +333,12 @@ jobs:
       - name: Test disk with made-up Windows
         run: |
           sudo apt-get install -y -qq ntfs-3g libhivex0 >/dev/null
-          cargo build -q -p fathom-core --example fake-windows
+          cargo build -q -p fathom-core --example fake-windows --example make-lock
           sudo image/make-test-windows.sh /tmp/sata-windows.img target/debug/examples/fake-windows
       - name: Boot (UEFI Secure Boot + legacy BIOS)
         env:
           FATHOM_TEST_WINDOWS: /tmp/sata-windows.img
+          FATHOM_MAKE_LOCK: target/debug/examples/make-lock
         run: python3 image/test-boot.py out/*.img boot-test
       - uses: actions/upload-artifact@v4
         if: always()
