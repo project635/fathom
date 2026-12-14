@@ -7,7 +7,7 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: 1.4.** The image boots into the app and reads the processor, board and
+> **Status: 1.5.** The image boots into the app and reads the processor, board and
 > firmware, memory modules with XMP/EXPO profiles, graphics, displays, drives with
 > SMART health, network adapters, every PCI and USB device, and batteries. Sensors
 > update every second with graphs, the Insights page lists everything worth acting
@@ -17,8 +17,8 @@ tell you what is wrong, not just list values.
 > newer motherboard sensor drivers are included, and motherboard voltages are named
 > and checked against spec. **Fathom for Windows** reads the PC it runs on live,
 > opens the stick's saved results inside Windows and moves them to the PC to free space.
-> On the stick, **Drives**, a **Terminal** and **Hivewright** work on the PC's own
-> drives and on an installed Windows' registry while Windows is not running. An
+> On the stick, **Drives**, a **Terminal** with a cheat sheet and **Hivewright** work
+> on the PC's own drives and on an installed Windows' registry while Windows is not running. An
 > optional **lock** asks for a Google Authenticator code or a PIN first.
 
 ## Using it
@@ -220,6 +220,19 @@ that no longer starts.
   - **Open in terminal** and **Open in Hivewright** start from a partition.
 - **Terminal** is a root shell with full rights over the PC's drives. Shells keep
   running when you switch pages; open as many as you need.
+  - **Cheat sheet** (button, or **F1**) opens beside the terminal: commands for
+    finding the PC's drives, getting around, copying files between drives and onto
+    FATHOM-DATA (`cp`, `rsync` with progress), finding files by name, type, size,
+    date or text, looking inside files, disk space, archives and careful deletes,
+    plus a filter box. **Clicking a command types it at the prompt without running
+    it**; highlighted words (FILE, DESTINATION…) are yours to replace, then press
+    Enter. **Your drives** lists the partitions open on the Drives page and
+    FATHOM-DATA, one click to `cd` there.
+  - The stick includes `rsync`, `nano` (editor), `tree`, `file`, `ncdu` (disk usage
+    browser) and `unzip` alongside the standard commands.
+  - FATHOM-DATA is exFAT, which cannot store Linux owners and permissions, so the
+    sheet copies with `cp -r --preserve=timestamps` and `rsync -rt`, not `cp -a` or
+    `rsync -a` (those report errors there).
 - **Hivewright** is the registry tool from
   [Hivewright](https://github.com/project635/personal-registry-cleaner), working on
   an installed Windows that is not running:
@@ -321,6 +334,7 @@ release page as a portable `.exe` and as an installer.
 | 6 | Fathom for Windows: saved results and verified move off the stick (1.1) ✔; this PC's hardware live inside Windows, motherboard voltages (1.2) ✔ |
 | 7 | Drives, Terminal and offline Hivewright on the stick; Hivewright.exe on the stick for Windows (1.3) ✔ |
 | 8 | Lock with Google Authenticator codes or a PIN, on the stick and in Fathom for Windows (1.4) ✔ |
+| 9 | Terminal cheat sheet, every command tested on the image (1.5) ✔ |
 
 ## How it is built
 
@@ -405,7 +419,10 @@ image/               Debian 13 live image recipe, boot menus, first-boot service
   third boot `fathom.autotools` runs the offline tools self-check as the kiosk
   user: drives through the sudo helper, read-only for the hibernated one and
   changes refused, a scan that finds the planted leftovers for every user, clean,
-  backups, undo, and the Terminal's root shell. A fourth boot sets up a lock on the
+  backups, undo, the Terminal's root shell, and **every Terminal cheat sheet
+  command**, run through that shell against a made-up user's files (copies between
+  the Windows partitions and FATHOM-DATA, finds, archives, deletes; the sheet and
+  the test read the same `offline/cheatsheet.json`). A fourth boot sets up a lock on the
   stick, checks that a wrong code is refused, and unlocks it with an authenticator
   code the test computes itself. The Windows job builds Hivewright.exe
   (and checks it starts), the sensor helper, has it read the runner and

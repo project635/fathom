@@ -5,7 +5,8 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // fs.allow: the Terminal cheat sheet reads ../crates/fathom-core/src/offline/cheatsheet.json.
+  server: { port: 1420, strictPort: true, fs: { allow: [".."] } },
   build: {
     // WebKitGTK in Debian 13 handles modern JS fine.
     target: "es2022",

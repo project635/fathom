@@ -469,7 +469,7 @@ if snap is not None:
 
     # Offline tools self-check (fathom.autotools): drives through the sudo
     # helper, hibernation refusal, Hivewright scan/clean/undo on the made-up
-    # Windows, and the Terminal's root shell.
+    # Windows, the Terminal's root shell, and every Terminal cheat sheet command.
     if TEST_WINDOWS:
         def load_selftest(mnt):
             p = f"{mnt}/Fathom/selftest-tools.json"
@@ -482,7 +482,10 @@ if snap is not None:
             for st in tools.get("steps", []):
                 print(("PASS: " if st.get("ok") else "FAIL: ") + "offline tools: " + st.get("step", "?")
                       + ("" if st.get("ok") else f" ({st.get('error')})"))
-            ok &= bool(tools.get("ok")) and len(tools.get("steps", [])) >= 14
+            names = {st.get("step") for st in tools.get("steps", [])}
+            cheat = "cheat sheet: every command works on this image" in names
+            print(("PASS: " if cheat else "FAIL: ") + "Terminal cheat sheet commands were run on the image")
+            ok &= bool(tools.get("ok")) and len(tools.get("steps", [])) >= 16 and cheat
         else:
             print("FAIL: offline tools self-check did not run (no selftest-tools.json)")
             ok = False

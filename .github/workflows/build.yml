@@ -34,11 +34,13 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan software driver and WeasyPrint (GPU benchmark, PDF reports)
-        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint libhivex0
+        run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 weasyprint libhivex0 rsync nano tree file ncdu unzip
       - name: Test fathom-core
         # The offline registry tests must run here, not skip.
         env:
           FATHOM_REQUIRE_HIVEX: "1"
+          # The Terminal cheat sheet test runs every command it shows.
+          FATHOM_REQUIRE_TOOLS: "1"
         run: cargo test -p fathom-core
       - name: Clippy
         run: cargo clippy -p fathom-core --all-targets -- -D warnings

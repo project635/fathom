@@ -73,3 +73,12 @@ ntfs-3g
 cryptsetup-bin
 libhivex0
 sudo
+
+# Terminal cheat sheet tools: rsync (copies with progress, resumable),
+# nano (text editor), tree, file, ncdu (disk usage browser), unzip
+rsync
+nano
+tree
+file
+ncdu
+unzip

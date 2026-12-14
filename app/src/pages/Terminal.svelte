@@ -1,6 +1,7 @@
 <!-- Terminal: root shells on this PC's drives (stick only). Stays mounted
      while Fathom runs, so shells keep going when you switch pages. Drives
-     opens one in a partition's folder ("Open in terminal"). -->
+     opens one in a partition's folder ("Open in terminal"). The cheat sheet
+     (button or F1) sits beside the terminal and types commands into it. -->
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import { Terminal as XTerm } from "@xterm/xterm";
@@ -10,6 +11,7 @@
   import { inTauri } from "../lib/api";
   import { onTerm, termClose, termOpen, termResize, termWrite, errText } from "../lib/tools";
   import PageHead from "../components/PageHead.svelte";
+  import CheatSheet from "../components/CheatSheet.svelte";
 
   let { active }: { active: boolean } = $props();
 
@@ -25,6 +27,7 @@
   let current = $state<number | null>(null);
   let error = $state<string | null>(null);
   let unlisten: (() => void) | null = null;
+  let sheetOpen = $state(false);
 
   const dark = $derived(app.theme === "dark");
   const theme = () =>
@@ -51,6 +54,15 @@
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.onData((d) => void termWrite(id, d));
+      // F1 toggles the cheat sheet instead of reaching the shell.
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.key !== "F1") return true;
+        if (e.type === "keydown") {
+          e.preventDefault();
+          sheetOpen = !sheetOpen;
+        }
+        return false;
+      });
       term.onResize(({ cols, rows }) => void termResize(id, cols, rows));
       tabs.push({ id, title: cwd ? cwd.split("/").pop() || cwd : "root", term, fit, el: null, exited: false });
       current = id;
@@ -74,6 +86,32 @@
     tabs = tabs.filter((x) => x.id !== id);
     current = tabs.at(-1)?.id ?? null;
   }
+
+  /** Cheat sheet click: type the text at the prompt of the terminal on
+   *  screen (opening one if needed), without pressing Enter. */
+  async function typeIn(text: string) {
+    let t = tabs.find((x) => x.id === current && !x.exited);
+    if (!t) {
+      await open(null);
+      t = tabs.find((x) => x.id === current);
+    }
+    if (!t) return;
+    await termWrite(t.id, text);
+    t.term.focus();
+  }
+
+  // F1 anywhere on the Terminal page (the terminal itself handles its own).
+  function onKey(e: KeyboardEvent) {
+    if (!active || e.key !== "F1" || (e.target as HTMLElement | null)?.closest?.(".xterm")) return;
+    e.preventDefault();
+    sheetOpen = !sheetOpen;
+  }
+  // The panel changes the terminal's width: refit.
+  $effect(() => {
+    sheetOpen;
+    const t = tabs.find((x) => x.id === current);
+    if (active && t) tick().then(() => t.fit.fit());
+  });
 
   // Drives asked for a terminal in a partition's folder.
   $effect(() => {
@@ -114,6 +152,8 @@
   });
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <PageHead title="Terminal" sub="A root shell with full rights over this PC's drives. Drives opens one in a partition's folder." />
 
 {#if !inTauri()}<p class="notice">Preview: no shell runs in the browser; typing is echoed.</p>{/if}
@@ -127,13 +167,21 @@
     </div>
   {/each}
   <button class="btn small" onclick={() => open(null)}>New terminal</button>
+  <button class="btn small sheet-btn" aria-expanded={sheetOpen} onclick={() => (sheetOpen = !sheetOpen)}>
+    {sheetOpen ? "Hide cheat sheet" : "Cheat sheet"} (F1)
+  </button>
 </div>
 
-<div class="screens">
-  {#each tabs as t (t.id)}
-    <div class="screen" hidden={t.id !== current} bind:this={t.el}></div>
-  {/each}
-  {#if tabs.length === 0}<p class="empty-state">No terminal open.</p>{/if}
+<div class="work" class:with-sheet={sheetOpen}>
+  <div class="screens">
+    {#each tabs as t (t.id)}
+      <div class="screen" hidden={t.id !== current} bind:this={t.el}></div>
+    {/each}
+    {#if tabs.length === 0}<p class="empty-state">No terminal open.</p>{/if}
+  </div>
+  {#if sheetOpen}
+    <CheatSheet ontype={(text) => void typeIn(text)} onclose={() => (sheetOpen = false)} />
+  {/if}
 </div>
 
 <style>
@@ -164,9 +212,22 @@
     padding: 4px 8px;
     color: var(--text-2);
   }
-  .screens {
+  .sheet-btn {
+    margin-left: auto;
+  }
+  .work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
     height: calc(100vh - var(--topbar-h) - var(--strip-h) - 260px);
     min-height: 320px;
+  }
+  .work.with-sheet {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+  }
+  .screens {
+    height: 100%;
+    min-height: 0;
   }
   .screen {
     height: 100%;

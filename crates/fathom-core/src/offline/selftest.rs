@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
+use super::cheatsheet;
 use super::drives::{self, WinState};
 use super::journal;
 use super::scan;
@@ -111,10 +112,53 @@ pub fn run(data: &Path) -> Value {
         Err(e) => Err(e.to_string()),
     });
 
+    // 5. The Terminal cheat sheet: every command it shows, run through the
+    //    same root shell, with the clean Windows open for changes, the
+    //    hibernated one read-only, and FATHOM-DATA as the place to save.
+    if let (Some(c), Some(h)) = (&clean, &hib) {
+        let (w, hm) = (drives::mount(&c.name, true), drives::mount(&h.name, false));
+        step(s, "cheat sheet: drives open", match (&w, &hm) {
+            (Ok(a), Ok(b)) => Ok(json!([a, b])),
+            (a, b) => Err(format!("{a:?} {b:?}")),
+        });
+        if let (Ok(w), Ok(hm)) = (&w, &hm) {
+            step(s, "cheat sheet: every command works on this image", cheatsheet_run(w, hm, data));
+        }
+        let _ = drives::unmount(&c.name);
+        let _ = drives::unmount(&h.name);
+    }
+
     let all_ok = steps.iter().all(|v| v["ok"] == json!(true));
     let result = json!({ "ok": all_ok, "steps": steps });
     let dir = data.join("Fathom");
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(dir.join("selftest-tools.json"), serde_json::to_vec_pretty(&result).unwrap_or_default());
     result
+}
+
+/// Runs the cheat sheet's commands through the Terminal's root shell.
+fn cheatsheet_run(win: &str, hib: &str, data: &Path) -> Result<Value, String> {
+    use std::io::Write as _;
+    let checks = cheatsheet::checks()?;
+    let script = cheatsheet::script(&checks, win, hib, &data.to_string_lossy());
+    let file = std::env::temp_dir().join("fathom-cheatsheet-test.sh");
+    std::fs::write(&file, script).map_err(|e| e.to_string())?;
+    let mut child = std::process::Command::new("sudo")
+        .args(["-n", "/usr/lib/fathom/root-shell", "/"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    if let Some(mut i) = child.stdin.take() {
+        let _ = i.write_all(format!("bash {}; exit\n", file.display()).as_bytes());
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&file);
+    let bad = cheatsheet::failures(&checks, &String::from_utf8_lossy(&out.stdout));
+    if bad.is_empty() {
+        Ok(json!(format!("{} commands ran", checks.len())))
+    } else {
+        Err(serde_json::to_string(&bad.iter().map(|(l, rc, e)| json!({ "command": l, "exit": rc, "error": e })).collect::<Vec<_>>()).unwrap_or_default())
+    }
 }
