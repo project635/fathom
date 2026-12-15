@@ -31,6 +31,71 @@ pub fn set(h: &mut Hive, key: &str, v: RawValue) {
     h.set_value(n, &v).expect("set value");
 }
 
+/// A user's everyday files, for the Terminal cheat sheet's boot test
+/// (offline/cheatsheet.json runs its commands against these): text with a
+/// word to grep for, a real JPEG header for `file`, a 20 KB file for
+/// `find -size`, and a zip.
+pub fn user_files(r: &Path) -> Result<(), String> {
+    let io = |e: std::io::Error| e.to_string();
+    let home = r.join("Users/Sam");
+    for d in ["Documents", "Pictures", "Videos", "Desktop"] {
+        std::fs::create_dir_all(home.join(d)).map_err(io)?;
+    }
+    std::fs::write(home.join("Documents/Tax Return 2025.txt"), b"Federal return\nRefund: 412.00\n").map_err(io)?;
+    std::fs::write(home.join("Documents/notes.txt"), b"Things to back up:\n- Pictures\n- Documents\n").map_err(io)?;
+    // Smallest JFIF header `file` recognises as JPEG.
+    let mut jpg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00];
+    jpg.extend_from_slice(&[0xFF, 0xD9]);
+    std::fs::write(home.join("Pictures/beach.jpg"), &jpg).map_err(io)?;
+    std::fs::write(home.join("Videos/big.bin"), vec![0u8; 20_000]).map_err(io)?;
+    std::fs::write(home.join("Documents/photos.zip"), stored_zip("a.txt", b"inside the zip\n")).map_err(io)
+}
+
+/// A one-file zip, stored (not compressed), so no zip library is needed.
+fn stored_zip(name: &str, data: &[u8]) -> Vec<u8> {
+    // CRC-32 (IEEE), bit by bit; fine for a few bytes.
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+        }
+    }
+    let crc = !crc;
+    let (n, len) = (name.len() as u16, data.len() as u32);
+    let mut z = Vec::new();
+    // Local file header.
+    z.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+    for v in [20u16, 0, 0, 0, 0x21] { z.extend_from_slice(&v.to_le_bytes()); } // version, flags, method, time, date (1980-01-01)
+    z.extend_from_slice(&crc.to_le_bytes());
+    z.extend_from_slice(&len.to_le_bytes());
+    z.extend_from_slice(&len.to_le_bytes());
+    z.extend_from_slice(&n.to_le_bytes());
+    z.extend_from_slice(&0u16.to_le_bytes());
+    z.extend_from_slice(name.as_bytes());
+    z.extend_from_slice(data);
+    // Central directory.
+    let cd = z.len() as u32;
+    z.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+    for v in [20u16, 20, 0, 0, 0, 0x21] { z.extend_from_slice(&v.to_le_bytes()); }
+    z.extend_from_slice(&crc.to_le_bytes());
+    z.extend_from_slice(&len.to_le_bytes());
+    z.extend_from_slice(&len.to_le_bytes());
+    z.extend_from_slice(&n.to_le_bytes());
+    for v in [0u16, 0, 0, 0] { z.extend_from_slice(&v.to_le_bytes()); } // extra, comment, disk, internal attrs
+    z.extend_from_slice(&0u32.to_le_bytes()); // external attrs
+    z.extend_from_slice(&0u32.to_le_bytes()); // local header offset
+    z.extend_from_slice(name.as_bytes());
+    let cd_len = z.len() as u32 - cd;
+    // End of central directory.
+    z.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+    for v in [0u16, 0, 1, 1] { z.extend_from_slice(&v.to_le_bytes()); }
+    z.extend_from_slice(&cd_len.to_le_bytes());
+    z.extend_from_slice(&cd.to_le_bytes());
+    z.extend_from_slice(&0u16.to_le_bytes());
+    z
+}
+
 /// Windows 11 Pro on C:, users Sam and Alex, one installed program, one font.
 pub fn base(r: &Path) -> Result<(), String> {
     for f in ["Windows/System32/config/SOFTWARE", "Windows/System32/config/SYSTEM", "Windows/System32/config/DEFAULT"] {

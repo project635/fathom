@@ -1,0 +1,111 @@
+{
+  "_about": "Terminal cheat sheet. One file for the app's side panel (app/src/components/CheatSheet.svelte) and the boot test (offline/selftest.rs), so every command shown is one that ran on the real image. {WORD} is a placeholder: shown highlighted, typed as WORD for you to replace. 'try' is the concrete form the boot test runs (default: cmd); $WIN is the fully shut down test Windows opened with changes allowed, $HIB the hibernated one opened read-only, $DATA is FATHOM-DATA; tests start in $WIN/Users/Sam. 'exists' means the command is interactive, so the test only checks it is installed.",
+  "sections": [
+    {
+      "id": "drives",
+      "title": "Find this PC's drives",
+      "note": "Open a partition on the Drives page first (read-only, or with changes allowed). It then appears under /run/fathom-drives/mnt/.",
+      "items": [
+        { "cmd": "lsblk -f", "what": "Every drive and partition: file system, label, free space and where it is open" },
+        { "cmd": "lsblk -d -o NAME,SIZE,TRAN,MODEL", "what": "Each physical drive with its size, connection (nvme, sata, usb) and model" },
+        { "cmd": "ls /run/fathom-drives/mnt", "what": "Partitions opened from the Drives page" },
+        { "cmd": "findmnt -t fuseblk,ntfs3,exfat,vfat,ext4", "what": "Open Windows (NTFS shows as fuseblk), exFAT, FAT and Linux partitions, and how they are open (ro = read-only, rw = changes allowed)" },
+        { "cmd": "df -h", "what": "Size and free space of everything that is open" }
+      ]
+    },
+    {
+      "id": "move",
+      "title": "Get around",
+      "items": [
+        { "cmd": "pwd", "what": "Show the folder you are in" },
+        { "cmd": "ls -lah", "what": "List everything here, hidden files included, with readable sizes and dates" },
+        { "cmd": "ls -lt | head -n 20", "what": "The 20 most recently changed items here" },
+        { "cmd": "cd {FOLDER}", "what": "Go into a folder (Tab completes the name)", "try": "cd Documents" },
+        { "cmd": "cd \"Program Files\"", "what": "Names with spaces need quotes", "try": "cd \"$WIN/Program Files\"" },
+        { "cmd": "cd ..", "what": "Go up one folder" },
+        { "cmd": "cd -", "what": "Go back to the previous folder", "try": "cd Documents && cd -" },
+        { "cmd": "tree -L 2 -d", "what": "Folder tree, two levels deep" },
+        { "cmd": "tree -L 2 -h", "what": "Files and folders, two levels deep, with sizes" }
+      ]
+    },
+    {
+      "id": "copy",
+      "title": "Copy files between drives",
+      "note": "Copies work into a partition opened with changes allowed, or into FATHOM-DATA (/var/lib/fathom/data). A read-only partition gives \"Read-only file system\": open it again on the Drives page with Allow changes.",
+      "items": [
+        { "cmd": "cp -v {FILE} {DESTINATION}/", "what": "Copy one file", "try": "cp -v \"Documents/Tax Return 2025.txt\" \"$DATA/cheatsheet-test/\"" },
+        { "cmd": "cp -rv --preserve=timestamps {FOLDER} {DESTINATION}/", "what": "Copy a folder and everything in it, keeping file dates", "try": "cp -rv --preserve=timestamps Pictures \"$DATA/cheatsheet-test/\"" },
+        { "cmd": "rsync -rt --modify-window=1 --info=progress2 {FOLDER}/ {DESTINATION}/", "what": "Copy a big folder with an overall progress line. Run it again to finish an interrupted copy: done files are skipped", "try": "rsync -rt --modify-window=1 --info=progress2 Documents/ \"$DATA/cheatsheet-test/Documents/\"" },
+        { "cmd": "rsync -rc --dry-run --itemize-changes {FOLDER}/ {DESTINATION}/", "what": "Check a copy: lists any file that differs. Nothing listed means it matches", "try": "test -z \"$(rsync -rc --dry-run --itemize-changes Documents/ \"$DATA/cheatsheet-test/Documents/\")\"" },
+        { "cmd": "mkdir -p /var/lib/fathom/data/Recovered", "what": "Make a folder on FATHOM-DATA to copy into", "try": "mkdir -p \"$DATA/cheatsheet-test/Recovered\"" },
+        { "cmd": "cp -rv --preserve=timestamps {FOLDER} /var/lib/fathom/data/Recovered/", "what": "Save a folder from this PC onto the stick", "try": "cp -rv --preserve=timestamps \"$HIB/Users\" \"$DATA/cheatsheet-test/Recovered/\"" },
+        { "cmd": "mv -v {OLD_NAME} {NEW_NAME}", "what": "Rename or move (on the same drive)", "try": "cp Documents/notes.txt Documents/notes-copy.txt && mv -v Documents/notes-copy.txt Documents/notes-renamed.txt" },
+        { "cmd": "cp -v {FILE} {FILE}.bak", "what": "Keep a backup before changing a file", "try": "cp -v Documents/notes.txt Documents/notes.txt.bak" }
+      ]
+    },
+    {
+      "id": "find",
+      "title": "Find files",
+      "note": "Searches start in the folder you are in (the dot). Names on Windows drives are case-sensitive here, so -iname ignores case.",
+      "items": [
+        { "cmd": "find . -iname \"*{PART_OF_NAME}*\"", "what": "Find files and folders by name, any case", "try": "find . -iname \"*tax*\" | grep -q \"Tax Return 2025.txt\"" },
+        { "cmd": "find . -type f -iname \"*.{EXTENSION}\"", "what": "Find every file of one type, like jpg, pdf or docx", "try": "find . -type f -iname \"*.jpg\" | grep -q beach.jpg" },
+        { "cmd": "find . -type d -iname \"{FOLDER_NAME}\"", "what": "Find a folder by name", "try": "find \"$WIN\" -type d -iname \"documents\" | grep -q Documents" },
+        { "cmd": "find . -type f -size +1G", "what": "Files bigger than 1 GB (also +500M, +10k)", "try": "find . -type f -size +10k | grep -q big.bin" },
+        { "cmd": "find . -type f -mtime -7", "what": "Files changed in the last 7 days", "try": "find . -type f -mtime -7 | grep -q notes.txt" },
+        { "cmd": "grep -rIil \"{TEXT}\" .", "what": "Files that contain some text, any case (skips programs and pictures)", "try": "grep -rIil \"refund\" . | grep -q \"Tax Return\"" },
+        { "cmd": "find . -iname \"*.{EXTENSION}\" -exec cp -v --backup=numbered {} {DESTINATION}/ \\;", "what": "Find files and copy them all into one folder; same names are kept as name.~1~, name.~2~", "try": "find . -iname \"*.jpg\" -exec cp -v --backup=numbered {} \"$DATA/cheatsheet-test/\" \\;" }
+      ]
+    },
+    {
+      "id": "look",
+      "title": "Look inside files",
+      "items": [
+        { "cmd": "less {FILE}", "what": "Read a file a page at a time: Space for next page, / to search, q to quit", "exists": "less" },
+        { "cmd": "head -n 20 {FILE}", "what": "The first 20 lines", "try": "head -n 20 Documents/notes.txt" },
+        { "cmd": "tail -n 50 {FILE}", "what": "The last 50 lines, handy for logs", "try": "tail -n 50 Documents/notes.txt" },
+        { "cmd": "file {FILE}", "what": "What kind of file it really is, whatever its name says", "try": "file Pictures/beach.jpg | grep -q JPEG" },
+        { "cmd": "nano {FILE}", "what": "Edit a text file: Ctrl+O saves, Ctrl+X quits", "exists": "nano" },
+        { "cmd": "unzip -l {ARCHIVE}.zip", "what": "List what is inside a zip", "try": "unzip -l Documents/photos.zip | grep -q a.txt" },
+        { "cmd": "unzip {ARCHIVE}.zip -d {DESTINATION}", "what": "Unpack a zip into a folder", "try": "unzip -o Documents/photos.zip -d \"$DATA/cheatsheet-test/unzipped\" && test -f \"$DATA/cheatsheet-test/unzipped/a.txt\"" },
+        { "cmd": "tar -czf /var/lib/fathom/data/{NAME}.tar.gz {FOLDER}", "what": "Pack a folder into one compressed file on FATHOM-DATA", "try": "tar -czf \"$DATA/cheatsheet-test/docs.tar.gz\" Documents" },
+        { "cmd": "tar -xzf {ARCHIVE}.tar.gz -C {DESTINATION} --no-same-owner --no-same-permissions", "what": "Unpack a .tar.gz into a folder (the two --no options let it unpack onto FATHOM-DATA and Windows drives)", "try": "mkdir -p \"$DATA/cheatsheet-test/untar\" && tar -xzf \"$DATA/cheatsheet-test/docs.tar.gz\" -C \"$DATA/cheatsheet-test/untar\" --no-same-owner --no-same-permissions" }
+      ]
+    },
+    {
+      "id": "space",
+      "title": "Disk space",
+      "items": [
+        { "cmd": "df -h .", "what": "Size and free space of the drive you are on" },
+        { "cmd": "du -sh *", "what": "Size of each file and folder here" },
+        { "cmd": "du -sh * | sort -h", "what": "The same, smallest first, so the biggest are at the bottom" },
+        { "cmd": "ncdu", "what": "Browse what uses the space: arrows to move, Enter to open, q to quit", "exists": "ncdu" }
+      ]
+    },
+    {
+      "id": "delete",
+      "title": "Delete (careful)",
+      "note": "This shell is root and there is no Recycle Bin: deleted means gone. Copy anything you might need to FATHOM-DATA first.",
+      "items": [
+        { "cmd": "rm -i {FILE}", "what": "Delete a file, asking first (type y)", "try": "rm -i Documents/notes.txt.bak <<< y && test ! -e Documents/notes.txt.bak" },
+        { "cmd": "rm -rI {FOLDER}", "what": "Delete a folder and everything in it, asking once (type y)", "try": "mkdir -p junk/inner && rm -rI junk <<< y && test ! -e junk" }
+      ]
+    },
+    {
+      "id": "shell",
+      "title": "Terminal basics",
+      "items": [
+        { "cmd": "clear", "what": "Clear the screen (or Ctrl+L)", "try": "TERM=xterm-256color clear" },
+        { "cmd": "history", "what": "Commands typed in this terminal", "try": "history" },
+        { "cmd": "exit", "what": "Close this shell", "try": "bash -c exit" }
+      ]
+    }
+  ],
+  "tips": [
+    "Tab completes file and folder names; press it twice to see the choices.",
+    "Up and Down arrows bring back earlier commands.",
+    "Ctrl+C stops a command that is running.",
+    "Windows user files are under Users: Desktop, Documents, Downloads, Pictures.",
+    "C:\\Users\\Sam on Windows is Users/Sam here, with forward slashes, under the partition's folder."
+  ]
+}
