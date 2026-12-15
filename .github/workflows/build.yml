@@ -98,11 +98,16 @@ jobs:
           npx tauri build --bundles deb
       - name: Smoke test the probe
         run: ./target/release/fathom-probe --text
-      - uses: actions/upload-artifact@v4
+      # Build files go to later jobs through this run's own cache entries, not
+      # artifacts: the account's artifact storage (500 MB, counted over the
+      # month) runs out, while the Actions cache is a separate 10 GB per repo.
+      # Old entries are evicted automatically.
+      - name: Hand over the .deb
+        run: mkdir -p handoff/deb && cp target/release/bundle/deb/*.deb handoff/deb/
+      - uses: actions/cache/save@v4
         with:
-          name: fathom-deb
-          path: target/release/bundle/deb/*.deb
-          retention-days: 3
+          path: handoff/deb
+          key: fathom-deb-${{ github.run_id }}
 
   # Fathom for Windows: the same app in viewer mode (saved results, verified
   # move off the stick). Portable Fathom.exe goes on the stick and the release;
@@ -224,11 +229,16 @@ jobs:
           Copy-Item hwout\Hivewright.exe out\Hivewright.exe
           Copy-Item target\release\bundle\nsis\*-setup.exe out\
           Get-ChildItem out | Format-Table Name, Length
-      - uses: actions/upload-artifact@v4
+      # Saved on Windows, restored on Linux: both sides set enableCrossOsArchive.
+      - name: Hand over the .exe files
+        run: |
+          New-Item -ItemType Directory -Force handoff\windows | Out-Null
+          Copy-Item out\*.exe handoff\windows\
+      - uses: actions/cache/save@v4
         with:
-          name: fathom-windows
-          path: out/*.exe
-          retention-days: 3
+          path: handoff/windows
+          key: fathom-windows-${{ github.run_id }}
+          enableCrossOsArchive: true
 
   drivers:
     name: Signed drivers (NVIDIA, sensors)
@@ -244,11 +254,12 @@ jobs:
           docker run --rm -e FATHOM_MOK_KEY -v "$PWD:/src" -w /src debian:trixie \
             bash image/drivers.sh /src/drivers
           sudo chown -R "$(id -u):$(id -g)" drivers
-      - uses: actions/upload-artifact@v4
+      - name: Hand over the drivers
+        run: mkdir -p handoff/drivers && cp drivers/fathom-drivers.tar handoff/drivers/
+      - uses: actions/cache/save@v4
         with:
-          name: fathom-drivers
-          path: drivers/fathom-drivers.tar
-          retention-days: 7
+          path: handoff/drivers
+          key: fathom-drivers-${{ github.run_id }}
 
   image:
     name: USB image
@@ -256,18 +267,27 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-deb
-          path: deb
-      - uses: actions/download-artifact@v4
+          path: handoff/deb
+          key: fathom-deb-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-drivers
-          path: drivers
-      - uses: actions/download-artifact@v4
+          path: handoff/drivers
+          key: fathom-drivers-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-windows
-          path: windows
+          path: handoff/windows
+          key: fathom-windows-${{ github.run_id }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Unpack handed-over files
+        run: |
+          mkdir -p deb drivers windows
+          mv handoff/deb/* deb/ && mv handoff/drivers/* drivers/ && mv handoff/windows/* windows/
+          rm -rf handoff
       - name: Version
         id: v
         run: |
@@ -289,24 +309,16 @@ jobs:
               DRIVERS=drivers/fathom-drivers.tar WINDOWS_EXE=windows/Fathom.exe HIVEWRIGHT_EXE=windows/Hivewright.exe image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
             '
           sudo chown -R "$(id -u):$(id -g)" out
-      - uses: actions/upload-artifact@v4
+      # Only the compressed image is handed over (~800 MB); the boot test
+      # unpacks it, so each run stays far below the 10 GB cache.
+      - name: Hand over the image
+        run: |
+          mkdir -p handoff/image
+          cp out/*.img.xz out/*.sha256 out/*.packages handoff/image/
+      - uses: actions/cache/save@v4
         with:
-          name: fathom-image
-          path: |
-            out/*.img.xz
-            out/*.sha256
-            out/*.packages
-          # Only the release job of the same run needs it; published downloads
-          # live on the release page. ~800 MB per run, so keep it one day.
-          retention-days: 1
-          compression-level: 0
-      # The raw image is handed to the boot test without re-compressing.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fathom-image-raw
-          path: out/*.img
-          retention-days: 1
-          compression-level: 1
+          path: handoff/image
+          key: fathom-image-${{ github.run_id }}
 
   boot-test:
     name: Boot test (QEMU)
@@ -316,10 +328,16 @@ jobs:
       contents: write   # publish screenshots to the boot-screenshots branch
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-image-raw
-          path: out
+          path: handoff/image
+          key: fathom-image-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Unpack the image (and check its checksum)
+        run: |
+          mkdir -p out && mv handoff/image/* out/
+          xz -dk out/*.img.xz
+          (cd out && sha256sum -c *.sha256)
       - name: QEMU, OVMF and KVM access
         run: |
           sudo apt-get update -qq
@@ -342,8 +360,11 @@ jobs:
           FATHOM_TEST_WINDOWS: /tmp/sata-windows.img
           FATHOM_MAKE_LOCK: target/debug/examples/make-lock
         run: python3 image/test-boot.py out/*.img boot-test
+      # Screenshots stay an artifact (small), but a full artifact quota must
+      # not fail the boot test: they are also on the boot-screenshots branch.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: boot-screenshots
           path: boot-test
@@ -377,18 +398,26 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-image
-          path: out
-      - uses: actions/download-artifact@v4
+          path: handoff/image
+          key: fathom-image-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-deb
-          path: out
-      - uses: actions/download-artifact@v4
+          path: handoff/deb
+          key: fathom-deb-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
         with:
-          name: fathom-windows
-          path: win
+          path: handoff/windows
+          key: fathom-windows-${{ github.run_id }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Gather release files
+        run: |
+          mkdir -p out win
+          mv handoff/image/* handoff/deb/* out/ && mv handoff/windows/* win/
       - name: Name the Windows files by version
         run: |
           v="${{ inputs.release_version }}"; v="${v:-${GITHUB_REF_NAME#v}}"
