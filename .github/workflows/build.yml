@@ -156,9 +156,13 @@ jobs:
       - name: Check out Hivewright (pinned)
         uses: actions/checkout@v4
         with:
-          repository: project635/personal-registry-cleaner
+          repository: LowKei-Audio/personal-registry-cleaner
           ref: 77852b2a5c478e8a4326c9923b0f75f259caa637
           path: hivewright
+          # Public repo: the default token reads it. Private: a fine-grained
+          # token with read access to Contents, saved as the HIVEWRIGHT_TOKEN
+          # secret in this repo, is used instead.
+          token: ${{ secrets.HIVEWRIGHT_TOKEN || github.token }}
       - name: Tweak catalog matches the stick's copy
         shell: pwsh
         run: |

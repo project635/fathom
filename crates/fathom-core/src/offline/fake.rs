@@ -127,8 +127,12 @@ pub fn base(r: &Path) -> Result<(), String> {
         set(h, "Select", RawValue::dword("Current", 1));
         set(h, r"ControlSet001\Control\Session Manager\Power", RawValue::dword("HiberbootEnabled", 1));
     })?;
-    // A full shutdown leaves the hibernation file zeroed.
-    std::fs::write(r.join("hiberfil.sys"), vec![0u8; 4096]).map_err(io)
+    // A Windows that once resumed from hibernation and was later shut down
+    // fully: hiberfil.sys starts with "wake". ntfs-3g opens it read-write, so
+    // the boot test checks Fathom allows changes too (1.5.0 wrongly refused).
+    let mut wake = b"wake".to_vec();
+    wake.resize(4096, 0);
+    std::fs::write(r.join("hiberfil.sys"), wake).map_err(io)
 }
 
 /// Leftovers for the boot test to find and clean: a machine-wide and a

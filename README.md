@@ -7,7 +7,7 @@ stress-tests it, whether or not the installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the interface:
 tell you what is wrong, not just list values.
 
-> **Status: 1.5.** The image boots into the app and reads the processor, board and
+> **Status: 1.5.1.** The image boots into the app and reads the processor, board and
 > firmware, memory modules with XMP/EXPO profiles, graphics, displays, drives with
 > SMART health, network adapters, every PCI and USB device, and batteries. Sensors
 > update every second with graphs, the Insights page lists everything worth acting
@@ -214,12 +214,17 @@ that no longer starts.
     read-only: Windows would overwrite changes, or be damaged, when it resumes.
     The page says how to fix it: start Windows and shut it down fully (hold Shift
     while choosing Shut down), or turn off Fast Startup.
+  - Fathom decides "hibernated" exactly as ntfs-3g does: `hiberfil.sys` starting
+    with `hibr`/`HIBR` (or shorter than its 4 KB header). A Windows that resumed
+    once and was later shut down fully (`wake`) opens for changes (fixed in 1.5.1;
+    1.5.0 wrongly kept it read-only).
   - **BitLocker** drives unlock with their 48-digit recovery key (from
     aka.ms/myrecoverykey, or aka.ms/aadrecoverykey for work or school accounts)
     or password. The key opens the drive and is not stored.
   - **Open in terminal** and **Open in Hivewright** start from a partition.
 - **Terminal** is a root shell with full rights over the PC's drives. Shells keep
-  running when you switch pages; open as many as you need.
+  running when you switch pages; open as many as you need. Lines are a little
+  taller than the font (1.5.1), so underscores are never cut off at any screen scale.
   - **Cheat sheet** (button, or **F1**) opens beside the terminal: commands for
     finding the PC's drives, getting around, copying files between drives and onto
     FATHOM-DATA (`cp`, `rsync` with progress), finding files by name, type, size,
@@ -234,7 +239,7 @@ that no longer starts.
     sheet copies with `cp -r --preserve=timestamps` and `rsync -rt`, not `cp -a` or
     `rsync -a` (those report errors there).
 - **Hivewright** is the registry tool from
-  [Hivewright](https://github.com/project635/personal-registry-cleaner), working on
+  [Hivewright](https://github.com/LowKei-Audio/personal-registry-cleaner), working on
   an installed Windows that is not running:
   - **Scan and clean:** the same nine checks and honesty rule as Hivewright on
     Windows (an entry is flagged only when it provably points at nothing), for the
