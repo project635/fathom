@@ -50,7 +50,17 @@
     error = null;
     try {
       const id = await termOpen(cwd);
-      const term = new XTerm({ fontFamily: "ui-monospace, 'DejaVu Sans Mono', monospace", fontSize: 14, cursorBlink: true, theme: theme() });
+      // lineHeight > 1: xterm clips each row (overflow hidden) to a height
+      // rounded from the font's line box. At some screen scales that comes out
+      // a fraction of a pixel short and cuts off the bottom pixel row, which is
+      // where underscores are drawn. The extra 15% keeps them inside the row.
+      const term = new XTerm({
+        fontFamily: "ui-monospace, 'DejaVu Sans Mono', monospace",
+        fontSize: 14,
+        lineHeight: 1.15,
+        cursorBlink: true,
+        theme: theme(),
+      });
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.onData((d) => void termWrite(id, d));

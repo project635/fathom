@@ -180,16 +180,26 @@ pub fn stick_disk(json: &str) -> Option<String> {
         .and_then(|r| s(r, "pkname"))
 }
 
-/// Windows' hibernation file says Windows will resume from it: hibernated,
-/// or shut down with Fast Startup. (Its first four bytes are "hibr" then;
-/// after a full shutdown they are zero.)
+/// Size of hiberfil.sys's header that ntfs-3g reads.
+const HIBERFILE_HEADER: usize = 4096;
+
+/// Windows will resume from its hibernation file: hibernated, or shut down
+/// with Fast Startup. The same test ntfs-3g uses before mounting read-write
+/// (ntfs_volume_check_hiberfile in libntfs-3g/volume.c), so Fathom never
+/// blocks a drive that ntfs-3g itself would open for changes:
+/// - no hiberfil.sys: not hibernated;
+/// - header starts with "hibr" or "HIBR": hibernated;
+/// - shorter than its 4 KB header, or unreadable: treated as hibernated;
+/// - anything else is not. That includes "wake", which Windows writes after
+///   it has resumed, and zeros after a full shutdown. (Fathom 1.5.0 and
+///   earlier also counted "wake" and so wrongly blocked changes.)
 pub fn hibernated(mount: &Path) -> bool {
     let Some(p) = super::windows::find_ci(mount, "hiberfil.sys") else { return false };
-    let mut magic = [0u8; 4];
+    let mut header = vec![0u8; HIBERFILE_HEADER];
     use std::io::Read as _;
-    match std::fs::File::open(&p).and_then(|mut f| f.read_exact(&mut magic)) {
-        Ok(()) => magic.eq_ignore_ascii_case(b"hibr") || magic.eq_ignore_ascii_case(b"wake"),
-        Err(_) => false,
+    match std::fs::File::open(&p).and_then(|mut f| f.read_exact(&mut header)) {
+        Ok(()) => header.starts_with(b"hibr") || header.starts_with(b"HIBR"),
+        Err(_) => true,
     }
 }
 
@@ -315,17 +325,27 @@ mod tests {
 
     #[test]
     fn hibernation_file() {
-        let d = tempfile::tempdir().unwrap();
-        assert!(!hibernated(d.path()));
-        std::fs::write(d.path().join("hiberfil.sys"), [0u8; 4096]).unwrap();
-        assert!(!hibernated(d.path()));
-        // Any letter case, as NTFS names are case-insensitive (a fresh folder:
-        // on Windows the two names would be the same file).
-        let d2 = tempfile::tempdir().unwrap();
-        let mut b = b"HIBR".to_vec();
-        b.resize(4096, 0);
-        std::fs::write(d2.path().join("HIBERFIL.SYS"), &b).unwrap();
-        assert!(hibernated(d2.path()));
+        let header = |magic: &[u8]| {
+            let mut b = magic.to_vec();
+            b.resize(HIBERFILE_HEADER, 0);
+            b
+        };
+        // Each case in a fresh folder: NTFS (and Windows) names are
+        // case-insensitive, so HIBERFIL.SYS and hiberfil.sys are one file.
+        let case = |name: &str, bytes: &[u8]| {
+            let d = tempfile::tempdir().unwrap();
+            std::fs::write(d.path().join(name), bytes).unwrap();
+            hibernated(d.path())
+        };
+        assert!(!hibernated(tempfile::tempdir().unwrap().path()), "no hiberfil.sys");
+        assert!(!case("hiberfil.sys", &header(b"")), "zeros: shut down fully");
+        assert!(!case("hiberfil.sys", &header(b"wake")), "wake: Windows resumed, ntfs-3g mounts it read-write");
+        assert!(!case("hiberfil.sys", &header(b"WAKE")), "WAKE");
+        assert!(!case("hiberfil.sys", &header(b"RSTR")), "other headers");
+        assert!(case("hiberfil.sys", &header(b"hibr")), "hibr: hibernated or Fast Startup");
+        assert!(case("HIBERFIL.SYS", &header(b"HIBR")), "HIBR, any file name case");
+        assert!(case("hiberfil.sys", b"hibr"), "shorter than the header (ntfs-3g refuses too)");
+        assert!(case("hiberfil.sys", &[0u8; 100]), "short, even if zero");
     }
 
     #[test]
