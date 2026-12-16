@@ -239,7 +239,7 @@ that no longer starts.
     sheet copies with `cp -r --preserve=timestamps` and `rsync -rt`, not `cp -a` or
     `rsync -a` (those report errors there).
 - **Hivewright** is the registry tool from
-  [Hivewright](https://github.com/project635/personal-registry-cleaner), working on
+  [Hivewright](https://github.com/LowKei-Audio/personal-registry-cleaner), working on
   an installed Windows that is not running:
   - **Scan and clean:** the same nine checks and honesty rule as Hivewright on
     Windows (an entry is flagged only when it provably points at nothing), for the
