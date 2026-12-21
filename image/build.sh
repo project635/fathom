@@ -14,6 +14,7 @@
 # Produces, in out-dir:
 #   fathom-<version>.img        raw GPT disk image (write with Rufus "DD" or Etcher)
 #   fathom-<version>.img.xz     the same, compressed for download
+#   fathom-<version>.iso        bootable isohybrid ISO (for Ventoy; also DD-able)
 #   fathom-<version>.sha256     checksums
 #   fathom-<version>.packages   every Debian package and version inside (licensing)
 #
@@ -195,10 +196,58 @@ dd if=/usr/lib/syslinux/mbr/gptmbr.bin of="$IMG" bs=440 count=1 conv=notrunc sta
 syslinux --install --offset $((2048 * 512)) --directory /syslinux "$IMG"
 sgdisk -v "$IMG"
 
+# --- 4b. Assemble the bootable ISO -------------------------------------------
+# Same live payload and the same signed shim -> GRUB -> kernel chain as the
+# .img, repacked as an isohybrid: BIOS boots via isolinux (El Torito), UEFI
+# (Secure Boot) via an El Torito EFI image. This is the Debian-live ISO shape,
+# which Ventoy boots natively -- the raw GPT .img stalls under Ventoy because
+# live-boot cannot locate its media through the loopback. search --label FATHOM
+# in grub.cfg resolves to this ISO because its volume id is set to FATHOM.
+step "Assembling $NAME.iso"
+ISODIR=$WORK/iso
+ISO=$OUT/$NAME.iso
+ISOLINUX_LIB=/usr/lib/ISOLINUX
+rm -rf "$ISODIR"
+mkdir -p "$ISODIR"/{live,isolinux,EFI/BOOT,EFI/debian}
+
+# Live payload + signed EFI binaries come straight from the ESP tree above.
+cp "$ESP"/live/* "$ISODIR/live/"
+cp "$ESP"/EFI/BOOT/* "$ISODIR/EFI/BOOT/"
+cp "$ESP/EFI/debian/grub.cfg" "$ISODIR/EFI/debian/grub.cfg"
+cp "$ESP/README.txt" "$ISODIR/README.txt"
+[[ -d "$ESP/windows" ]] && cp -r "$ESP/windows" "$ISODIR/windows"
+
+# BIOS: isolinux reuses the exact menu from the stick's syslinux.cfg.
+cp "$ISOLINUX_LIB/isolinux.bin" "$ISODIR/isolinux/"
+for m in ldlinux.c32 menu.c32 libutil.c32 libcom32.c32 reboot.c32 poweroff.c32; do
+  cp "$SYSLINUX_MODS/$m" "$ISODIR/isolinux/"
+done
+cp "$ESP/syslinux/syslinux.cfg" "$ISODIR/isolinux/isolinux.cfg"
+
+# UEFI: the El Torito EFI image is a FAT holding the signed EFI tree. Built as a
+# file with mtools (no loop devices), the same way the ESP is built above.
+EFI_MB=$(( $(du -sk "$ISODIR/EFI" | cut -f1) * 120 / 100 / 1024 + 2 ))
+EFIIMG=$ISODIR/isolinux/efiboot.img
+truncate -s "${EFI_MB}M" "$EFIIMG"
+mkfs.vfat -n FATHOMEFI "$EFIIMG" >/dev/null
+mmd   -i "$EFIIMG" ::/EFI ::/EFI/BOOT ::/EFI/debian
+mcopy -i "$EFIIMG" "$ISODIR"/EFI/BOOT/* ::/EFI/BOOT/
+mcopy -i "$EFIIMG" "$ISODIR/EFI/debian/grub.cfg" ::/EFI/debian/
+
+xorriso -as mkisofs \
+  -iso-level 3 -full-iso9660-filenames -r -J -joliet-long \
+  -V FATHOM \
+  -isohybrid-mbr "$ISOLINUX_LIB/isohdpfx.bin" \
+  -b isolinux/isolinux.bin -c isolinux/boot.cat \
+    -no-emul-boot -boot-load-size 4 -boot-info-table \
+  -eltorito-alt-boot \
+    -e isolinux/efiboot.img -no-emul-boot -isohybrid-gpt-basdat \
+  -o "$ISO" "$ISODIR"
+
 # --- 5. Compress and checksum ------------------------------------------------
 step "Compressing"
 xz -T0 -6 -k -f "$IMG"
-(cd "$OUT" && sha256sum "$NAME.img" "$NAME.img.xz" >"$NAME.sha256")
+(cd "$OUT" && sha256sum "$NAME.img" "$NAME.img.xz" "$NAME.iso" >"$NAME.sha256")
 
 step "Done"
 ls -lh "$OUT"

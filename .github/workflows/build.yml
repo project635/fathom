@@ -311,16 +311,18 @@ jobs:
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends \
                 mmdebstrap squashfs-tools dosfstools mtools gdisk \
-                syslinux syslinux-common xz-utils ca-certificates >/dev/null
+                syslinux syslinux-common xorriso isolinux xz-utils ca-certificates >/dev/null
               DRIVERS=drivers/fathom-drivers.tar WINDOWS_EXE=windows/Fathom.exe HIVEWRIGHT_EXE=windows/Hivewright.exe image/build.sh deb/*.deb "${{ steps.v.outputs.version }}" /src/out
             '
           sudo chown -R "$(id -u):$(id -g)" out
-      # Only the compressed image is handed over (~800 MB); the boot test
-      # unpacks it, so each run stays far below the 10 GB cache.
+      # The compressed .img (~800 MB) and the .iso (~800 MB-1 GB) are handed
+      # over; the boot test unpacks the .img, so each run stays below the 10 GB
+      # cache. The .iso must travel here too -- it is listed in the .sha256 the
+      # boot test verifies, and the release job publishes it.
       - name: Hand over the image
         run: |
           mkdir -p handoff/image
-          cp out/*.img.xz out/*.sha256 out/*.packages handoff/image/
+          cp out/*.img.xz out/*.iso out/*.sha256 out/*.packages handoff/image/
       - uses: actions/cache/save@v4
         with:
           path: handoff/image
@@ -447,12 +449,14 @@ jobs:
             **Download the `.img.xz` file below** and write it to a USB stick of 1 GB or larger. Everything on the stick is erased.
             - **Rufus:** select the `.img.xz`; if asked, choose **DD image** mode.
             - **balenaEtcher:** select the `.img.xz` and the stick, then Flash.
+            - **Ventoy:** download the `.iso` instead and copy it onto your Ventoy drive — it boots directly and erases nothing.
 
             Boot the PC from the stick (UEFI with Secure Boot, or legacy BIOS). `.sha256` has checksums; `.packages` lists every Debian package inside.
 
             **Fathom for Windows** reads the PC it runs on live, shows the stick's saved results and moves them to your PC to free space, and opens Hivewright (on the stick next to it). After the stick has started a PC once, open `Fathom.exe` on its FATHOM-DATA drive, or use `Fathom-…-portable.exe` or the `…-setup.exe` installer below. It asks for administrator rights, and Windows SmartScreen may warn that it is unsigned: choose **More info → Run anyway**.
           files: |
             out/*.img.xz
+            out/*.iso
             out/*.sha256
             out/*.packages
             out/*.deb
