@@ -349,7 +349,7 @@ jobs:
       - name: QEMU, OVMF and KVM access
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 ovmf gdisk >/dev/null
+          sudo apt-get install -y -qq qemu-system-x86 ovmf gdisk dosfstools mtools >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules

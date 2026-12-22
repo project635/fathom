@@ -46,6 +46,54 @@ mount_data() {
   fi
 }
 
+# Fallback when no dedicated FATHOM-DATA partition can be created or mounted --
+# chiefly when Fathom is booted from an ISO via Ventoy: the live medium is
+# read-only and there is no free space to add a partition. Reports are saved
+# onto an existing writable partition instead, in a FATHOM-DATA folder; this
+# never formats or repartitions anything. $1 (optional) is the disk behind the
+# live medium: a writable partition on it wins (the Ventoy data partition).
+fallback_writable() {
+  local pref=${1:-} dev fstype ro rm tran pk cand="" cand_fs=""
+  while read -r dev fstype ro rm tran pk; do
+    [[ "$ro" == "0" ]] || continue
+    case "$fstype" in exfat|vfat|ntfs|ntfs3|ext2|ext3|ext4) ;; *) continue ;; esac
+    [[ "$dev" == "${MEDIUM:-}" ]] && continue            # never the live medium
+    [[ "$tran" == "usb" || "$rm" == "1" ]] || continue   # removable / USB only
+    if [[ -n "$pref" && "/dev/$pk" == "$pref" ]]; then
+      cand=$dev cand_fs=$fstype; break                   # same disk as medium wins
+    fi
+    [[ -z "$cand" ]] && { cand=$dev cand_fs=$fstype; }    # else first writable removable
+  done < <(lsblk -lnpo NAME,FSTYPE,RO,RM,TRAN,PKNAME 2>/dev/null)
+
+  [[ -n "$cand" ]] || { log "no writable partition for a reports fallback; reports stay in memory"; return 1; }
+
+  local uid gid tgt="" base=/run/fathom-fallback
+  uid=$(id -u fathom) gid=$(id -g fathom)
+  tgt=$(findmnt -nfo TARGET "$cand" 2>/dev/null | head -n1)    # reuse an existing mount
+  if [[ -z "$tgt" ]]; then
+    mkdir -p "$base"
+    case "$cand_fs" in
+      exfat|vfat) mount -t "$cand_fs" -o "uid=$uid,gid=$gid,umask=022" "$cand" "$base" ;;
+      ntfs|ntfs3) mount -t ntfs-3g -o "uid=$uid,gid=$gid,umask=022" "$cand" "$base" 2>/dev/null \
+                    || mount "$cand" "$base" ;;
+      *)          mount "$cand" "$base" ;;
+    esac || { log "could not mount $cand for fallback; reports stay in memory"; return 1; }
+    tgt=$base
+  fi
+
+  local dest="$tgt/FATHOM-DATA"
+  if ! mkdir -p "$dest" 2>/dev/null; then
+    log "$cand is not writable in practice; reports stay in memory"
+    [[ "$tgt" == "$base" ]] && umount "$base" 2>/dev/null
+    return 1
+  fi
+  chown "$uid:$gid" "$dest" 2>/dev/null || true
+  mount --bind "$dest" "$MOUNT"
+  log "reports fallback: saving to FATHOM-DATA on $cand"
+  install_windows_app
+  return 0
+}
+
 MEDIUM=$(findmnt -no SOURCE /run/live/medium 2>/dev/null || true)
 if [[ -z "$MEDIUM" ]]; then
   # Loaded into memory: the stick is still attached at boot, so find
@@ -54,14 +102,16 @@ if [[ -z "$MEDIUM" ]]; then
   if [[ -n "$BY_NAME" ]]; then
     mount_data "$BY_NAME"
   else
-    log "no live medium mounted and no FATHOM-DATA partition found; skipping"
+    log "no live medium mounted and no FATHOM-DATA partition found"
+    fallback_writable
   fi
   exit 0
 fi
 
 DISK_NAME=$(lsblk -no PKNAME "$MEDIUM" 2>/dev/null | head -n1)
 if [[ -z "$DISK_NAME" ]]; then
-  log "cannot find the disk behind $MEDIUM; skipping"
+  log "cannot find the disk behind $MEDIUM (read-only or mapped medium, e.g. Ventoy)"
+  fallback_writable
   exit 0
 fi
 DISK=/dev/$DISK_NAME
@@ -77,11 +127,13 @@ TRAN=$(lsblk -dno TRAN "$DISK" | tr -d ' ')
 RM=$(lsblk -dno RM "$DISK" | tr -d ' ')
 PTTYPE=$(lsblk -dno PTTYPE "$DISK" | tr -d ' ')
 if [[ "$TRAN" != "usb" && "$RM" != "1" ]]; then
-  log "$DISK is not a USB/removable disk (tran=$TRAN rm=$RM); refusing to repartition"
+  log "$DISK is not a USB/removable disk (tran=$TRAN rm=$RM); not repartitioning"
+  fallback_writable "$DISK"
   exit 0
 fi
 if [[ "$PTTYPE" != "gpt" ]]; then
-  log "$DISK is not GPT (found '$PTTYPE'); skipping"
+  log "$DISK is not GPT (found '$PTTYPE'); not repartitioning"
+  fallback_writable "$DISK"
   exit 0
 fi
 
@@ -93,6 +145,7 @@ SECTOR=$(blockdev --getss "$DISK")
 FREE_MIB=$(( ${FREE_SECTORS:-0} * ${SECTOR:-512} / 1048576 ))
 if (( FREE_MIB < 256 )); then
   log "only ${FREE_MIB} MiB free on $DISK; not creating FATHOM-DATA"
+  fallback_writable "$DISK"
   exit 0
 fi
 

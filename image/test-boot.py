@@ -122,8 +122,10 @@ def boot(label, disk, firmware_args, shots, shutdown, extra=(), pages=False, aft
         # The stick is attached over USB, like the real thing, so the
         # data-partition safety checks see transport=usb.
         "-device", "qemu-xhci,id=xhci",
-        "-drive", f"if=none,id=stick,format=raw,file={disk}",
-        "-device", "usb-storage,bus=xhci.0,drive=stick,removable=on",
+        # The .img is attached over USB like the real thing; disk=None is used
+        # by the ISO boot test, which attaches a CD-ROM via `extra` instead.
+        *(["-drive", f"if=none,id=stick,format=raw,file={disk}",
+           "-device", "usb-storage,bus=xhci.0,drive=stick,removable=on"] if disk else []),
         "-device", "usb-tablet,bus=xhci.0",
         *extra,
         "-device", "virtio-vga",
@@ -587,5 +589,53 @@ if snap is not None and MAKE_LOCK:
 # 3. Legacy BIOS
 bios_disk = stick_copy("bios")
 ok &= boot("legacy-bios", bios_disk, [], [s * scale for s in (5, 40, 90)], shutdown=False)
+
+# 4. The bootable ISO (Ventoy / optical), if the build produced one.
+# Boot the .iso under UEFI Secure Boot and legacy BIOS with a blank writable FAT
+# "stick" attached -- a stand-in for a Ventoy data partition. A correct ISO
+# boots; because the live medium is read-only, data-partition.sh's fallback
+# saves the boot snapshot onto that writable stick. Finding the snapshot proves
+# both that the ISO boots and that the read-only-media fallback works. A quirk
+# in this harness (e.g. a missing tool) warns but does not fail the release; a
+# real boot or save failure does.
+iso = os.path.splitext(IMG)[0] + ".iso"
+if os.path.exists(iso):
+    try:
+        def make_fat_stick(name, size_mib=256):
+            path = f"/tmp/{name}.img"
+            with open(path, "wb") as f:
+                f.truncate(size_mib * 1024**2)
+            subprocess.run(["mkfs.vfat", "-F", "32", "-n", "VENTOYDATA", path],
+                           check=True, stdout=subprocess.DEVNULL)
+            return path
+
+        def snapshot_on(stick):
+            r = subprocess.run(["mdir", "-i", stick, "::/FATHOM-DATA/Fathom"],
+                               capture_output=True, text=True)
+            return "snapshot" in (r.stdout + r.stderr).lower()
+
+        def iso_boot(label, firmware):
+            stick = make_fat_stick(f"iso-{label}-data")
+            cd = ["-boot", "d", "-cdrom", iso,
+                  "-drive", f"if=none,id=vstick,format=raw,file={stick}",
+                  "-device", "usb-storage,bus=xhci.0,drive=vstick,removable=on"]
+            if not boot(f"iso-{label}", None, firmware,
+                        [s * scale for s in (30, 75, 120)], shutdown=True, extra=cd):
+                print(f"FAIL: iso-{label}: QEMU exited before the ISO booted")
+                return False
+            if snapshot_on(stick):
+                print(f"PASS: iso-{label}: ISO booted and the fallback saved the snapshot")
+                return True
+            print(f"FAIL: iso-{label}: no snapshot on the stick (ISO did not boot, or the fallback did not save)")
+            return False
+
+        ok &= iso_boot("uefi-secureboot", uefi_fw)
+        ok &= iso_boot("bios", [])
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"WARN: ISO boot test could not run ({e}); not failing the build on a harness error")
+else:
+    print("[iso] no .iso alongside the image; skipping the ISO boot test")
 
 sys.exit(0 if ok else 1)
