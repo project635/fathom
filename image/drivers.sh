@@ -56,7 +56,16 @@ URIs: http://deb.debian.org/debian
 Suites: trixie trixie-updates trixie-backports
 Components: main contrib non-free non-free-firmware
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
+# trixie-security is required: the debian:trixie base image ships a libc6 from
+# the security pocket, so without it build-essential's libc6-dev cannot resolve
+# to the matching libc6 and apt fails ("held broken packages").
 apt-get update -qq
 $APT ca-certificates openssl wget xz-utils kmod git dkms build-essential >/dev/null
 # The private key must match the committed certificate, or every PC that
