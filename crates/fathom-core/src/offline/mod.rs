@@ -6,6 +6,7 @@
 //! preceded by a backup of the hive file and a journal entry on FATHOM-DATA,
 //! so it can be undone from the Undo Center, on the stick or later.
 
+pub mod adminacct;
 pub mod cheatsheet;
 pub mod drives;
 pub mod editor;

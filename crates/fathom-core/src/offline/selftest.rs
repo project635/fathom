@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
+use super::adminacct;
 use super::cheatsheet;
 use super::drives::{self, WinState};
 use super::journal;
@@ -86,6 +87,18 @@ pub fn run(data: &Path) -> Value {
                         let back = scan::scan(&w, true).findings.len();
                         step(s, "undo puts the entries back", if back == report.findings.len() { Ok(json!(back)) } else { Err(format!("{back} of {}", report.findings.len())) });
                     }
+
+                    // Built-in Administrator (RID 500): starts disabled; enable it
+                    // through the SAM hive, confirm, then undo restores it.
+                    let mut reg = Registry::new(&w, true);
+                    let before = adminacct::read(&mut reg);
+                    step(s, "built-in admin: present and disabled", if before.present && !before.enabled { Ok(json!(before.name)) } else { Err(format!("{before:?}")) });
+                    let aid = adminacct::set_enabled(&mut reg, data, &uuid, true);
+                    step(s, "built-in admin: enabled", if aid.is_ok() && adminacct::read(&mut reg).enabled { Ok(json!(true)) } else { Err(format!("{aid:?}")) });
+                    if let Ok(Some(aid)) = aid {
+                        step(s, "built-in admin: undo turns it back off", journal::undo(&mut reg, data, &aid, None, &uuid).map(|_| json!(!adminacct::read(&mut reg).enabled)));
+                    }
+                    drop(reg);
                 }
             }
             step(s, "close the partition", drives::unmount(&p.name).map(|_| json!(true)));

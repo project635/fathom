@@ -98,7 +98,7 @@ fn stored_zip(name: &str, data: &[u8]) -> Vec<u8> {
 
 /// Windows 11 Pro on C:, users Sam and Alex, one installed program, one font.
 pub fn base(r: &Path) -> Result<(), String> {
-    for f in ["Windows/System32/config/SOFTWARE", "Windows/System32/config/SYSTEM", "Windows/System32/config/DEFAULT"] {
+    for f in ["Windows/System32/config/SOFTWARE", "Windows/System32/config/SYSTEM", "Windows/System32/config/DEFAULT", "Windows/System32/config/SAM"] {
         blank(&r.join(f))?;
     }
     for u in ["Sam", "Alex"] {
@@ -127,6 +127,17 @@ pub fn base(r: &Path) -> Result<(), String> {
         set(h, "Select", RawValue::dword("Current", 1));
         set(h, r"ControlSet001\Control\Session Manager\Power", RawValue::dword("HiberbootEnabled", 1));
     })?;
+    // The built-in Administrator (RID 500), disabled, as on a stock Windows:
+    // an "F" value whose account-control flags (u16 LE at 0x38) are
+    // ACB_NORMAL | ACB_DISABLED (0x0011), and a Names entry typed with the RID.
+    edit(&r.join("Windows/System32/config/SAM"), |h| {
+        let mut f = vec![0u8; 0x50];
+        f[0x38..0x3a].copy_from_slice(&0x0011u16.to_le_bytes());
+        set(h, r"SAM\Domains\Account\Users\000001F4", RawValue { name: "F".into(), kind: reg::BINARY, data: f });
+        // The account name is the Names subkey whose default value is typed with the RID.
+        set(h, r"SAM\Domains\Account\Users\Names\Administrator", RawValue { name: String::new(), kind: 0x1F4, data: Vec::new() });
+    })?;
+
     // A Windows that once resumed from hibernation and was later shut down
     // fully: hiberfil.sys starts with "wake". ntfs-3g opens it read-write, so
     // the boot test checks Fathom allows changes too (1.5.0 wrongly refused).

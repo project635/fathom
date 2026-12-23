@@ -199,7 +199,7 @@ impl Windows {
             Root::HKLM => {
                 let hive = first.to_ascii_uppercase();
                 let file = match hive.as_str() {
-                    "SOFTWARE" | "SYSTEM" => find_ci(&self.config, &hive).ok_or_else(|| format!("Windows' {hive} registry file is missing."))?,
+                    "SOFTWARE" | "SYSTEM" | "SAM" => find_ci(&self.config, &hive).ok_or_else(|| format!("Windows' {hive} registry file is missing."))?,
                     _ => return Err(format!("HKLM\\{first} is not available offline.")),
                 };
                 let mut inner = rest.to_string();

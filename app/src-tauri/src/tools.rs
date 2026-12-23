@@ -10,6 +10,7 @@
 //! Off Linux (Fathom for Windows) these commands answer with an error.
 
 use fathom_core::offline::{
+    adminacct::AdminAccount,
     drives::Disk,
     editor::{EditorChange, EditorRoot, KeyView},
     journal::UndoSummary,
@@ -75,6 +76,8 @@ stick_only! {
     hw_clean(findings: Vec<Finding>) -> CleanResult;
     hw_tweaks(user: Option<String>) -> TweakList;
     hw_tweak_apply(id: String, action: TweakAction, users: Vec<String>) -> Option<String>;
+    hw_admin_status() -> AdminAccount;
+    hw_admin_set(enable: bool) -> Option<String>;
     hw_editor_roots() -> Vec<EditorRoot>;
     hw_editor_key(loc: RegLoc, user: Option<String>) -> KeyView;
     hw_editor_change(loc: RegLoc, user: Option<String>, change: EditorChange) -> Option<String>;
@@ -94,7 +97,7 @@ mod imp {
     use std::sync::Mutex;
 
     use base64::Engine as _;
-    use fathom_core::offline::{drives, editor, journal, scan, tweaks, windows::Registry, windows::Windows};
+    use fathom_core::offline::{adminacct, drives, editor, journal, scan, tweaks, windows::Registry, windows::Windows};
     use tauri::Emitter;
 
     /// FATHOM-DATA: backups and the undo journal live here.
@@ -299,6 +302,15 @@ mod imp {
     pub fn hw_tweak_apply(t: &Tools, _: &tauri::AppHandle, id: String, action: TweakAction, users: Vec<String>) -> Result<Option<String>, String> {
         let data = data_dir()?;
         with(t, true, |o, reg| tweaks::apply(reg, &data, &o.uuid, &id, &action, &users))
+    }
+
+    pub fn hw_admin_status(t: &Tools, _: &tauri::AppHandle) -> Result<AdminAccount, String> {
+        with(t, false, |_, reg| Ok(adminacct::read(reg)))
+    }
+
+    pub fn hw_admin_set(t: &Tools, _: &tauri::AppHandle, enable: bool) -> Result<Option<String>, String> {
+        let data = data_dir()?;
+        with(t, true, |o, reg| adminacct::set_enabled(reg, &data, &o.uuid, enable))
     }
 
     pub fn hw_editor_roots(t: &Tools, _: &tauri::AppHandle) -> Result<Vec<EditorRoot>, String> {

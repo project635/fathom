@@ -12,6 +12,7 @@ import type { TweakView } from "../types/generated/TweakView";
 import type { TweakAction } from "../types/generated/TweakAction";
 import type { EditorRoot } from "../types/generated/EditorRoot";
 import type { KeyView } from "../types/generated/KeyView";
+import type { AdminAccount } from "../types/generated/AdminAccount";
 import type { EditorChange } from "../types/generated/EditorChange";
 import type { RegLoc } from "../types/generated/RegLoc";
 import type { UndoSummary } from "../types/generated/UndoSummary";
@@ -267,6 +268,19 @@ export async function hwTweakApply(id: string, action: TweakAction, users: strin
   for (const u of users.length ? users : [""]) state.set(`${id}|${u}`, action === "On");
   state.set(`${id}|`, action === "On");
   return record(`Tweak: ${id} (${typeof action === "string" ? action.toLowerCase() : "set"})`, Math.max(1, users.length));
+}
+
+// The built-in Administrator starts disabled, like a stock Windows.
+let adminEnabled = false;
+export async function hwAdminStatus(): Promise<AdminAccount> {
+  return { present: true, enabled: adminEnabled, name: "Administrator" };
+}
+export async function hwAdminSet(enable: boolean): Promise<string | null> {
+  await wait(400);
+  if (!open?.writable) throw new Error("Windows is mounted read-only. In Drives, choose Allow changes for this partition first.");
+  if (adminEnabled === enable) return null;
+  adminEnabled = enable;
+  return record(`Built-in Administrator: ${enable ? "enabled" : "disabled"}`, 1);
 }
 
 export async function hwEditorRoots(): Promise<EditorRoot[]> {
