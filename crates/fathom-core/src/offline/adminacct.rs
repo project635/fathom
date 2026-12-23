@@ -104,6 +104,9 @@ mod tests {
 
     #[test]
     fn read_toggle_and_undo() {
+        if !crate::offline::hivex_for_tests() {
+            return; // needs libhivex (installed in CI on Linux)
+        }
         let d = tempfile::tempdir().unwrap();
         let mount = d.path();
         fake::base(mount).unwrap();
