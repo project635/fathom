@@ -8,7 +8,7 @@ installed operating system works.
 It is a personal take on AIDA64 Extreme, with a different goal for the
 interface: tell you what is wrong, not just list values.
 
-  Status: 1.5.1. The image boots into the app and reads the processor,
+  Status: 1.6. The image boots into the app and reads the processor,
   board and firmware, memory modules with XMP/EXPO profiles, graphics,
   displays, drives with SMART health, network adapters, every PCI and
   USB device, and batteries. Sensors update every second with graphs,
@@ -337,6 +337,15 @@ Windows that no longer starts.
         ones). Each is marked whole PC or per user; per-user tweaks
         apply to the user you pick, or to every user. High-risk tweaks
         ask first. Changes take effect when Windows next starts.
+        -   Built-in Administrator account (1.6): an Accounts card at
+            the top of Tweaks turns Windows’ built-in Administrator
+            (RID 500) on or off — the offline equivalent of
+            net user administrator /active:yes, done in the SAM hive. It
+            is not part of Hivewright’s catalog; it is built into Fathom
+            and works only from the stick. Enabling asks first and warns
+            that a passwordless admin lets anyone who boots the PC sign
+            in with full rights. Backed up to FATHOM-DATA and reversible
+            from the Undo Center.
     -   Registry editor: browse the machine’s registry and each user’s;
         add, change, rename and delete values; add and delete keys.
     -   Undo Center: every clean, tweak and edit, newest first; undo one

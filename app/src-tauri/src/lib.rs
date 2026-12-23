@@ -344,6 +344,8 @@ pub fn run() {
             tools::hw_clean,
             tools::hw_tweaks,
             tools::hw_tweak_apply,
+            tools::hw_admin_status,
+            tools::hw_admin_set,
             tools::hw_editor_roots,
             tools::hw_editor_key,
             tools::hw_editor_change,

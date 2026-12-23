@@ -12,6 +12,7 @@ import type { TweakAction } from "../types/generated/TweakAction";
 import type { EditorRoot } from "../types/generated/EditorRoot";
 import type { KeyView } from "../types/generated/KeyView";
 import type { EditorChange } from "../types/generated/EditorChange";
+import type { AdminAccount } from "../types/generated/AdminAccount";
 import type { RegLoc } from "../types/generated/RegLoc";
 import type { UndoSummary } from "../types/generated/UndoSummary";
 import { inTauri } from "./api";
@@ -78,6 +79,10 @@ export const hwClean = (findings: Finding[]): Promise<CleanResult> => (inTauri()
 export const hwTweaks = (user: string | null): Promise<TweakList> => (inTauri() ? call("hw_tweaks", { user }) : sim.hwTweaks(user));
 export const hwTweakApply = (id: string, action: TweakAction, users: string[]): Promise<string | null> =>
   inTauri() ? call("hw_tweak_apply", { id, action, users }) : sim.hwTweakApply(id, action, users);
+
+export const hwAdminStatus = (): Promise<AdminAccount> => (inTauri() ? call("hw_admin_status") : sim.hwAdminStatus());
+export const hwAdminSet = (enable: boolean): Promise<string | null> =>
+  inTauri() ? call("hw_admin_set", { enable }) : sim.hwAdminSet(enable);
 export const hwEditorRoots = (): Promise<EditorRoot[]> => (inTauri() ? call("hw_editor_roots") : sim.hwEditorRoots());
 export const hwEditorKey = (loc: RegLoc, user: string | null): Promise<KeyView> =>
   inTauri() ? call("hw_editor_key", { loc, user }) : sim.hwEditorKey(loc, user);
@@ -101,3 +106,5 @@ export function size(bytes: number): string {
   }
   return `${v >= 100 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
 }
+
+export type { AdminAccount } from "../types/generated/AdminAccount";

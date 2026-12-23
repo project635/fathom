@@ -4,7 +4,7 @@
      ask before they turn on. Changes take effect when Windows next starts. -->
 <script lang="ts">
   import { app } from "../../lib/state.svelte";
-  import { hwTweaks, hwTweakApply, errText, type OpenWindows, type TweakList } from "../../lib/tools";
+  import { hwTweaks, hwTweakApply, hwAdminStatus, hwAdminSet, errText, type OpenWindows, type TweakList, type AdminAccount } from "../../lib/tools";
   import type { TweakView } from "../../types/generated/TweakView";
   import type { TweakAction } from "../../types/generated/TweakAction";
 
@@ -21,6 +21,10 @@
   let message = $state<string | null>(null);
   let query = $state("");
   let confirm = $state<{ t: TweakView; action: TweakAction } | null>(null);
+  /** Built-in Administrator account (its own card, not a catalog tweak). */
+  let admin = $state<AdminAccount | null>(null);
+  /** Enabling the admin account asks first (it can weaken security).*/
+  let adminConfirm = $state(false);
   /** Typed values of value tweaks. */
   let typed = $state<Record<string, Record<string, string>>>({});
 
@@ -41,6 +45,35 @@
     user;
     void load();
   });
+
+  async function loadAdmin() {
+    try {
+      admin = await hwAdminStatus();
+    } catch (e) {
+      error = errText(e);
+    }
+  }
+  $effect(() => {
+    void loadAdmin();
+  });
+
+  /** Turn the built-in Administrator account on or off. */
+  async function setAdmin(enable: boolean) {
+    adminConfirm = false;
+    busy = "admin";
+    message = null;
+    error = null;
+    try {
+      const id = await hwAdminSet(enable);
+      await loadAdmin();
+      message = enable
+        ? `Built-in Administrator enabled${id ? "" : " (it was already on)"}. It takes effect when Windows next starts. If this account has no password, anyone who boots this PC can sign in as a full administrator — set one after you sign in.`
+        : "Built-in Administrator disabled. It takes effect when Windows next starts.";
+    } catch (e) {
+      error = errText(e);
+    }
+    busy = null;
+  }
 
   const shown = $derived.by(() => {
     if (!list) return [];
@@ -109,6 +142,52 @@
 {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
 {#if message}<p class="notice good" role="status">{message}</p>{/if}
 
+{#if admin}
+  <section>
+    <h3>Accounts</h3>
+    <div class="tweak">
+      <div class="text">
+        <div class="name">
+          Built-in Administrator account
+          <span class="badge dim">whole PC</span>
+          {#if admin.enabled}<span class="badge warn">enabled</span>{/if}
+        </div>
+        <p class="desc">
+          Windows keeps the built-in "{admin.name}" administrator turned off by default. Turning it on lets you sign in
+          with it the next time Windows starts.
+        </p>
+        {#if adminConfirm}
+          <p class="admin-warn">
+            If this account has no password, anyone who can boot this PC can sign in as a full administrator. Set a
+            password after you sign in (or use PWRico). The change is backed up and can be undone from the Undo Center.
+          </p>
+        {/if}
+      </div>
+      <div class="control">
+        {#if !admin.present}
+          <span class="state">Not found</span>
+        {:else if adminConfirm}
+          <div class="row">
+            <button class="btn small primary" disabled={!win.writable || busy != null} onclick={() => setAdmin(true)}>Enable anyway</button>
+            <button class="btn small" onclick={() => (adminConfirm = false)}>Cancel</button>
+          </div>
+        {:else}
+          <button
+            class="switch"
+            role="switch"
+            aria-checked={admin.enabled}
+            aria-label="Built-in Administrator account"
+            disabled={!win.writable || busy != null}
+            onclick={() => (admin && admin.enabled ? setAdmin(false) : (adminConfirm = true))}
+          ><span></span></button>
+          <span class="state">{busy === "admin" ? "Saving…" : admin.enabled ? "On" : "Off"}</span>
+        {/if}
+      </div>
+    </div>
+    {#if !win.writable}<p class="details">Open this Windows with changes allowed (Drives → Allow changes) to change this.</p>{/if}
+  </section>
+{/if}
+
 {#if !list}
   <p class="empty-state">Reading settings…</p>
 {:else}
@@ -174,6 +253,13 @@
 {/if}
 
 <style>
+  .admin-warn {
+    margin: 4px 0 0;
+    color: var(--text);
+    font-size: var(--t-sm);
+    border-left: 3px solid var(--warn, #b8860b);
+    padding-left: 8px;
+  }
   .bar {
     display: flex;
     flex-wrap: wrap;

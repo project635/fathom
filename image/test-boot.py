@@ -487,7 +487,9 @@ if snap is not None:
             names = {st.get("step") for st in tools.get("steps", [])}
             cheat = "cheat sheet: every command works on this image" in names
             print(("PASS: " if cheat else "FAIL: ") + "Terminal cheat sheet commands were run on the image")
-            ok &= bool(tools.get("ok")) and len(tools.get("steps", [])) >= 16 and cheat
+            admin = "built-in admin: enabled" in names
+            print(("PASS: " if admin else "FAIL: ") + "Built-in Administrator account was enabled on the image")
+            ok &= bool(tools.get("ok")) and len(tools.get("steps", [])) >= 19 and cheat and admin
         else:
             print("FAIL: offline tools self-check did not run (no selftest-tools.json)")
             ok = False
