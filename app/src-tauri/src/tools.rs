@@ -10,7 +10,7 @@
 //! Off Linux (Fathom for Windows) these commands answer with an error.
 
 use fathom_core::offline::{
-    adminacct::{self, AdminAccount},
+    adminacct::AdminAccount,
     drives::Disk,
     editor::{EditorChange, EditorRoot, KeyView},
     journal::UndoSummary,
@@ -97,7 +97,7 @@ mod imp {
     use std::sync::Mutex;
 
     use base64::Engine as _;
-    use fathom_core::offline::{drives, editor, journal, scan, tweaks, windows::Registry, windows::Windows};
+    use fathom_core::offline::{adminacct, drives, editor, journal, scan, tweaks, windows::Registry, windows::Windows};
     use tauri::Emitter;
 
     /// FATHOM-DATA: backups and the undo journal live here.
