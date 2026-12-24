@@ -1,0 +1,710 @@
+{
+  "schema_version": 4,
+  "collected_at": "2026-12-24T01:24:52.48536182Z",
+  "source": "live",
+  "system": {
+    "manufacturer": "QEMU",
+    "product": "Standard PC (Q35 + ICH9, 2009)",
+    "version": "pc-q35-8.2",
+    "family": null,
+    "chassis": null,
+    "board_vendor": null,
+    "board_name": null,
+    "board_version": null,
+    "bios_vendor": "Ubuntu distribution of EDK II",
+    "bios_version": "2024.02-2ubuntu0.10",
+    "bios_date": "09/23/2026",
+    "serial": null,
+    "uuid": null,
+    "board_serial": null
+  },
+  "cpu": {
+    "vendor": "Intel",
+    "brand": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "family": 6,
+    "model": 106,
+    "stepping": 6,
+    "microcode": "0xffffffff",
+    "packages": 1,
+    "physical_cores": 4,
+    "logical_cpus": 4,
+    "hybrid": null,
+    "base_mhz": null,
+    "min_mhz": null,
+    "max_mhz": null,
+    "caches": [
+      {
+        "level": 1,
+        "kind": "data",
+        "size_kib": 32,
+        "ways": 8,
+        "line_bytes": 64,
+        "instances": 4,
+        "shared_by": 1
+      },
+      {
+        "level": 1,
+        "kind": "instruction",
+        "size_kib": 32,
+        "ways": 8,
+        "line_bytes": 64,
+        "instances": 4,
+        "shared_by": 1
+      },
+      {
+        "level": 2,
+        "kind": "unified",
+        "size_kib": 4096,
+        "ways": 16,
+        "line_bytes": 64,
+        "instances": 4,
+        "shared_by": 1
+      },
+      {
+        "level": 3,
+        "kind": "unified",
+        "size_kib": 16384,
+        "ways": 16,
+        "line_bytes": 64,
+        "instances": 1,
+        "shared_by": 4
+      }
+    ],
+    "x86_64_level": 4,
+    "features": [
+      {
+        "name": "SSE",
+        "flag": "sse",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE2",
+        "flag": "sse2",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE3",
+        "flag": "pni",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSSE3",
+        "flag": "ssse3",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE4.1",
+        "flag": "sse4_1",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "SSE4.2",
+        "flag": "sse4_2",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX",
+        "flag": "avx",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX2",
+        "flag": "avx2",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "FMA3",
+        "flag": "fma",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "F16C",
+        "flag": "f16c",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-VNNI",
+        "flag": "avx_vnni",
+        "group": "simd",
+        "present": false
+      },
+      {
+        "name": "AVX-512F",
+        "flag": "avx512f",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512BW",
+        "flag": "avx512bw",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512VL",
+        "flag": "avx512vl",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512 VNNI",
+        "flag": "avx512_vnni",
+        "group": "simd",
+        "present": true
+      },
+      {
+        "name": "AVX-512 BF16",
+        "flag": "avx512_bf16",
+        "group": "simd",
+        "present": false
+      },
+      {
+        "name": "AVX-512 FP16",
+        "flag": "avx512_fp16",
+        "group": "simd",
+        "present": false
+      },
+      {
+        "name": "AMX-TILE",
+        "flag": "amx_tile",
+        "group": "simd",
+        "present": false
+      },
+      {
+        "name": "AES-NI",
+        "flag": "aes",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "VAES",
+        "flag": "vaes",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "PCLMULQDQ",
+        "flag": "pclmulqdq",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "VPCLMULQDQ",
+        "flag": "vpclmulqdq",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "SHA",
+        "flag": "sha_ni",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "GFNI",
+        "flag": "gfni",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "RDRAND",
+        "flag": "rdrand",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "RDSEED",
+        "flag": "rdseed",
+        "group": "crypto",
+        "present": true
+      },
+      {
+        "name": "Intel VT-x",
+        "flag": "vmx",
+        "group": "virtualization",
+        "present": true
+      },
+      {
+        "name": "EPT",
+        "flag": "ept",
+        "group": "virtualization",
+        "present": true
+      },
+      {
+        "name": "NX / XD",
+        "flag": "nx",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "SMEP",
+        "flag": "smep",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "SMAP",
+        "flag": "smap",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "UMIP",
+        "flag": "umip",
+        "group": "security",
+        "present": true
+      },
+      {
+        "name": "Shadow stack (CET)",
+        "flag": "user_shstk",
+        "group": "security",
+        "present": false
+      },
+      {
+        "name": "IBT (CET)",
+        "flag": "ibt",
+        "group": "security",
+        "present": false
+      },
+      {
+        "name": "Invariant TSC",
+        "flag": "nonstop_tsc",
+        "group": "power",
+        "present": false
+      },
+      {
+        "name": "HWP",
+        "flag": "hwp",
+        "group": "power",
+        "present": false
+      }
+    ]
+  },
+  "memory": {
+    "total_bytes": 4063543296,
+    "available_bytes": 3681652736,
+    "swap_total_bytes": 0,
+    "slots_total": 1,
+    "max_capacity_bytes": 4294967296,
+    "modules": [
+      {
+        "locator": "DIMM 0",
+        "bank": null,
+        "size_bytes": 4294967296,
+        "kind": "RAM",
+        "form_factor": "DIMM",
+        "rated_mts": null,
+        "configured_mts": null,
+        "manufacturer": "QEMU",
+        "part_number": null,
+        "serial": null,
+        "ranks": null,
+        "configured_voltage_mv": null,
+        "spd": null
+      }
+    ]
+  },
+  "os": {
+    "distro": "Fathom 1.5.3 (Debian GNU/Linux 13)",
+    "kernel_release": "7.3.4+deb13-amd64",
+    "kernel_version": "#1 SMP PREEMPT_DYNAMIC Debian 7.3.4-1~bpo13+1 (2026-11-15)",
+    "hostname": "fathom",
+    "boot_mode": "uefi",
+    "secure_boot": true,
+    "uptime_secs": 8
+  },
+  "graphics": [
+    {
+      "address": "0000:00:04.0",
+      "vendor": "Red Hat, Inc.",
+      "name": "Virtio 1.0 GPU",
+      "board": "QEMU",
+      "driver": "virtio-pci",
+      "vram_bytes": null,
+      "primary": true,
+      "integrated": false,
+      "link": null
+    }
+  ],
+  "displays": [
+    {
+      "connector": "Virtual-1",
+      "connection": "Virtual",
+      "name": "QEMU Monitor",
+      "manufacturer": "Red Hat, Inc.",
+      "manufacturer_code": "RHT",
+      "product_code": "1234",
+      "serial": null,
+      "year": 2014,
+      "native_width": 1280,
+      "native_height": 800,
+      "native_refresh_hz": 74.99,
+      "size_cm": [
+        32,
+        20
+      ],
+      "diagonal_in": 14.9,
+      "edid_version": "1.4",
+      "max_refresh_hz": 160,
+      "modes": [
+        "1280x800",
+        "5120x2160",
+        "4096x2160",
+        "3840x2160",
+        "1920x1440",
+        "2560x1080",
+        "1856x1392",
+        "1792x1344",
+        "2048x1152",
+        "1920x1200",
+        "1920x1080",
+        "1600x1200",
+        "1680x1050",
+        "1400x1050",
+        "1280x1024",
+        "1440x900",
+        "1280x960",
+        "1360x768",
+        "1280x768",
+        "1024x768",
+        "800x600",
+        "640x480"
+      ]
+    }
+  ],
+  "storage": [
+    {
+      "name": "nvme0n1",
+      "model": "QEMU NVMe Ctrl",
+      "serial": "FATHOMNVME01",
+      "firmware": "8.2.2",
+      "size_bytes": 2147483648,
+      "interface": "NVMe",
+      "media": "SSD",
+      "removable": false,
+      "boot_medium": false,
+      "partition_table": null,
+      "partitions": [],
+      "link": null,
+      "smart": {
+        "passed": true,
+        "temperature_c": 50,
+        "power_on_hours": 0,
+        "power_cycles": 0,
+        "percent_used": 0,
+        "available_spare": 0,
+        "spare_threshold": 0,
+        "critical_warning": 0,
+        "media_errors": 0,
+        "unsafe_shutdowns": 0,
+        "data_written_bytes": 0,
+        "reallocated_sectors": null,
+        "pending_sectors": null,
+        "uncorrectable_sectors": null,
+        "link_current": null,
+        "link_max": null,
+        "rpm": null
+      }
+    },
+    {
+      "name": "sda",
+      "model": "FATHOM-SATA-TEST",
+      "serial": "QM00001",
+      "firmware": "2.5+",
+      "size_bytes": 1073741824,
+      "interface": "SATA",
+      "media": "HDD",
+      "removable": false,
+      "boot_medium": false,
+      "partition_table": "GPT",
+      "partitions": [
+        {
+          "name": "sda1",
+          "size_bytes": 419430400,
+          "filesystem": "ntfs",
+          "label": "TESTWIN1",
+          "kind": "Basic\\x20data\\x20partition"
+        },
+        {
+          "name": "sda2",
+          "size_bytes": 419430400,
+          "filesystem": "ntfs",
+          "label": "TESTWIN2",
+          "kind": "Basic\\x20data\\x20partition"
+        }
+      ],
+      "link": null,
+      "smart": {
+        "passed": true,
+        "temperature_c": 31,
+        "power_on_hours": 1,
+        "power_cycles": 0,
+        "percent_used": null,
+        "available_spare": null,
+        "spare_threshold": null,
+        "critical_warning": null,
+        "media_errors": null,
+        "unsafe_shutdowns": null,
+        "data_written_bytes": null,
+        "reallocated_sectors": 0,
+        "pending_sectors": null,
+        "uncorrectable_sectors": null,
+        "link_current": null,
+        "link_max": null,
+        "rpm": null
+      }
+    },
+    {
+      "name": "sdb",
+      "model": "QEMU HARDDISK",
+      "serial": "1-0000:00:02.0-1",
+      "firmware": "2.5+",
+      "size_bytes": 4294967296,
+      "interface": "USB",
+      "media": "Flash",
+      "removable": true,
+      "boot_medium": true,
+      "partition_table": "GPT",
+      "partitions": [
+        {
+          "name": "sdb1",
+          "size_bytes": 1090519040,
+          "filesystem": "vfat",
+          "label": "FATHOM",
+          "kind": "FATHOM"
+        },
+        {
+          "name": "sdb2",
+          "size_bytes": 3203382784,
+          "filesystem": "exfat",
+          "label": "FATHOM-DATA",
+          "kind": "FATHOM-DATA"
+        }
+      ],
+      "link": null,
+      "smart": null
+    }
+  ],
+  "network": [
+    {
+      "interface": "enp0s1",
+      "kind": "Ethernet",
+      "name": "82574L Gigabit Network Connection",
+      "driver": "e1000e",
+      "mac": "52:54:00:12:34:56",
+      "state": "down",
+      "speed_mbps": null,
+      "bus": "PCIe"
+    }
+  ],
+  "pci": [
+    {
+      "address": "0000:00:00.0",
+      "vendor_id": "8086",
+      "device_id": "29c0",
+      "subsystem": "QEMU Virtual Machine",
+      "vendor": "Intel Corporation",
+      "name": "82G33/G31/P35/P31 Express DRAM Controller",
+      "class": "Host bridge",
+      "class_code": "0x060000",
+      "driver": null,
+      "link": null
+    },
+    {
+      "address": "0000:00:01.0",
+      "vendor_id": "8086",
+      "device_id": "10d3",
+      "subsystem": "8086:0000",
+      "vendor": "Intel Corporation",
+      "name": "82574L Gigabit Network Connection",
+      "class": "Ethernet controller",
+      "class_code": "0x020000",
+      "driver": "e1000e",
+      "link": null
+    },
+    {
+      "address": "0000:00:02.0",
+      "vendor_id": "1b36",
+      "device_id": "000d",
+      "subsystem": "1af4:1100",
+      "vendor": "Red Hat, Inc.",
+      "name": "QEMU XHCI Host Controller",
+      "class": "XHCI",
+      "class_code": "0x0c0330",
+      "driver": "xhci_hcd",
+      "link": null
+    },
+    {
+      "address": "0000:00:03.0",
+      "vendor_id": "1b36",
+      "device_id": "0010",
+      "subsystem": "1af4:1100",
+      "vendor": "Red Hat, Inc.",
+      "name": "QEMU NVM Express Controller",
+      "class": "NVM Express",
+      "class_code": "0x010802",
+      "driver": "nvme",
+      "link": null
+    },
+    {
+      "address": "0000:00:04.0",
+      "vendor_id": "1af4",
+      "device_id": "1050",
+      "subsystem": "QEMU",
+      "vendor": "Red Hat, Inc.",
+      "name": "Virtio 1.0 GPU",
+      "class": "VGA compatible controller",
+      "class_code": "0x030000",
+      "driver": "virtio-pci",
+      "link": null
+    },
+    {
+      "address": "0000:00:1f.0",
+      "vendor_id": "8086",
+      "device_id": "2918",
+      "subsystem": "QEMU Virtual Machine",
+      "vendor": "Intel Corporation",
+      "name": "82801IB (ICH9) LPC Interface Controller",
+      "class": "ISA bridge",
+      "class_code": "0x060100",
+      "driver": "lpc_ich",
+      "link": null
+    },
+    {
+      "address": "0000:00:1f.2",
+      "vendor_id": "8086",
+      "device_id": "2922",
+      "subsystem": "QEMU Virtual Machine",
+      "vendor": "Intel Corporation",
+      "name": "82801IR/IO/IH (ICH9R/DO/DH) 6 port SATA Controller [AHCI mode]",
+      "class": "AHCI 1.0",
+      "class_code": "0x010601",
+      "driver": "ahci",
+      "link": null
+    },
+    {
+      "address": "0000:00:1f.3",
+      "vendor_id": "8086",
+      "device_id": "2930",
+      "subsystem": "QEMU Virtual Machine",
+      "vendor": "Intel Corporation",
+      "name": "82801I (ICH9 Family) SMBus Controller",
+      "class": "SMBus",
+      "class_code": "0x0c0500",
+      "driver": "i801_smbus",
+      "link": null
+    }
+  ],
+  "usb": [
+    {
+      "port": "1-2",
+      "vendor_id": "0627",
+      "product_id": "0001",
+      "vendor": "Adomax Technology Co., Ltd",
+      "name": "QEMU Tablet",
+      "class": "Human interface (keyboard, mouse\u2026)",
+      "speed_mbps": 480.0,
+      "version": "2.00",
+      "driver": "usbhid"
+    },
+    {
+      "port": "2-1",
+      "vendor_id": "46f4",
+      "product_id": "0001",
+      "vendor": "QEMU",
+      "name": "QEMU USB HARDDRIVE",
+      "class": "Mass storage",
+      "speed_mbps": 5000.0,
+      "version": "3.00",
+      "driver": "usb-storage"
+    }
+  ],
+  "power": {
+    "batteries": [],
+    "ac_online": null
+  },
+  "privileged": true,
+  "kernel_events": [],
+  "sensors": {
+    "at_ms": 1798075492484,
+    "cpu_usage": 25.352112,
+    "cpu_mhz": null,
+    "cores": [
+      {
+        "cpu": 0,
+        "mhz": null,
+        "usage": 21.052631
+      },
+      {
+        "cpu": 1,
+        "mhz": null,
+        "usage": 8.108108
+      },
+      {
+        "cpu": 2,
+        "mhz": null,
+        "usage": 3.125
+      },
+      {
+        "cpu": 3,
+        "mhz": null,
+        "usage": 68.571434
+      }
+    ],
+    "cpu_power_w": null,
+    "memory_used_bytes": 416976896,
+    "sensors": [
+      {
+        "id": "nvme:NVMe: QEMU NVMe Ctrl/temp1",
+        "device": "NVMe: QEMU NVMe Ctrl",
+        "label": "Drive",
+        "kind": "temperature",
+        "value": 49.85,
+        "max": 69.85,
+        "crit": 99.85,
+        "chip": "nvme",
+        "labelled": true,
+        "nominal": null,
+        "unscaled": false
+      }
+    ]
+  },
+  "bench_key": "79beb7c0c98a5648",
+  "drivers": {
+    "nvidia_version": "620.70.10-1",
+    "key": "not_enrolled",
+    "gpu": null,
+    "sensors": [
+      {
+        "module": "it87",
+        "state": "absent"
+      },
+      {
+        "module": "nct6687",
+        "state": "absent"
+      }
+    ],
+    "key_would_help": false
+  },
+  "insights": [],
+  "notes": [
+    {
+      "area": "cpu",
+      "message": "cpufreq not available; clock ranges unknown"
+    },
+    {
+      "area": "memory",
+      "message": "SPD chips not readable on this board (SMBus locked or no driver); XMP/EXPO profiles unavailable"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "detail": 3,
+      "ok": true,
+      "step": "list drives through sudo fathom-drives"
+    },
+    {
+      "detail": "sda1",
+      "ok": true,
+      "step": "Windows shut down fully detected"
+    },
+    {
+      "detail": "sda2",
+      "ok": true,
+      "step": "hibernated Windows detected"
+    },
+    {
+      "detail": "/run/fathom-drives/mnt/sda2",
+      "ok": true,
+      "step": "hibernated: opens read-only"
+    },
+    {
+      "detail": "Windows on this drive is hibernated or was shut down with Fast Startup, so changes are blocked: Windows would overwrite them, or be damaged, when it resumes. Start Windows and shut it down fully (hold Shift while choosing Shut down), or turn off Fast Startup, then try again.",
+      "ok": true,
+      "step": "hibernated: changes refused"
+    },
+    {
+      "detail": "/run/fathom-drives/mnt/sda1",
+      "ok": true,
+      "step": "clean Windows: opens with changes allowed"
+    },
+    {
+      "detail": {
+        "product": "Windows 11 Pro",
+        "users": 2
+      },
+      "ok": true,
+      "step": "open Windows"
+    },
+    {
+      "detail": [
+        "Startup item \"Fathom Selftest Gone\" (machine)",
+        "Startup item \"Sam Selftest Gone\" (Sam)"
+      ],
+      "ok": true,
+      "step": "scan finds the planted leftovers, for every user"
+    },
+    {
+      "detail": {
+        "cleaned": 2,
+        "failed": []
+      },
+      "ok": true,
+      "step": "clean (with backup and journal on FATHOM-DATA)"
+    },
+    {
+      "detail": 0,
+      "ok": true,
+      "step": "nothing left after cleaning"
+    },
+    {
+      "detail": 2,
+      "ok": true,
+      "step": "registry files backed up"
+    },
+    {
+      "detail": true,
+      "ok": true,
+      "step": "undo"
+    },
+    {
+      "detail": 2,
+      "ok": true,
+      "step": "undo puts the entries back"
+    },
+    {
+      "detail": true,
+      "ok": true,
+      "step": "close the partition"
+    },
+    {
+      "detail": "uid 0",
+      "ok": true,
+      "step": "terminal shell runs as root"
+    },
+    {
+      "detail": [
+        "/run/fathom-drives/mnt/sda1",
+        "/run/fathom-drives/mnt/sda2"
+      ],
+      "ok": true,
+      "step": "cheat sheet: drives open"
+    },
+    {
+      "detail": "48 commands ran",
+      "ok": true,
+      "step": "cheat sheet: every command works on this image"
+    }
+  ]
+}

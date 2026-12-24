@@ -1,0 +1,536 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-12-24T01:27:16.469293348Z",
+  "planned_s": 60,
+  "elapsed_s": 60.709039248,
+  "outcome": "passed",
+  "parts": [
+    {
+      "part": "cpu",
+      "active": true,
+      "rounds": 154975,
+      "detail": "154,975 rounds checked",
+      "note": "4 threads, all cores"
+    },
+    {
+      "part": "memory",
+      "active": true,
+      "rounds": 29,
+      "detail": "33.3 GB written and verified",
+      "note": "2.2 GB of memory, 1 thread"
+    },
+    {
+      "part": "gpu",
+      "active": true,
+      "rounds": 78,
+      "detail": "78 rounds checked",
+      "note": "llvmpipe (LLVM 19.1.7, 256 bits) (software renderer: no GPU driver, loads the processor)"
+    },
+    {
+      "part": "drives",
+      "active": true,
+      "rounds": 241,
+      "detail": "65.0 GB read",
+      "note": "3 drives, read only"
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "No graphics card temperature was available, so the graphics part ran without a heat limit."
+  ],
+  "samples": [
+    {
+      "t_s": 1.0,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": null
+    },
+    {
+      "t_s": 2.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 3.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 4.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 5.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 6.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 7.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 8.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 9.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 10.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 11.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 12.2,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 13.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 14.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 15.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 16.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 17.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 18.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 19.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 20.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 21.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 22.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 23.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 24.3,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 25.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 26.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 27.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 28.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 29.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 30.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 31.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 32.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 33.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 34.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 35.4,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 36.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 37.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 38.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 39.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 40.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 41.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 42.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 43.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 44.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 45.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 46.5,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 47.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 48.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 49.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 50.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 51.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 52.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 53.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 54.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 55.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 56.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 57.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 58.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 59.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    },
+    {
+      "t_s": 60.6,
+      "cpu_temp_c": null,
+      "gpu_temp_c": null,
+      "cpu_mhz": null,
+      "cpu_power_w": null,
+      "cpu_usage": 100.0
+    }
+  ],
+  "max_cpu_temp_c": null,
+  "max_gpu_temp_c": null,
+  "cpu_limit_c": 95.0,
+  "gpu_limit_c": 90.0,
+  "throttled": false,
+  "machine": {
+    "key": "79beb7c0c98a5648",
+    "label": "QEMU Standard PC (Q35 + ICH9, 2009)",
+    "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "memory": null,
+    "gpu": null
+  },
+  "app_version": "1.5.1"
+}
