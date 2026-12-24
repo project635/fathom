@@ -53,45 +53,67 @@ mount_data() {
 # never formats or repartitions anything. $1 (optional) is the disk behind the
 # live medium: a writable partition on it wins (the Ventoy data partition).
 fallback_writable() {
-  local pref=${1:-} dev fstype ro rm tran pk cand="" cand_fs=""
+  local pref=${1:-} dev fstype ro rm tran pk
+  # Candidates are collected into three priority tiers and tried in order
+  # until one actually mounts (a tier-1 pick that fails must not abort the
+  # others). Tier 1 is the Ventoy data partition exposed as a device-mapper
+  # node (/dev/mapper/*entoy*): under a Ventoy ISO boot the raw partition
+  # (e.g. /dev/sda1) is held open by device-mapper and cannot be mounted
+  # directly ("can't open blockdev"), while the dm node can -- and the dm
+  # node is not flagged usb/removable, so the old filter skipped it.
+  local -a dm_dev=() dm_fs=() pref_dev=() pref_fs=() oth_dev=() oth_fs=()
   while read -r dev fstype ro rm tran pk; do
     [[ "$ro" == "0" ]] || continue
     case "$fstype" in exfat|vfat|ntfs|ntfs3|ext2|ext3|ext4) ;; *) continue ;; esac
     [[ "$dev" == "${MEDIUM:-}" ]] && continue            # never the live medium
-    [[ "$tran" == "usb" || "$rm" == "1" ]] || continue   # removable / USB only
-    if [[ -n "$pref" && "/dev/$pk" == "$pref" ]]; then
-      cand=$dev cand_fs=$fstype; break                   # same disk as medium wins
+    if [[ "$dev" == /dev/mapper/*[Vv]entoy* ]]; then
+      dm_dev+=("$dev"); dm_fs+=("$fstype")               # Ventoy data partition (dm) -- mountable under Ventoy
+    elif [[ "$tran" == "usb" || "$rm" == "1" ]]; then    # removable / USB only
+      if [[ -n "$pref" && "/dev/$pk" == "$pref" ]]; then
+        pref_dev+=("$dev"); pref_fs+=("$fstype")         # same disk as the live medium wins
+      else
+        oth_dev+=("$dev"); oth_fs+=("$fstype")           # any other writable removable
+      fi
     fi
-    [[ -z "$cand" ]] && { cand=$dev cand_fs=$fstype; }    # else first writable removable
   done < <(lsblk -lnpo NAME,FSTYPE,RO,RM,TRAN,PKNAME 2>/dev/null)
 
-  [[ -n "$cand" ]] || { log "no writable partition for a reports fallback; reports stay in memory"; return 1; }
+  local -a cand=("${dm_dev[@]}" "${pref_dev[@]}" "${oth_dev[@]}")
+  local -a cand_fs=("${dm_fs[@]}" "${pref_fs[@]}" "${oth_fs[@]}")
+  [[ ${#cand[@]} -gt 0 ]] || { log "no writable partition for a reports fallback; reports stay in memory"; return 1; }
 
-  local uid gid tgt="" base=/run/fathom-fallback
+  local uid gid base=/run/fathom-fallback
   uid=$(id -u fathom) gid=$(id -g fathom)
-  tgt=$(findmnt -nfo TARGET "$cand" 2>/dev/null | head -n1)    # reuse an existing mount
-  if [[ -z "$tgt" ]]; then
-    mkdir -p "$base"
-    case "$cand_fs" in
-      exfat|vfat) mount -t "$cand_fs" -o "uid=$uid,gid=$gid,umask=022" "$cand" "$base" ;;
-      ntfs|ntfs3) mount -t ntfs-3g -o "uid=$uid,gid=$gid,umask=022" "$cand" "$base" 2>/dev/null \
-                    || mount "$cand" "$base" ;;
-      *)          mount "$cand" "$base" ;;
-    esac || { log "could not mount $cand for fallback; reports stay in memory"; return 1; }
-    tgt=$base
-  fi
 
-  local dest="$tgt/FATHOM-DATA"
-  if ! mkdir -p "$dest" 2>/dev/null; then
-    log "$cand is not writable in practice; reports stay in memory"
-    [[ "$tgt" == "$base" ]] && umount "$base" 2>/dev/null
-    return 1
-  fi
-  chown "$uid:$gid" "$dest" 2>/dev/null || true
-  mount --bind "$dest" "$MOUNT"
-  log "reports fallback: saving to FATHOM-DATA on $cand"
-  install_windows_app
-  return 0
+  local i d dfs tgt dest
+  for i in "${!cand[@]}"; do
+    d=${cand[$i]} dfs=${cand_fs[$i]} tgt=""
+    tgt=$(findmnt -nfo TARGET "$d" 2>/dev/null | head -n1)    # reuse an existing mount
+    if [[ -z "$tgt" ]]; then
+      mkdir -p "$base"
+      case "$dfs" in
+        exfat|vfat) mount -t "$dfs" -o "uid=$uid,gid=$gid,umask=022" "$d" "$base" 2>/dev/null ;;
+        ntfs|ntfs3) mount -t ntfs-3g -o "uid=$uid,gid=$gid,umask=022" "$d" "$base" 2>/dev/null \
+                      || mount "$d" "$base" 2>/dev/null ;;
+        *)          mount "$d" "$base" 2>/dev/null ;;
+      esac || { log "could not mount $d for fallback; trying next"; continue; }
+      tgt=$base
+    fi
+
+    dest="$tgt/FATHOM-DATA"
+    if ! mkdir -p "$dest" 2>/dev/null; then
+      log "$d is not writable in practice; trying next"
+      [[ "$tgt" == "$base" ]] && umount "$base" 2>/dev/null
+      continue
+    fi
+    chown "$uid:$gid" "$dest" 2>/dev/null || true
+    mount --bind "$dest" "$MOUNT"
+    log "reports fallback: saving to FATHOM-DATA on $d"
+    install_windows_app
+    return 0
+  done
+
+  log "no writable partition could be mounted for a reports fallback; reports stay in memory"
+  return 1
 }
 
 MEDIUM=$(findmnt -no SOURCE /run/live/medium 2>/dev/null || true)
